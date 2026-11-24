@@ -51,7 +51,14 @@ window.FirebaseAdapter=function(){return {
  check('instructor shell and accessible navigation are English LTR',await b.ev("document.documentElement.lang==='en'&&document.documentElement.dir==='ltr'&&document.querySelector('#skipContent').textContent==='Skip to content'&&document.querySelector('[data-back]').getAttribute('aria-label')==='Back'&&document.querySelector('#tabbar').hidden"));
  check('course labels and controls are English; cadet names stay native',await b.ev("document.querySelector('[data-course-filter]').textContent==='All coursesPrimaryAdvanced'&&document.querySelector('[data-cadet-search]').parentElement.textContent==='Search cadets'&&document.querySelector('[data-roster]').textContent.includes('צוער לדוגמה')"));
  check('instructor sees assigned roster',await b.ev("document.querySelectorAll('.cloud-cadet').length===2"));
+  check('roster distinguishes completed uploads from the size of the assignment',await b.ev("document.querySelector('[data-sync-summary]').textContent===T.instructorEnglish.rosterSyncCount(1,2)"));
  await b.type('[data-cadet-search]','מתקדם');check('cadet search filters roster',await b.ev("document.querySelectorAll('.cloud-cadet').length===1"));
+  await b.type('[data-course-filter]','mitkadem');
+  await b.click('[data-refresh-roster]');
+  await b.until("!!document.querySelector('[data-sync-summary]')");
+  check('refresh retains the course and search and shows zero completed uploads for this view',await b.ev("document.querySelector('[data-course-filter]').value==='mitkadem'&&document.querySelector('[data-cadet-search]').value==='מתקדם'&&document.querySelector('[data-sync-summary]').textContent===T.instructorEnglish.rosterSyncCount(0,1)"));
+  check('roster counts do not load any saved flight content',await b.ev("!cloudMock.calls.some(c=>c[0]==='read')"));
+  await b.type('[data-course-filter]','');
  await b.type('[data-cadet-search]','');
  await b.route('instructor/cadet-a','[data-cloud-flights]');
  check('deleted records hidden by default',await b.ev("document.querySelectorAll('[data-cloud-flights]>.cloud-flight').length===3"));

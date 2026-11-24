@@ -25,6 +25,20 @@
     $('.profile-editor').addEventListener('input', function () { dirty = true; $('#profileState').textContent = T.draftSaving; clearTimeout(timer); timer = setTimeout(flush, 400); });
     ui.setFlush(flush);
   }
+  // Match the original text so a search excerpt keeps the writer's spelling.
+  function noteSearchPattern(query) {
+    var words = query.replace(/[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/g, '').trim().split(/\s+/);
+    if (!words[0]) return null;
+    var pattern = words.map(function (word) {
+      return Array.from(word, function (letter) {
+        if (/[א-ת]/.test(letter)) return letter + '[\\u0591-\\u05BD\\u05BF\\u05C1\\u05C2\\u05C4\\u05C5\\u05C7]*';
+        if (/["״“”]/.test(letter)) return '["״“”]';
+        if (/['׳‘’]/.test(letter)) return "['׳‘’]";
+        return letter.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+      }).join('');
+    }).join('\\s+');
+    return new RegExp(pattern, 'iu');
+  }
   function notebook(route, ui) {
     var data = Workspace.all(), folders = data.folders.filter(function (f) { return !f.deletedAt; });
     var folder = g.Features.folder || '', query = g.Features.noteQuery || '';
@@ -38,7 +52,8 @@
       '<h1>' + esc(selectedFolder ? selectedFolder.title : folder === 'inbox' ? T.noteInbox : T.noteAll) + '</h1><p id="noteCount" role="status"></p>' +
       '<div class="notebook__toolbar">' +
       button(T.noteFolders, 'data-folders aria-controls="notebookFolders" aria-expanded="false" aria-haspopup="dialog"', 'folder') + button(T.noteNew, 'data-newnote', 'plus', 'btn--lit') + '</div></header>' +
-      '<label class="search">' + icon('search') + '<input class="input" id="noteSearch" type="search" value="' + esc(query) + '" placeholder="' + esc(T.noteSearch) + '" aria-label="' + esc(T.noteSearch) + '"></label>' +
+      '<label class="search">' + icon('search') + '<input class="input" id="noteSearch" type="search" maxlength="200" value="' + esc(query) + '" placeholder="' + esc(T.noteSearch) + '" aria-label="' + esc(T.noteSearch) + '"></label>' +
+      '<button type="button" class="btn btn--quiet" data-search-all-folders hidden>' + esc(T.noteSearchAll) + '</button>' +
       '<div id="noteRows"></div><p class="notebook__foot">' + esc(T.onDeviceOnly) + '</p>' +
       '<dialog id="notebookFolders" class="notebook-drawer" aria-labelledby="notebookFoldersTitle"><div class="notebook-drawer__head"><h2 id="notebookFoldersTitle">' + esc(T.noteFolders) + '</h2>' +
       '<button type="button" class="iconbtn" data-closefolders aria-label="' + esc(T.closeFolders) + '">' + icon('x') + '</button></div><nav aria-label="' + esc(T.noteFolders) + '">' +
@@ -60,16 +75,27 @@
       drawer.close(); g.Features.folder = el.dataset.folder; notebook(route, ui); $('[data-folders]').focus();
     }; });
     function paint() {
+      var pattern = noteSearchPattern(query), outside = false, excerpts = new Map();
       var notes = Workspace.all().notes.filter(function (n) {
-        return !n.deletedAt && (!folder || (folder === 'inbox' ? !n.folder : n.folder === folder)) &&
-          (!query || (n.title + '\n' + n.body).toLowerCase().indexOf(query.toLowerCase()) !== -1);
+        if (n.deletedAt) return false;
+        var inFolder = !folder || (folder === 'inbox' ? !n.folder : n.folder === folder);
+        if (!pattern) return inFolder;
+        var body = n.body || '', match = pattern.exec(body);
+        if (!match && !pattern.test(n.title || '')) return false;
+        if (!inFolder) { outside = true; return false; }
+        if (match) {
+          var start = Math.max(0, match.index - 24);
+          excerpts.set(n.id, (start ? '…' : '') + body.slice(start, Math.max(start + 150, match.index + match[0].length)).trim());
+        }
+        return true;
       }).sort(function (a, b) { return (+b.pinned - +a.pinned) || b.priority - a.priority || b.updatedAt - a.updatedAt; });
+      $('[data-search-all-folders]').hidden = !outside;
       $('#noteCount').textContent = T.noteCount(notes.length);
       $('#noteRows').innerHTML = notes.length ? notes.map(function (n) {
           return '<a class="note-page" href="#/notebook/' + encodeURIComponent(n.id) + '"><div class="note-page__meta"><span class="note-page__date">' + esc(date(n.updatedAt)) + '</span>' + (n.priority ? '<span class="note-page__priority priority-' + n.priority + '">' + esc(T.priorities[n.priority]) + '</span>' : '') + '</div>' +
-            '<h2>' + (n.pinned ? icon('flag') : '') + esc(n.title || T.noteUntitled) + '</h2><p dir="auto">' + esc((n.body || '').slice(0, 150)) + '</p>' +
+            '<h2>' + (n.pinned ? icon('flag') : '') + esc(n.title || T.noteUntitled) + '</h2><p dir="auto">' + esc(excerpts.get(n.id) || (n.body || '').slice(0, 150)) + '</p>' +
             '</a>';
-        }).join('') : '<div class="notebook__empty">' + icon(query ? 'search' : 'notebook') + '<h2>' + esc(query ? T.noteSearchEmpty : T.noteEmpty) + '</h2><p>' + esc(query ? T.noteSearchEmptyBody : T.noteEmptyBody) + '</p></div>';
+        }).join('') : '<div class="notebook__empty">' + icon(pattern ? 'search' : 'notebook') + '<h2>' + esc(pattern ? T.noteSearchEmpty : T.noteEmpty) + '</h2><p>' + esc(outside ? T.noteSearchElsewhere : pattern ? T.noteSearchEmptyBody : T.noteEmptyBody) + '</p></div>';
     }
     if (selectedFolder) {
       $('[data-renamefolder]').onclick = function () { folderSheet(selectedFolder); };
@@ -92,6 +118,9 @@
       catch (e) { ui.toast(T.saveFailedBody, 'alert'); }
     };
     $('#noteSearch').oninput = function (e) { query = e.target.value; g.Features.noteQuery = query; paint(); };
+    $('[data-search-all-folders]').onclick = function () {
+      g.Features.folder = ''; notebook(route, ui); $('#noteSearch').focus();
+    };
     paint();
   }
   function editor(note, folders, ui) {

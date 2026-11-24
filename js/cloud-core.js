@@ -64,17 +64,22 @@
       info.pending = work.length; info.lastSync = state.lastSync;
       info.conflicts = Object.keys(state.conflicts).length;
       if (o.online && !o.online()) { emit('offline'); return; }
-      if (!work.length) { emit(info.conflicts ? 'conflict' : 'synced'); return; }
+      // Older journals can contain acknowledged records without a first stamp.
+      // An empty device has nothing to report, even if it opens Sortie online.
+      var needsStamp = state.completionPending || (!state.lastSync && Object.keys(state.ack).length > 0);
+      if (!work.length && (!needsStamp || info.conflicts)) { emit(info.conflicts ? 'conflict' : 'synced'); return; }
+      delete info.error;
       emit('syncing');
       for (var item of work) {
-        if (user !== activeUser || !authorized()) return;
+        if (run !== generation || !authorized()) return;
         if (state.conflicts[item.id] === item.digest) continue;
         var result = await o.adapter.put(activeUser.uid, item, state.ack[item.id] || null);
-        if (user !== activeUser || !authorized()) return;
+        if (run !== generation || !authorized()) return;
         if (result.conflict) {
           state.conflicts[item.id] = item.digest;
         } else {
           state.ack[item.id] = item.digest;
+          state.completionPending = true;
           delete state.conflicts[item.id];
           info.pending--;
         }
@@ -83,9 +88,10 @@
         info.conflicts = Object.keys(state.conflicts).length;
         emit();
       }
-      if (info.pending === 0) {
+      if (info.pending === 0 && !info.conflicts && run === generation && authorized()) {
         await o.adapter.complete(activeUser.uid);
         if (run !== generation || !authorized()) return;
+        delete state.completionPending;
         state.lastSync = new Date().toISOString(); write(key(), state); info.lastSync = state.lastSync;
       }
       emit(info.conflicts ? 'conflict' : 'synced');

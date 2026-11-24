@@ -97,7 +97,7 @@
       catch (_) { button.disabled = false; ctx.toast(T.cloudSignoutError, 'alert'); }
     };
   }
-  async function render(route, ctx) {
+  async function render(route, ctx, rosterFilters) {
     discardReport();
     var run = ++epoch, T = I;
     if (route.name === 'cloud') { statusPanel(ctx); return; }
@@ -119,28 +119,36 @@
         var rows = [], invalid = 0;
         raw.forEach(function (r) { try { rows.push(decode(r)); } catch (_) { invalid++; } });
         showCadet(cadet, rows, invalid, ctx, current);
-      } else showRoster(roster, ctx);
+      } else showRoster(roster, ctx, rosterFilters);
     } catch (_) {
       if (!current()) return;
       ctx.view.innerHTML = '<section class="empty"><p role="alert">' + esc(T.cloudLoadError) + '</p><button class="btn" data-instructor-retry>' + esc(T.cloudRefresh) + '</button></section>';
-      ctx.view.querySelector('button').onclick = function () { render(route, ctx); };
+      ctx.view.querySelector('button').onclick = function () { render(route, ctx, rosterFilters); };
     }
   }
   function courseOptions() { return '<option value="">' + esc(I.instructorAllCourses) + '</option>' + g.Courses.all().map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(courseLabel(c.id)) + '</option>'; }).join(''); }
-  function showRoster(rows, ctx) {
+  function showRoster(rows, ctx, filters) {
     var T = I;
     ctx.view.innerHTML = '<div class="stack instructor"><header><span class="chip">' + esc(T.cloudReadOnly) + '</span><h1>' + esc(T.instructorTitle) + '</h1><p>' + esc(T.instructorSub) + '</p></header>' +
       '<div class="cloud-filters"><label>' + esc(T.instructorSearch) + '<input type="search" dir="auto" data-cadet-search></label><label>' + esc(T.course) + '<select data-course-filter>' + courseOptions() + '</select></label></div>' +
-      '<p class="fineprint">' + esc(T.instructorAsOf) + '</p><div data-roster class="cloud-roster"></div><button class="btn btn--quiet" data-refresh-roster>' + esc(T.cloudRefresh) + '</button></div>';
+      '<div><strong role="status" data-sync-summary></strong><p class="fineprint">' + esc(I.rosterSyncNote) + '</p></div><div data-roster class="cloud-roster"></div><button class="btn btn--quiet" data-refresh-roster>' + esc(T.cloudRefresh) + '</button></div>';
+    var search = ctx.view.querySelector('[data-cadet-search]'), course = ctx.view.querySelector('[data-course-filter]');
+    if (filters) { search.value = filters.search; course.value = filters.course; }
     function paint() {
-      var q = ctx.view.querySelector('[data-cadet-search]').value.trim().toLocaleLowerCase(), c = ctx.view.querySelector('select').value;
-      ctx.view.querySelector('[data-roster]').innerHTML = rows.filter(function (r) { return (!c || r.course === c) && (!q || (r.name + ' ' + (r.email || '')).toLocaleLowerCase().includes(q)); })
+      var q = search.value.trim().toLocaleLowerCase(), c = course.value;
+      var visible = rows.filter(function (r) { return (!c || r.course === c) && (!q || (r.name + ' ' + (r.email || '')).toLocaleLowerCase().includes(q)); });
+      ctx.view.querySelector('[data-sync-summary]').textContent = visible.length
+        ? I.rosterSyncCount(visible.filter(function (r) { return !!r.lastSyncAt; }).length, visible.length) : '';
+      ctx.view.querySelector('[data-roster]').innerHTML = visible
         .sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'en'); }).map(function (r) {
-          return '<a class="cloud-cadet" href="#/instructor/' + encodeURIComponent(r.id) + '"><span class="cloud-avatar" aria-hidden="true">' + esc(String(r.name || '').slice(0, 1)) + '</span><span><b dir="auto">' + esc(r.name || r.id) + '</b><small>' + esc(courseLabel(r.course)) + '</small><small>' + esc(T.cloudLastSync) + ': ' + esc(when(r.lastSyncAt)) + '</small></span>' + g.icon('chevRight') + '</a>';
+          var sync = r.lastSyncAt ? T.cloudLastSync + ': ' + when(r.lastSyncAt) : T.cloudNever;
+          return '<a class="cloud-cadet" href="#/instructor/' + encodeURIComponent(r.id) + '"><span class="cloud-avatar" aria-hidden="true">' + esc(String(r.name || '').slice(0, 1)) + '</span><span><b dir="auto">' + esc(r.name || r.id) + '</b><small>' + esc(courseLabel(r.course)) + '</small><small>' + esc(sync) + '</small></span>' + g.icon('chevRight') + '</a>';
         }).join('') || '<p>' + esc(T.instructorEmpty) + '</p>';
     }
-    ctx.view.querySelector('input').oninput = paint; ctx.view.querySelector('select').onchange = paint;
-    ctx.view.querySelector('[data-refresh-roster]').onclick = function () { render({ name: 'instructor' }, ctx); }; paint();
+    search.oninput = paint; course.onchange = paint;
+    ctx.view.querySelector('[data-refresh-roster]').onclick = function () {
+      render({ name: 'instructor' }, ctx, { search: search.value, course: course.value });
+    }; paint();
   }
   function showCadet(cadet, rows, invalid, ctx, current) {
     var T = I, cover = coverage(rows, cadet.course);

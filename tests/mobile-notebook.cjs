@@ -116,6 +116,13 @@ async function selectFolder(id) {
   await check('search finds saved text after moving the page', 'document.querySelectorAll(".note-page").length', 1);
   await b.type('#noteSearch', 'no-match-example');
   await check('empty search gives an accurate explanation', 'document.querySelector(".notebook__empty h2").textContent', await b.ev('T.noteSearchEmpty'));
+  await b.ev("(()=>{const f=Workspace.folder('קריאה');Workspace.saveNote({folder:f.id,title:'תרגול פרטי',body:'פתיחה '.repeat(45)+'סִיכּוּם דו״ח [אישי]'});})()");
+  await b.type('#noteSearch', 'סיכום דו"ח [אישי]');
+  await check('a Hebrew match outside the folder offers a wider search', 'document.querySelector("[data-search-all-folders]").checkVisibility()&&document.querySelectorAll(".note-page").length===0');
+  await tap('[data-search-all-folders]');
+  await check('widening keeps the query and shows the original matching passage', 'document.querySelector("#noteSearch").value.includes("[אישי]")&&document.querySelectorAll(".note-page").length===1&&document.querySelector(".note-page p").textContent.includes("סִיכּוּם דו״ח [אישי]")');
+  await b.type('#noteSearch', '.*');
+  await check('punctuation in notebook search is literal', 'document.querySelectorAll(".note-page").length', 0);
   await b.type('#noteSearch', '');
   await b.route('notebook/' + note, '#noteBody');
   await tap('#noteOptions summary');

@@ -1,6 +1,13 @@
 # Sortie handoff
 
-Updated 2026-10-21. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
+Updated 2026-11-24. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
+
+## Unreleased dashboard and notebook changes
+
+- The instructor roster explains the completed upload timestamp, counts the rows in the current search/course, and keeps those filters on Refresh. The timestamp concerns saved-record uploads. There is no app-use counter.
+- The per-account cloud journal remembers an outstanding completion timestamp alongside each successful record acknowledgement. If the timestamp write fails, reopening retries it even if the records have already arrived. Older journals with acknowledged records and no first timestamp recover on the same path. An empty device sends no timestamp.
+- On a phone, notebook search treats Hebrew vowel marks and common quote variants as equivalent, displays the matching passage in its original spelling, and offers to search all folders when there are matches elsewhere. Notes and search text stay on the device.
+- Changes are on the local feature branch. The published build remains v28. No roster, access-rule or saved-record schema changes.
 
 ## Current v28 notebook photo import release
 

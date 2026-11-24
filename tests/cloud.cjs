@@ -32,6 +32,29 @@ const row=(id='f1',at=1)=>({record:{id,flownAt:'2026-09-27',stage:'brief',course
  });
  check('projection excludes form buffers and arbitrary metadata',()=>{const p=JSON.parse(f.remote.get('cadet-a/f1').payload);assert.equal(p.record.draftBuffers,undefined);assert.equal(p.record.baseUpdatedAt,undefined);});
  const firstCalls=f.calls;await f.engine.sync();check('acknowledged content not resent',()=>assert.equal(f.calls,firstCalls));
+ const interrupted=fixture();
+ interrupted.engine.identity(interrupted.who);interrupted.setRows([row()]);
+ await interrupted.engine.link();
+ interrupted.setRows([row('f1',2)]);
+ const complete=interrupted.opts.adapter.complete;
+ interrupted.opts.adapter.complete=async()=>{throw Error('unavailable');};
+ await interrupted.engine.link();
+ assert.equal(interrupted.engine.status().phase,'error');
+ interrupted.opts.adapter.complete=complete;
+ const resumed=Core.create(interrupted.opts);resumed.identity(interrupted.who);
+ await resumed.sync();await resumed.sync();
+ check('after restart, a failed completion stamp retries once without re-uploading the record',()=>{
+  assert.equal(interrupted.complete,2);assert.equal(interrupted.calls,2);assert.ok(resumed.status().lastSync);
+ });
+ const journalKey='sortie:cloud-journal:'+interrupted.who.uid;
+ const oldJournal=JSON.parse(interrupted.mem[journalKey]);delete oldJournal.lastSync;delete oldJournal.completionPending;
+ interrupted.mem[journalKey]=JSON.stringify(oldJournal);
+ await resumed.sync();
+ check('an older journal with records and no first stamp heals without a new save',()=>{
+  assert.equal(interrupted.complete,3);assert.equal(interrupted.calls,2);
+ });
+ const empty=fixture();empty.engine.identity(empty.who);await empty.engine.link();
+ check('an unused notebook or an empty saved-record list produces no sync timestamp',()=>assert.equal(empty.complete,0));
  const e=Core.create(f.opts);e.identity(f.who);await e.sync();check('restart resumes acknowledgments',()=>assert.equal(f.calls,firstCalls));
  f.setRows([row('f1',2)]);f.setFail(true);await f.engine.sync();check('network failure remains pending',()=>{assert.equal(f.engine.status().phase,'error');assert.equal(f.engine.status().pending,1);});
  f.setFail(false);await f.engine.sync();check('retry uploads saved edit',()=>assert.equal(JSON.parse(f.remote.get('cadet-a/f1').payload).record.updatedAt,2));

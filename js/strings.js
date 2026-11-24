@@ -367,6 +367,7 @@
     noteInbox: 'ללא תיקייה', noteAll: 'כל העמודים', noteSearch: 'חיפוש במחברת', noteEmpty: 'העמוד הראשון מחכה לך',
     noteEmptyBody: 'אפשר להתחיל ממחשבה קצרה. הטקסט נשמר במכשיר ונכלל בגיבוי.',
     noteFolders: 'תיקיות במחברת', noteFolder: 'תיקייה',
+    noteSearchAll: 'חיפוש בכל התיקיות', noteSearchElsewhere: 'נמצאו עמודים מתאימים בתיקיות אחרות.',
     back: 'חזרה', skipContent: 'דילוג לתוכן',
     reportTitle: 'סיכום טיסות למדריך', reportEyebrow: 'מבט שבועי',
     reportIntro: 'הישגים, נושאים להמשך והתיעוד שמאחוריהם.', reportPeriod: 'תקופה וטיסות בדוח',
@@ -635,6 +636,8 @@ window.T.instructorEnglish = {
     error: 'Sync did not finish. Saved records remain on this device. Try again.', instructor: 'Instructor account connected'
   },
   instructorTitle: 'Instructor dashboard', instructorSub: 'Your cadets’ flights, goals and recorded progress',
+  rosterSyncCount: function (completed, total) { return 'Completed sync recorded for ' + completed + ' of ' + total + (total === 1 ? ' cadet.' : ' cadets.'); },
+  rosterSyncNote: 'The date updates after a device uploads saved records. Opening Sortie, writing a notebook page or working offline can leave it unchanged.',
   instructorDenied: 'Only an enrolled instructor account can open this dashboard.', course: 'Course',
   instructorSearch: 'Search cadets', instructorSearchFlight: 'Search flight content',
   instructorAllCourses: 'All courses', instructorAllStages: 'All stages',
