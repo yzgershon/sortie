@@ -76,6 +76,20 @@
       'd82f6f5232669fe381cff285ffc87c3ac5da68569da27905487e3ee96015ec60',   // 35 Alon Lavi
       'ce6cc33f87bf40cfd419966845e21c8b1d353d2eadc5a1beb4bf608a3e732431',   // 36 Guy M
 
+      '7a78c3285530825ebda869354421254fbd74f191f64b308969d9fe26280cd9b6',
+      'c89677e3bca9d0ab786ed7cd848f19b4a43ce76b5dd11bf6712d5bcb63249cf1',
+      'de31a5ebad13073f409efb6e967feb858f4726bfd11713d3b19fcd6fb0124d21',
+      '669df4589765e7eeacf9217dd6c8b2d90b9867cd3fdbadc1773fbb9328e5ceae',
+      '2e977ea310d380b63c66db63f7aa6c31458731b8b0c3bce77dcc0ff87579fcbc',
+      '1230d2508aa51ffc1823cdb8fb44de7858339d2d9ceb1aeaaf475d1de8b2e983',
+      'b545bad25b4ae820f6bb318ec2d504b5fdb6581f247604b7cdaeaa56027cf37f',
+      '741a51f1101ec01d93ed99a98e02f37c20d90934be8f265632d3d23235159adb',
+      '933e2b765a73fbd33254524728672c479e261f8dce9aba6c5aa1cb82fb411626',
+      '5b250f48c3449184a9957e16ade13b3507d7ef33b8d540fd4b0702b0e3df66fb',
+      '234e576c46716962ef1366e3826be897784506c9d03b1949aa1a2a5f0642efe5',
+      '7ce7b9679773c3d1c6eef55d4453e73f09bf72dcd6e985d193d11a2548a50488',
+      'dcfd6bc3315f239c212e50e6eb716e4d21616a036ebf55778e4e67036297bd02',
+
       /* --- test account, added 2026-09-26 ------------------------------ */
       '317bb01e75d2d4e366ab0cc4c3f7b5512d2651ab40d2f5b15b4284e53f6c9b01'    // 37 Tester
     ],
@@ -91,7 +105,7 @@
       'a9c3e9d0c53b58efce25f1db355b3c76949e96385e4cbe174036f542a9d16054': 'rishoni',   //  2 Alon A
       'ad9c4134447e1be547483d80c15e920ee9b96e353d0217ccccd89fef9f77dd16': 'rishoni',   //  3 Yoavadiri
       '98de5041b2d78a6c7705803706ff8359ae353b6ac0f3536a533125ba93e00f8e': 'rishoni',   //  4 Tomer A
-      '9d8a03a9a2c63f05d79602af80d164f1a58644686ec77f2890e04acc909ca520': 'rishoni',   //  5 Gershon E
+      '9d8a03a9a2c63f05d79602af80d164f1a58644686ec77f2890e04acc909ca520': 'mitkadem',   //  5 Gershon E
       '5b7778f288a1bc0845c92b7e69d37227237144fd43bf953abaf52dbbf530f81a': 'rishoni',   //  6 Eyal Y
       '5fa828b86d4512e0fd5b5993621ea5a41b7978d0116f13e12490c1afa2ea8dc5': 'rishoni',   //  7 Yuvalfrankl
       'b7f89e9f0e1415ae5af93bb77022d49952e1d02c990e481afaed363bbfafff24': 'rishoni',   //  8 Yuval H
@@ -123,6 +137,19 @@
       '349b0cf94ff53caeecec9ba8d7895aae092a070a68ea1e9be57e44ee538055ff': 'mitkadem',   // 34 Amit E
       'd82f6f5232669fe381cff285ffc87c3ac5da68569da27905487e3ee96015ec60': 'mitkadem',   // 35 Alon Lavi
       'ce6cc33f87bf40cfd419966845e21c8b1d353d2eadc5a1beb4bf608a3e732431': 'mitkadem',   // 36 Guy M
+      '7a78c3285530825ebda869354421254fbd74f191f64b308969d9fe26280cd9b6': 'mitkadem',
+      'c89677e3bca9d0ab786ed7cd848f19b4a43ce76b5dd11bf6712d5bcb63249cf1': 'mitkadem',
+      'de31a5ebad13073f409efb6e967feb858f4726bfd11713d3b19fcd6fb0124d21': 'mitkadem',
+      '669df4589765e7eeacf9217dd6c8b2d90b9867cd3fdbadc1773fbb9328e5ceae': 'mitkadem',
+      '2e977ea310d380b63c66db63f7aa6c31458731b8b0c3bce77dcc0ff87579fcbc': 'mitkadem',
+      '1230d2508aa51ffc1823cdb8fb44de7858339d2d9ceb1aeaaf475d1de8b2e983': 'mitkadem',
+      'b545bad25b4ae820f6bb318ec2d504b5fdb6581f247604b7cdaeaa56027cf37f': 'mitkadem',
+      '741a51f1101ec01d93ed99a98e02f37c20d90934be8f265632d3d23235159adb': 'mitkadem',
+      '933e2b765a73fbd33254524728672c479e261f8dce9aba6c5aa1cb82fb411626': 'mitkadem',
+      '5b250f48c3449184a9957e16ade13b3507d7ef33b8d540fd4b0702b0e3df66fb': 'mitkadem',
+      '234e576c46716962ef1366e3826be897784506c9d03b1949aa1a2a5f0642efe5': 'mitkadem',
+      '7ce7b9679773c3d1c6eef55d4453e73f09bf72dcd6e985d193d11a2548a50488': 'mitkadem',
+      'dcfd6bc3315f239c212e50e6eb716e4d21616a036ebf55778e4e67036297bd02': 'mitkadem',
       '317bb01e75d2d4e366ab0cc4c3f7b5512d2651ab40d2f5b15b4284e53f6c9b01': 'rishoni'    // 37 Tester
     },
 

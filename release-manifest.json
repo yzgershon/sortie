@@ -16,7 +16,7 @@
     "./icons/notification-badge.png": "04aa1047fdf9187b8bbeb870877eba9bac8c2beb05b6aa46727c70d3a0ab4dc4",
     "./index.html": "f2a5a6e45cf492012d643f76d1b0ffe2dcf0b07bd92c7c299dbecba6d2fbba73",
     "./js/app.js": "20ad9d967789f0fa9355de6c7e96a0b29a82234b49eed96d9fe8bf4611db52f3",
-    "./js/auth-config.js": "c50c410046414cacc83c95466c069f985326ed9e95673e85182433e1dc70f2ce",
+    "./js/auth-config.js": "370793aa492f2e40906e1e8e7dc7a96a268767cb85bc9b9e4a9f264a720b2252",
     "./js/auth.js": "d6e8c897cce6fe32730c4959e83159ddc188e0d68f4028c3992b9dc30c689cc3",
     "./js/cloud-config.js": "f32c89fdef437adbe6dee77b496c1faf77f0a75516a3da5c5e8361cdce585818",
     "./js/cloud-core.js": "808c09c2ec9493ee83570421a1dcb5bb0358f0f2132ec1a79bc77f79487307ec",
