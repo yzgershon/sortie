@@ -1,8 +1,8 @@
-// Actual v27, v28 or v29 service-worker update, disposable IndexedDB and synthetic records.
+// Actual v27, v28, v29 or v30 service-worker update, disposable IndexedDB and synthetic records.
 // No production origin, real account, image upload or API charge.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const {browser,root}=require('./support.cjs');
-const baseline=process.argv.includes('--v29')?'1364871':process.argv.includes('--v28')?'c3c8c82':'5f86b85', current=JSON.parse(fs.readFileSync(path.join(root,'release-manifest.json'),'utf8')).version;
+const baseline=process.argv.includes('--v30')?'c5f95bb':process.argv.includes('--v29')?'1364871':process.argv.includes('--v28')?'c3c8c82':'5f86b85', current=JSON.parse(fs.readFileSync(path.join(root,'release-manifest.json'),'utf8')).version;
 const old={};
 for(const name of cp.execFileSync('git',['ls-tree','-r','--name-only',baseline],{cwd:root,encoding:'utf8'}).trim().split('\n')){
  if(/^(js\/|css\/|index\.html$|sw\.js$|manifest\.webmanifest$|release-manifest\.json$)/.test(name))old[name]=cp.execFileSync('git',['show',baseline+':'+name],{cwd:root,maxBuffer:10*1024*1024});
@@ -17,7 +17,7 @@ async function update(){return b.ev(`(async()=>{const r=await navigator.serviceW
  b=await browser({worker:true,respond:(req,res,p)=>{if(mode==='new'&&broken&&p==='/js/notebook-import.js'){res.writeHead(503);res.end('synthetic interrupted release');return true;}},source:(file,data)=>mode==='old'?(old[path.relative(root,file).replace(/\\/g,'/')]||data):data});
  await b.until('!!navigator.serviceWorker.controller');
  await b.ev(`(async()=>{
-  Store.setCourse('mitkadem');Store.set('releaseSeen','v23');Store.set('startDismissed',true);
+  Store.setCourse('mitkadem');Store.set('releaseSeen',${JSON.stringify(oldVersion==='sortie-v30'?'v29':'v23')});Store.set('startDismissed',true);
   Store.updateQuestion('q_subject',{label:'נושא אישי'});Store.addQuestion({id:'custom',label:'שאלה אישית',type:'textarea',stage:'debrief'});
   await Store.save({id:'saved',flownAt:'2026-10-01',stage:'done',answers:{q_subject:'בדיקת שדרוג',custom:'תשובה קיימת',q_goals:[{id:'g',text:'יעד קודם',status:'missed'}]}});
   await Store.save({id:'waiting',flownAt:'2026-10-02',stage:'brief',answers:{q_subject:'תדריך שמור'}});
@@ -55,6 +55,14 @@ async function update(){return b.ev(`(async()=>{const r=await navigator.serviceW
  await b.click('#tabbar [href="#/next"]');await b.until("!!document.querySelector('#nextFlight')");
  await b.click('#nextFlight [href="#/brief"]');await b.until("!!document.querySelector('[data-q=q_subject]')");
  check('resuming an upgraded draft from Next flight preserves the edits',await b.ev("document.querySelector('[data-q=q_subject]').value==='טיוטה בזמן עדכון'&&Store.readDraft().answers.q_safety_b==='תוספת לבדיקה'"));
+ check('upgrade notice waits while editing and on Next flight',await b.ev("!document.querySelector('#sheet').open && Store.settings().releaseSeen!=='v31'"));
+ await b.route('home');
+ await b.until("!!document.querySelector('#sheet[open] [data-release-close]')");
+ await b.click('[data-release-close]');
+ check('offline notice dismisses on Home without starting a tour or changing saved work',await b.ev("Store.settings().releaseSeen==='v31'&&!Tour.active()&&document.body.dataset.route==='home'")&&await b.ev(snapshot)===before);
+ await b.ev('window.wasHome=true');await b.send('Page.reload');
+ await b.until("typeof wasHome==='undefined'&&document.body.dataset.route==='home'");
+ check('offline reopening respects the dismissal',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v31'"));
  check('no runtime exceptions',b.errors.length===0);
  console.log(checks+' '+oldVersion+' notebook release preservation checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>b?.close());

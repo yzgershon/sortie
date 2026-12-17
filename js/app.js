@@ -6,9 +6,9 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v30';   // keep in step with VERSION in sw.js
+  var BUILD = 'v31';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
-  var ANNOUNCEMENT = 'v29';
+  var ANNOUNCEMENT = 'v31';
 
   var appEl, viewEl, topbarEl, tabbarEl, toasterEl, sheetEl, lockEl;
   var route = { name: 'home', param: null };
@@ -367,14 +367,6 @@
     maybeRelease();
   }
 
-  /* Only people who used an earlier version are told what changed. Someone
-     opening תחקיר for the first time has nothing that "came with them"; the
-     version is marked as seen for them, and the tour stays in מה חדש. */
-  function hasHistory() {
-    var w = global.Workspace && Workspace.all ? Workspace.all() : null;
-    return Store.count() > 0 || !!Store.readDraft() || Store.nextGoals().length > 0 ||
-      !!(w && ((w.notes || []).length || (w.milestones || []).length));
-  }
   function hasSeenRelease() {
     // Acknowledging an older release must not hide a newly added feature.
     var seen = /^v(\d+)$/.exec(Store.settings().releaseSeen || '');
@@ -383,35 +375,35 @@
   function acknowledgeRelease() {
     return /preview/.test(BUILD) || hasSeenRelease() || Store.set('releaseSeen', ANNOUNCEMENT);
   }
+  // Wait for Home after sign-in, course selection and PIN unlock. An editor
+  // or a notification deep link can finish without an interruption.
   function maybeRelease() {
-    if (releasePrompted || /preview/.test(BUILD) || appEl.hidden || !lockEl.hidden || route.name !== 'home' || hasSeenRelease()) return;
+    if (releasePrompted || /preview/.test(BUILD) || appEl.hidden || !lockEl.hidden || route.name !== 'home' ||
+        sheetEl.open || (global.Tour && Tour.active()) || hasSeenRelease()) return;
     releasePrompted = true;
-    if (!hasHistory()) { acknowledgeRelease(); return; }
-    releaseSheet();
+    openSheet({
+      title: T.releaseTitle, cls: 'sheet__panel--release',
+      hero: '<div class="release-hero">' +
+        '<span class="release-hero__mark" aria-hidden="true">' + BADGE + '</span>' +
+        '<button type="button" class="release-hero__close" data-release-close aria-label="' + esc(T.releaseClose) + '">' + icon('x') + '</button></div>',
+      body: '<ul class="release-points" tabindex="0">' + T.releaseHighlights.map(function (x) {
+        return '<li><span class="release-points__ic" aria-hidden="true">' + icon(x[0]) + '</span><div><b>' + esc(x[1]) + '</b><p>' + esc(x[2]) + '</p></div></li>';
+      }).join('') + '</ul>',
+      actions: [{ label: T.understood, cls: 'btn--lit btn--lg', keepOpen: true, run: dismissSheet }],
+      onOpen: function (sh) {
+        $('.release-hero', sh).appendChild($('.sheet__title', sh));
+        $('[data-release-close]', sh).onclick = dismissSheet;
+      }
+    });
   }
 
-  /* Announce changes only at Home, after verification and PIN unlock.
-     Opening the existing brief route resumes its draft; it never replaces it. */
-  function releaseSheet() {
-    openSheet({ title: T.releaseTitle, text: T.releaseIntro, cls: 'sheet__panel--release',
-      hero: '<div class="release-hero">' +
-          '<div class="release-hero__art" aria-hidden="true">' +
-            Visuals.contrail({ values: [1, 2, 1, 3, 2, 3, 4, 5], w: 320, h: 70, animate: !(global.Motion && Motion.reduced()) }) + '</div>' +
-          '<span class="release-hero__mark" aria-hidden="true">' + BADGE + '</span>' +
-          '<span class="release-hero__kicker">' + esc(T.releaseKicker) + '</span>' +
-          '<span class="release-hero__ver mono">' + esc(T.releaseVersion(BUILD)) + '</span></div>',
-      body: '<ul class="release-points">' + T.releaseHighlights.map(function (x) {
-          return '<li><span class="release-points__ic" aria-hidden="true">' + icon(x[0]) + '</span><div><b>' + esc(x[1]) + '</b><p>' + esc(x[2]) + '</p></div></li>';
-        }).join('') + '</ul>' +
-        '<p class="release-safe">' + icon('checkCircle') + '<span>' + esc(T.releaseSafe) + '</span></p>',
-      actions: [
-        { label: T.releaseOpenBrief, cls: 'btn--lit btn--lg', icon: 'notebook', keepOpen: true, run: function (sh) {
-            if (!acknowledgeRelease()) return toast(T.saveFailedBody, 'alert');
-            sh.close(); go('brief');
-          } },
-        { label: T.understood, cls: 'btn--quiet', keepOpen: true, run: function (sh) { if (acknowledgeRelease()) sh.close(); else toast(T.saveFailedBody, 'alert'); } }
-      ]
-    });
+  // Only deliberate dismissal counts. Session expiry can close the same
+  // dialog programmatically, and a failed preference write must never trap it.
+  function dismissSheet() {
+    if (!sheetEl.open) return;
+    var release = !!$('[data-release-close]', sheetEl);
+    sheetEl.close();
+    if (release && !acknowledgeRelease()) toast(T.releaseNotSaved, 'alert');
   }
 
   /* A guided look at what is new, spotlighting each part of the home screen. */
@@ -3583,7 +3575,10 @@
     }
     global.addEventListener('sortie:access-denied', gateSession);
     global.addEventListener('sortie:session-ended', gateSession);
-    sheetEl.addEventListener('click', function (e) { if (e.target === sheetEl) sheetEl.close(); });
+    sheetEl.addEventListener('click', function (e) { if (e.target === sheetEl) dismissSheet(); });
+    sheetEl.addEventListener('cancel', function (e) {
+      if ($('[data-release-close]', sheetEl)) { e.preventDefault(); dismissSheet(); }
+    });
     // the sign-in, course and PIN screens share one scope and mark, drawn once
     $$('.lock').forEach(function (el, i) { el.insertAdjacentHTML('afterbegin', Visuals.scope('lock' + i)); });
     if (global.Motion) Motion.init();

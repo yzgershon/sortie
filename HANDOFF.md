@@ -2,6 +2,15 @@
 
 Updated 2026-12-17. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v31 What’s New popup, December 17
+
+The owner asked for a dismissible update card in the style of the redesign. The card covers Next flight, the notebook shortcut, optional subject and instructor reminders, scanning several goals under one heading, and self-grading. The guided tour remains available from Settings under מה חדש בתחקיר. There is no automatic tour, navigation, or permission prompt.
+
+- Based on c5f95bb, branch feature/whats-new-popup. Publish only the GitHub Pages frontend on main. The Cloudflare Worker, saved-record format, access list and notification settings stay unchanged.
+- Both BUILD and ANNOUNCEMENT in js/app.js are v31. Increment BUILD and sw.js for each publication. Leave ANNOUNCEMENT alone for maintenance changes. Home shows the popup after access, course selection and PIN unlock. The X, הבנתי, backdrop and Escape store releaseSeen in existing local preferences. Dismissal still works if storage fails. Opening an editor or following a reminder straight to Next flight defers the notice until Home.
+- Isolated checks use synthetic data in desktop Chrome. Screenshots cover 320 × 568, 390 × 844, 150% text and landscape. Run node tests/notebook-upgrade.cjs --v30 to test the previous release offline, including the v29 acknowledgment used in v30. The v27, v28, v29 and v30 upgrade runs each passed 18 checks. Phone hardware was unavailable.
+- Local logs and receipts in ignored dev/ use v31-final-release.log, v31-v*-upgrade.log and v31-live-verification.json. Check the live Pages commit and manifest before the next release. The v31 manifest covers 42 files. The sidebar demo uses synthetic data and has no live integrations.
+
 ## v30 browser notification release, December 17
 
 The owner chose browser-only timed Web Push on both platforms. No native download or constant Lock Screen notification. At 90 and 60 minutes to departure, use a brief action headline, time, נושא טיסה and instructor. Hide missing fields, never include goals and preserve the device privacy choice. Goals remain in the brief and Next flight. Settings shows the next eligible alert. Open the installed app online once after publication. Older unupdated workers still have the old behavior. The maintenance announcement stays at v29. No enrollment, financial limits, credentials or record formats changed in this patch.

@@ -40,6 +40,8 @@ async function browser(options={}) {
  await send('Page.enable');await send('Runtime.enable');await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await send('Network.enable');await send('Network.setBlockedURLs',{urls:['https://formspree.io/f/*','https://identitytoolkit.googleapis.com/*','https://securetoken.googleapis.com/*','https://firestore.googleapis.com/*','https://sortie-notebook-reader.yzgershon.workers.dev/*']});
  await send('Page.navigate',{url:base});await until("typeof Store!=='undefined' && !!document.querySelector('[data-coursego]')");await click('[data-coursego]');await until("!document.querySelector('#app').hidden && document.body.dataset.route==='home'");
+ // Enter Home as a returning user unless this test exercises first launch.
+ if(!options.firstLaunch && await ev("!!document.querySelector('#sheet[open] [data-release-close]')")) await click('[data-release-close]');
  return {base,ev,send,until,click,type,route,shot,errors,close:()=>{ws.close();chrome.kill();server.close();}};
 }
 module.exports={store,browser,root};

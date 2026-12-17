@@ -17,8 +17,8 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
     source(file, data) {
       const name = path.relative(root, file).replace(/\\/g, '/');
       if (mode === 'old' && old[name]) return old[name];
-      if (mode === 'preview' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v30-preview'");
-      if (mode === 'patch' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v31'");
+      if (mode === 'preview' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v31-preview'");
+      if (mode === 'patch' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v32'");
       return data;
     },
     respond(req, res, p) {
@@ -44,40 +44,51 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
   check('v27 existing user has already dismissed the old redesign notice', await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v23'&&Auth.session().email==='cadet@example.test'"));
   const before = await b.ev(state);
   mode = 'current'; await reload("document.querySelector('#sheet').open");
-  check('current build announces notebook import despite the old acknowledgment', await b.ev("document.querySelector('.sheet__title').textContent===T.releaseTitle&&document.querySelector('#sheet [data-act=\"0\"]').textContent.trim()===T.releaseOpenBrief"));
+  check('new update offers one dismissal despite an older acknowledgment', await b.ev("document.querySelector('.sheet__title').textContent===T.releaseTitle&&document.querySelector('#sheet [data-act=\"0\"]').textContent.trim()===T.understood"));
   check('restored verified Google sign-in needs no new login to see the notice', await b.ev("Auth.session().email==='cadet@example.test'&&document.querySelector('#authGate').hidden"));
-  check('notice explains photo, review and draft saving without a sharing announcement', await b.ev("document.querySelectorAll('.release-points li').length===3&&document.querySelector('#sheet').textContent.includes(T.releaseSafe)&&!document.querySelector('#sheet').textContent.includes(T.cloudTitle)&&!document.querySelector('#sheet [data-cloud-signin]')"));
+  check('notice explains the four updates with no tour or sharing prompt', await b.ev("document.querySelectorAll('.release-points li').length===4&&['הטיסה הבאה','90 ו־60','נושא הטיסה','יעדים','ציון עצמי'].every(s=>document.querySelector('#sheet').textContent.includes(s))&&!Tour.active()&&document.querySelectorAll('#sheet [data-act]').length===1&&!document.querySelector('#sheet').textContent.includes(T.cloudTitle)&&!document.querySelector('#sheet [data-cloud-signin]')"));
   check('upgrade and notice preserve saved flights, private drafts, notebook and preferences', await b.ev(state) === before);
-  for (const width of [320,390]) {
-    await b.send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});
-    check('announcement fits '+width+'px without horizontal scrolling',await b.ev("document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#sheet').scrollWidth<=document.querySelector('#sheet').clientWidth"));
-    await b.shot('notebook-announcement-'+width);
-    check('all announcement text can scroll clear of the action buttons at '+width+'px',await b.ev("(()=>{const sh=document.querySelector('.sheet__panel--release');sh.scrollTop=sh.scrollHeight;return document.querySelector('.release-safe').getBoundingClientRect().bottom<=document.querySelector('#sheet [data-act=\"0\"]').getBoundingClientRect().top})()"));
-    await b.ev("document.querySelector('.sheet__panel--release').scrollTop=0");
+  for (const [width,height,scale,theme] of [[320,568,100,'dark'],[375,667,150,'calm'],[844,390,100,'light'],[390,844,100,'dark']]) {
+    const size = width+'x'+height+' at '+scale+'%';
+    await b.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+    await b.ev(`document.documentElement.style.fontSize='${scale}%';document.documentElement.dataset.theme='${theme}'`);
+    await b.shot('whats-new-'+width);
+    check('announcement fits '+size+' without horizontal scrolling',await b.ev("['html','#sheet','.release-points'].every(s=>{const el=document.querySelector(s);return el.scrollWidth<=el.clientWidth})"));
+    check('both dismissal targets stay in view at '+size,await b.ev("['[data-release-close]','#sheet [data-act]'].every(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.height>=44&&r.width>=44})"));
+    check('last update can scroll clear of the button at '+size,await b.ev("(()=>{const list=document.querySelector('.release-points');list.scrollTop=list.scrollHeight;return list.lastElementChild.getBoundingClientRect().bottom<=document.querySelector('#sheet [data-act]').getBoundingClientRect().top})()"));
+    await b.ev("document.querySelector('.release-points').scrollTop=0");
   }
   await b.ev("window.originalSet=Store.set;Store.set=function(k,v){return k==='releaseSeen'?false:originalSet(k,v)}");
-  await b.click('#sheet [data-act="1"]');
-  check('failed acknowledgment write leaves notice open and existing marker intact',await b.ev("document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v23'")&&await b.ev(state)===before);
+  await b.click('#sheet [data-act="0"]');
+  check('failed acknowledgment write still closes, preserving the old marker and work',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v23'")&&await b.ev(state)===before);
   await b.ev("Store.set=originalSet");
-  await b.click('#sheet [data-act="1"]');
-  check('dismissal changes only the announcement acknowledgment',await b.ev("Store.settings().releaseSeen==='v29'&&!document.querySelector('#sheet').open")&&await b.ev(state)===before);
+  await reload("document.querySelector('#sheet').open");
+  await b.click('#sheet [data-act="0"]');
+  check('dismissal changes only the announcement acknowledgment',await b.ev("Store.settings().releaseSeen==='v31'&&!document.querySelector('#sheet').open")&&await b.ev(state)===before);
   await reload(home);
   check('acknowledged announcement stays dismissed on reopen',await b.ev("!document.querySelector('#sheet').open"));
   mode='patch';await reload(home);
-  check('a later maintenance build does not repeat the same announcement',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v29'"));
+  check('a later maintenance build does not repeat the same announcement',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v31'"));
   mode='current';
-  for (const seen of ['v23','v24','v25','v26','v27','v28']) {
+  for (const seen of ['v23','v24','v25','v26','v27','v28','v29','v30']) {
     await b.ev(`Store.set('releaseSeen',${JSON.stringify(seen)})`);
     await reload("document.querySelector('#sheet').open");
-    check('older acknowledgment '+seen+' still receives the v29 notice',await b.ev(`Store.settings().releaseSeen===${JSON.stringify(seen)}&&document.querySelector('.sheet__title').textContent===T.releaseTitle`));
-    await b.click('#sheet [data-act="1"]');
+    check('older acknowledgment '+seen+' still receives the v31 notice',await b.ev(`Store.settings().releaseSeen===${JSON.stringify(seen)}&&document.querySelector('.sheet__title').textContent===T.releaseTitle`));
+    if (seen==='v30') {
+      await b.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+      await b.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    } else if (seen==='v29') {
+      for (const type of ['mousePressed','mouseReleased']) await b.send('Input.dispatchMouseEvent',{type,x:3,y:3,button:'left',clickCount:1});
+    } else await b.click('#sheet [data-release-close]');
+    await b.until("!document.querySelector('#sheet').open");
+    check('dismissal from '+seen+' is remembered without navigation',await b.ev("Store.settings().releaseSeen==='v31'&&document.body.dataset.route==='home'&&!Tour.active()"));
   }
   await b.ev("Store.set('releaseSeen','v27');location.hash='#/settings'");
   await reload("document.body.dataset.route==='settings'");
   check('notice does not interrupt another screen',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v27'"));
   await b.route('home');await b.until("document.querySelector('#sheet').open");
   check('returning Home offers the pending notice',true);
-  await b.click('#sheet [data-act="1"]');
+  await b.click('#sheet [data-act="0"]');
   await b.ev("Store.set('releaseSeen','v27')");mode='preview';await reload(home);
   check('preview neither announces nor consumes the real acknowledgment',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v27'"));
   await b.route('whatsnew','[data-understood]');await b.click('[data-understood]');await b.until("document.body.dataset.route==='home'");
@@ -89,8 +100,9 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
   await b.until("document.querySelector('#sheet').open");
   check('unlocking shows the notice without signing out',await b.ev("Auth.session().email==='cadet@example.test'"));
   await b.click('#sheet [data-act="0"]');
-  await b.until("document.body.dataset.route==='brief'&&!!document.querySelector('[data-notebook-import]')");
-  check('primary action opens the existing brief with its unfinished text intact',await b.ev("document.querySelector('[data-q=q_subject]').value==='PRIVATE UNSAVED BRIEF'&&Store.settings().releaseSeen==='v29'&&!document.querySelector('#sheet').open"));
+  check('primary dismissal stays on Home without starting a tour', await b.ev("document.body.dataset.route==='home'&&!Tour.active()&&!document.querySelector('#sheet').open"));
+  await b.route('brief','[data-notebook-import]');
+  check('manually opening the existing brief still shows its unfinished text',await b.ev("document.querySelector('[data-q=q_subject]').value==='PRIVATE UNSAVED BRIEF'&&Store.settings().releaseSeen==='v31'&&!document.querySelector('#sheet').open"));
   await b.route('whatsnew','[data-starttour]');await b.click('[data-starttour]');
   await b.until("Tour.active()&&!document.querySelector('.tour').classList.contains('is-moving')");
   check('the existing home-screen tour remains available manually',true);

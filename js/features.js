@@ -347,7 +347,7 @@
       button(T.understood, 'data-understood', 'check', 'btn--quiet btn--block') + '</div></section>';
     function seen() { return ui.acknowledgeRelease(); }
     $('[data-understood]').onclick = function () { if (seen()) ui.go(''); else ui.toast(T.saveFailedBody, 'alert'); };
-    // the same guided look the update message offers, on demand
+    // The guided tour is available only on request.
     $('[data-starttour]').onclick = function () { if (seen()) ui.tour(); else ui.toast(T.saveFailedBody, 'alert'); };
   }
   function recovery(route, ui) {

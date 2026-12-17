@@ -1335,42 +1335,52 @@ body[data-route="brief"] .toaster, body[data-route="debrief"] .toaster, body[dat
 /* ==========================================================================
    The update message
    ========================================================================== */
-.sheet__panel--release { padding-top: 10px; }
-.release-hero { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-end; gap: 10px;
-  height: 128px; margin: 0 0 16px; padding: 14px 16px; border-radius: 22px;
-  background: var(--card-grad); color: var(--card-fg); box-shadow: var(--card-shadow); }
-.release-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--art-raam) 30% 45% / cover;
-  mix-blend-mode: luminosity; opacity: .34;
-  -webkit-mask-image: linear-gradient(to right, #000 15%, transparent 75%); mask-image: linear-gradient(to right, #000 15%, transparent 75%); }
-.release-hero::after { content: ""; position: absolute; inset: 0; z-index: -1;
-  background-image: linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px);
-  background-size: 20px 20px; -webkit-mask-image: radial-gradient(100% 100% at 100% 0%, #000, transparent 70%); mask-image: radial-gradient(100% 100% at 100% 0%, #000, transparent 70%); }
-.release-hero__art { position: absolute; inset: 20px 6px auto; z-index: -1; color: var(--card-fg); opacity: .9; }
-.release-hero__mark { position: absolute; top: 12px; inset-inline-start: 14px; width: 54px; height: 54px; border-radius: 50%;
-  box-shadow: 0 0 0 3px rgba(255,255,255,.22), 0 8px 20px -6px rgba(0,0,0,.45); }
-.release-hero__kicker { font: 700 var(--t-12) var(--font-display); letter-spacing: .02em; }
-.release-hero__ver { margin-inline-start: auto; padding: 4px 11px; border-radius: 999px; font-size: var(--t-11); font-weight: 700;
-  background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); }
-[data-theme="calm"] .release-hero__ver { background: var(--face-2); border-color: var(--rule-2); color: var(--fg); }
-.sheet__panel--release .sheet__title { font-size: var(--t-24); letter-spacing: -.02em; }
-.release-points { display: grid; gap: 4px; margin: 2px 0 12px; }
-.release-points li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 2px; }
+.sheet:has(.sheet__panel--release) {
+  width: calc(100% - 28px); max-width: 424px; margin: auto;
+  border-radius: 24px; box-shadow: var(--lift);
+}
+.sheet[open] .sheet__panel--release {
+  display: flex; flex-direction: column; padding: 0; overflow: hidden;
+  border: 1px solid var(--rule-2); border-radius: 24px;
+  max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px));
+  animation: releaseIn .25s var(--e-out) both;
+}
+@keyframes releaseIn { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+.sheet__panel--release .sheet__grab { display: none; }
+.release-hero { position: relative; flex: none; isolation: isolate; padding: 16px 20px;
+  background: var(--card-grad); color: var(--card-fg); }
+.release-hero::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: var(--art-raam) 0 55% / cover; opacity: .94;
+  -webkit-mask-image: linear-gradient(to right, #000 10%, transparent 88%); mask-image: linear-gradient(to right, #000 10%, transparent 88%); }
+.release-hero__mark { display: block; width: 44px; height: 44px; border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(255,255,255,.24), 0 6px 14px -6px rgba(0,0,0,.45); }
+.release-hero__close { position: absolute; top: 8px; inset-inline-end: 8px; display: grid; place-items: center;
+  width: 44px; height: 44px; border-radius: 50%; background: rgba(6,14,32,.55); color: #fff; }
+.release-hero__close svg { width: 22px; height: 22px; }
+.release-hero__close:focus-visible { outline: 2px solid white; }
+.release-hero .sheet__title { font-size: var(--t-24); letter-spacing: -.02em; margin: 10px 0 0; }
+.release-points { overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 4px var(--gutter) 0; }
+.release-points:focus-visible { outline-offset: -3px; }
+.release-points li { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; overflow-wrap: anywhere; }
 .release-points li + li { border-top: 1px solid var(--rule); }
-.release-points__ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px;
+.release-points__ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px;
   background: var(--cyan-dim); border: 1px solid var(--cyan-line); color: var(--cyan); }
 .release-points__ic svg { width: 20px; height: 20px; }
 .release-points b { display: block; font-size: var(--t-15); font-weight: 700; }
-.release-points p { margin-top: 2px; font-size: var(--t-13); color: var(--fg-mid); line-height: 1.6; }
-.release-safe { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px;
-  background: var(--green-dim); border: 1px solid var(--green-line); font-size: var(--t-13); font-weight: 600; line-height: 1.6; }
-.release-safe svg { flex: none; width: 19px; height: 19px; color: var(--green); margin-top: 2px; }
-.sheet__panel--release .stack { gap: 6px; }
-/* the choice stays in reach however much there is to read */
-.sheet__panel--release > .stack:last-child { position: sticky; bottom: calc(-1 * (var(--s-5) + env(safe-area-inset-bottom))); z-index: 2;
-  margin: 12px calc(-1 * var(--gutter)) calc(-1 * (var(--s-5) + env(safe-area-inset-bottom)));
-  padding: 14px var(--gutter) calc(var(--s-4) + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, transparent, var(--face-solid) 18px); }
-.sheet__panel--release .release-points li { padding: 8px 2px; }
+.release-points p { margin-top: 3px; font-size: var(--t-14); color: var(--fg-mid); line-height: 1.5; }
+.sheet__panel--release > .stack { flex: none; padding: 0 var(--gutter) var(--gutter); }
+@media (max-height: 680px), (max-width: 350px) {
+  .release-hero { padding: 16px var(--gutter) 16px 60px; }
+  .release-hero__mark { display: none; }
+  .release-hero .sheet__title { font-size: var(--t-20); margin: 0; }
+  .release-points li { padding-block: 10px; gap: 9px; }
+  .release-points__ic { width: 32px; height: 32px; border-radius: 10px; }
+}
+@media (max-height: 600px) {
+  .sheet__panel--release { --gutter: 12px; --s-4: 10px; }
+  .release-points li { padding-block: 6px; }
+  .release-points p { font-size: var(--t-13); line-height: 1.4; }
+}
 .release__acts { display: grid; gap: 8px; margin-top: 18px; }
 
 /* ==========================================================================
