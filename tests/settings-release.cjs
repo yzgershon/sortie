@@ -31,26 +31,47 @@ const released=(file,data)=>path.relative(root,file).replace(/\\/g,'/')==='js/ap
  await b.route('log','#q');await b.route('home','#view');
  ok('home hours total every debriefed minute, under any minutes question',await b.ev("document.querySelector('.flightcard__v .odo').textContent"),'1.5');
  await b.route('settings','#hoursTotal');
+ ok('settings open with compact rows for flight controls, appearance and recovery',await b.ev(`[
+   document.querySelectorAll('.settings-page details[open]').length,
+   document.querySelectorAll('.settings-page summary .item__ic svg').length===document.querySelectorAll('.settings-page summary').length,
+   document.querySelector('.theme-grid').offsetHeight<=90,
+   document.querySelectorAll('#view [data-theme-set]').length,
+   document.querySelectorAll('#view [data-motion-set],#view [data-switch=haptics],#view [data-act=notebook],#view [data-act=progress]').length
+ ]`),[0,true,true,4,0]);
+ ok('preview colors reflect each real theme and Automatic combines night and day',await b.ev(`(()=>{
+   const colors=el=>['--bg','--cyan'].map(t=>getComputedStyle(el).getPropertyValue(t).trim()).join('/');
+   const options=[...document.querySelectorAll('[data-theme-set]')];
+   const samples=options.map(el=>[...el.querySelectorAll('.theme-swatch [data-theme]')].map(colors));
+   const distinct=new Set(samples.slice(0,3).flat()).size===3;
+   const match=options.slice(0,3).every((el,i)=>{el.click();return samples[i][0]===colors(document.documentElement)});
+   options[0].click();
+   return distinct&&match&&samples[3].join()===samples[0].concat(samples[2]).join();
+ })()`),true);
+ await b.click('#flightHours summary');
  ok('settings show the logged total',await b.ev("document.querySelector('#hoursTotal').value"),'1.5');
- await b.type('#hoursTotal','abc');await b.click('[data-hourssave]');
+ await b.type('#hoursTotal','abc');
+ await b.click('[data-theme-set=light]');
+ ok('changing theme preserves the open editor and typed hours',await b.ev("[document.querySelector('#hoursTotal').checkVisibility(),document.querySelector('#hoursTotal').value]"),[true,'abc']);
+ await b.click('[data-hourssave]');
  ok('an unreadable total is refused beside the field',await b.ev("[!document.querySelector('#hoursErr').hidden,document.querySelector('#hoursTotal').getAttribute('aria-invalid'),Store.settings().hoursAdjust]"),[true,'true',undefined]);
  await b.type('#hoursTotal','10:30');await b.click('[data-hourssave]');
  ok('a total in hours and minutes is stored as a correction on top of the log',await b.ev('Store.settings().hoursAdjust'),540);
  ok('correcting hours never changes a flight',await b.ev('JSON.stringify(Store.all())'),flightsBefore);
  await b.route('home','#view');
  ok('home shows the corrected total and says so',await b.ev("[document.querySelector('.flightcard__v .odo').textContent,document.querySelector('.flightcard__mins').textContent]"),['10.5',await b.ev('T.hoursWithManual("9.0")')]);
- await b.route('settings','[data-hoursreset]');await b.click('[data-hoursreset]');
+ await b.route('settings','[data-hoursreset]');await b.click('#flightHours summary');await b.click('[data-hoursreset]');
  ok('the correction can be removed',await b.ev('Store.settings().hoursAdjust'),0);
 
- await b.click('[data-motion-set=off]');
- ok('animation level applies at once and is kept',await b.ev("[document.documentElement.dataset.motion,Store.settings().motion,Motion.reduced()]"),['off','off',true]);
- await b.click('[data-motion-set=auto]');
- await b.click('[data-switch=haptics]');
- ok('vibration can be turned off',await b.ev("[Store.settings().haptics,document.querySelector('[data-switch=haptics]').getAttribute('aria-checked')]"),[false,'false']);
+ await b.ev("Store.set('motion','off');Store.set('haptics',false)");
+ await b.click('[data-theme-set=dark]');
+ ok('existing motion and touch preferences survive settings changes',await b.ev("[document.documentElement.dataset.motion,Motion.reduced(),Store.settings().haptics]"),['off',true,false]);
+ await b.ev("Store.set('motion','auto')");
+ await b.click('[data-theme-set=auto]');
+ await b.click('#homeSettings summary');
  await b.click('[data-switch=home-quick]');
  await b.route('home','#view');
  ok('a home section can be hidden',await b.ev("!document.querySelector('.qa')&&!!document.querySelector('.flightcard')"),true);
- await b.route('settings','[data-switch=home-quick]');await b.click('[data-switch=home-quick]');
+ await b.route('settings','[data-switch=home-quick]');await b.click('#homeSettings summary');await b.click('[data-switch=home-quick]');
  ok('and shown again',await b.ev('Store.settings().homeHide'),[]);
 
  /* --- the course's end date, where it is known --- */

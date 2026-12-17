@@ -1,37 +1,51 @@
-# Draws the Sortie app icons: a climb chevron over a horizon line.
-# Re-run this if the mark ever changes. Requires nothing but Windows PowerShell.
+# Package the same course emblem used in the Home header. Run with Windows PowerShell.
+$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-
-$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$here = $PSScriptRoot
 
 function New-SortieIcon {
-    param([int]$Size, [string]$Path, [double]$Content = 0.64, [switch]$Badge)
+    param([int]$Size, [string]$File, [double]$Scale = 0.86)
+    $bmp = New-Object System.Drawing.Bitmap($Size, $Size)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    try {
+        $g.Clear([System.Drawing.ColorTranslator]::FromHtml('#0A1628'))
+        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+        $pad = [int][Math]::Round($Size * (1 - $Scale) / 2)
+        $side = $Size - 2 * $pad
+        $g.DrawImage($emblem, [int]$pad, [int]$pad, [int]$side, [int]$side)
+        $bmp.Save((Join-Path $here $File), [System.Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+        $g.Dispose()
+        $bmp.Dispose()
+    }
+}
 
+$emblem = [System.Drawing.Image]::FromFile((Join-Path $here '../assets/badge.png'))
+try {
+    New-SortieIcon 180 'apple-touch-icon.png'
+    New-SortieIcon 192 'icon-192.png'
+    New-SortieIcon 512 'icon-512.png'
+    # Keep the entire circular red rim inside the maskable safe circle.
+    New-SortieIcon 512 'icon-maskable-512.png' 0.76
+} finally { $emblem.Dispose() }
+
+# The separate monochrome status-bar glyph must have a transparent background.
+function New-NotificationBadge {
+    $Size = 96
     $bmp = New-Object System.Drawing.Bitmap($Size, $Size)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-
-    # background: deep navy, lighter toward the top
-    $rect = New-Object System.Drawing.Rectangle(0, 0, $Size, $Size)
-    $top = [System.Drawing.Color]::FromArgb(255, 16, 26, 43)
-    $bot = [System.Drawing.Color]::FromArgb(255, 7, 10, 16)
-    $bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, $top, $bot, 90.0)
-    if (-not $Badge) { $g.FillRectangle($bg, $rect) }
-
-    $teal = [System.Drawing.Color]::FromArgb(255, 53, 214, 187)
-    $tealDim = [System.Drawing.Color]::FromArgb(115, 53, 214, 187)
-
     # Android masks the notification badge. Leave the background transparent.
-    if ($Badge) { $teal = $tealDim = [System.Drawing.Color]::White }
+    $teal = $tealDim = [System.Drawing.Color]::White
 
-    $k = $Size / 512.0 * ($Content / 0.64)
+    $k = $Size / 512.0 * (0.9 / 0.64)
     $cx = $Size / 2.0
     $cy = $Size / 2.0
 
     # horizon
     $penH = New-Object System.Drawing.Pen($tealDim, [single](14 * $k))
-    if ($Badge) { $penH.Width = 7 }
+    $penH.Width = 7
     $penH.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
     $penH.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
     $hy = $cy + 66 * $k
@@ -51,15 +65,8 @@ function New-SortieIcon {
 
     $penH.Dispose()
     $penC.Dispose()
-    $bg.Dispose()
     $g.Dispose()
-    $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Save((Join-Path $here 'notification-badge.png'), [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
-    Write-Output "wrote $Path"
 }
-
-New-SortieIcon -Size 96 -Path (Join-Path $here 'notification-badge.png') -Content 0.9 -Badge
-New-SortieIcon -Size 512 -Path (Join-Path $here 'icon-512.png') -Content 0.64
-New-SortieIcon -Size 192 -Path (Join-Path $here 'icon-192.png') -Content 0.64
-New-SortieIcon -Size 180 -Path (Join-Path $here 'apple-touch-icon.png') -Content 0.64
-New-SortieIcon -Size 512 -Path (Join-Path $here 'icon-maskable-512.png') -Content 0.50
+New-NotificationBadge

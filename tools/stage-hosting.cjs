@@ -18,7 +18,7 @@ for (const [relative, digest] of Object.entries(manifest.files)) {
   if (crypto.createHash('sha256').update(data).digest('hex') !== digest) throw Error('Changed during build: ' + relative);
   files.set(relative.slice(2), data);
 }
-for (const file of ['sw.js', 'release-manifest.json', 'icons/icon-maskable-512.png']) files.set(file, read(file));
+for (const file of ['sw.js', 'release-manifest.json']) files.set(file, read(file));
 
 // Do not publish a left-over file or remove a user's files to clean the build.
 function inspect(dir, prefix) {

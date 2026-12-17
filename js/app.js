@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v34';   // keep in step with VERSION in sw.js
+  var BUILD = 'v35';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
   var ANNOUNCEMENT = 'v31';
 
@@ -211,7 +211,7 @@
     if (p === 'auto') m = global.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
     if (['dark', 'calm', 'light'].indexOf(m) === -1) m = 'dark';
     document.documentElement.setAttribute('data-theme', m);
-    // the animation level chosen in הגדרות; `auto` follows the phone
+    // Respect saved motion preferences from earlier versions. New installs follow the phone.
     document.documentElement.setAttribute('data-motion', Store.settings().motion || 'auto');
     document.documentElement.style.colorScheme = m === 'light' ? 'light' : 'dark';
     $$('meta[name="theme-color"]').forEach(function (meta) {
@@ -430,31 +430,57 @@
 
   var departureTimer;
   function departureCard(flights) {
-    var next = flights[0];
+    var next = flights[0], id = encodeURIComponent(next.id);
     function step(minutes, title) {
-      var t = next.when - minutes * 60000, d = new Date(t);
-      var previousDay = d.getDate() !== new Date(next.when).getDate();
-      return '<li data-step-at="' + t + '"><span><time dir="ltr">' + Departure.format(t) + '</time>' +
-        (previousDay ? '<small>' + esc(fmtNum(Store.todayISO(d))) + '</small>' : '') + '</span><b>' + esc(title) + '</b></li>';
+      var t = next.when - minutes * 60000, date = Store.todayISO(new Date(t));
+      return '<li data-step-at="' + t + '"><time dir="ltr">' + Departure.format(t) + '</time>' +
+        '<span>' + esc(title) + '</span>' +
+        (date !== next.date ? '<small dir="ltr">' + esc(fmtNum(date)) + '</small>' : '') + '</li>';
     }
-    return '<section class="card departure stack" aria-label="' + esc(T.agendaTitle) + '">' +
-      '<div class="departure__top"><span>' + icon('clock') + esc(T.agendaTitle) + '</span><time>' + esc(fmtDate(next.date)) + '</time></div>' +
-      '<h2 dir="auto">' + esc(next.subject || T.briefTitle) + '</h2>' +
-      '<div class="departure__timer"><strong dir="ltr" role="timer" data-timer></strong><span>' + esc(T.scheduleTitle) + '</span></div>' +
-      '<ol class="departure__steps">' + step(90, T.prepareAt) + step(60, T.dressedAt) + step(0, T.departure) + '</ol>' +
-      (next.instructor ? '<div class="departure__teacher"><span>' + esc(T.agendaInstructor) + '</span> <bdi>' + esc(next.instructor) + '</bdi></div>' : '') +
-      (next.goals.length ? '<div><b>' + esc(T.agendaGoals) + '</b><ul>' + next.goals.map(function (goal) { return '<li><bdi>' + esc(goal) + '</bdi></li>'; }).join('') + '</ul></div>' : '') +
-      '<div class="departure__links"><a class="btn btn--lit" href="#/brief/' + encodeURIComponent(next.id) + '">' + icon('pencil') + esc(T.editBrief) + '</a>' +
-      '<a class="btn" href="#/flight/' + encodeURIComponent(next.id) + '">' + esc(T.viewBrief) + icon('chevLeft') + '</a></div>' +
-      '<details><summary data-alert-summary>' + esc(T.alertTitle) + '</summary><div data-alerts></div></details>' +
-      flights.slice(1).map(function (f) {
-        return '<a class="departure__later" href="#/brief/' + encodeURIComponent(f.id) + '"><span dir="auto">' + esc(f.subject || T.briefTitle) +
-          '</span> <time>' + esc(fmtDate(f.date)) + ' <bdi>' + f.time + '</bdi></time></a>';
-      }).join('') + '</section>';
+    return '<section class="card departure departure--planned" aria-label="' + esc(T.agendaTitle) + '">' +
+      '<div class="departure__head"><div class="departure__identity">' +
+        '<div class="departure__date">' + icon('takeoff') + '<span>' + esc(T.agendaTitle) + ' · <time datetime="' + esc(next.date) + '">' + esc(fmtDate(next.date)) + '</time></span></div>' +
+        '<h2><bdi>' + esc(next.subject || T.briefTitle) + '</bdi></h2>' +
+        (next.instructor ? '<div class="departure__teacher">' + esc(T.agendaInstructor) + ' <bdi>' + esc(next.instructor) + '</bdi></div>' : '') +
+      '</div><div class="departure__clock">' +
+        '<span>' + esc(T.scheduleTitle) + '</span>' +
+        '<strong dir="ltr" role="timer" aria-label="' + esc(T.scheduleTitle) + '" data-timer><span></span><span></span></strong>' +
+        '<span data-next-step hidden></span>' +
+      '</div></div>' +
+      '<ol class="departure__steps">' + step(90, T.prepareShort) + step(60, T.dressedAt) + step(0, T.departure) + '</ol>' +
+      '<div class="departure__actions">' +
+        '<a href="#/flight/' + id + '" aria-label="' + esc(T.viewBrief) + '">' + esc(T.briefTitle) + icon('chevLeft') + '</a>' +
+        (next.goals.length ? '<button aria-controls="departureGoals" aria-expanded="false">' + icon('target') +
+          esc(T.flightGoals(next.goals.length)) + '</button>' : '') +
+        '<a href="#/brief/' + id + '" aria-label="' + esc(T.editBrief) + '">' + icon('pencil') + esc(T.edit) + '</a>' +
+        '<button class="departure__bell" aria-controls="departureAlerts" aria-expanded="false" aria-label="' + esc(T.alertTitle) + '">' + icon('bell') + '</button>' +
+      '</div>' +
+      (next.goals.length ? '<ul id="departureGoals" aria-label="' + esc(T.agendaGoals) + '" hidden>' +
+        next.goals.map(function (goal) { return '<li><bdi>' + esc(goal) + '</bdi></li>'; }).join('') + '</ul>' : '') +
+      '<div id="departureAlerts" hidden><b>' + esc(T.alertTitle) + '</b><div data-alerts></div></div>' +
+      (flights.length > 1 ? '<details class="departure__more"><summary>' + esc(T.moreFlights(flights.length - 1)) + '</summary>' +
+        flights.slice(1).map(function (f) {
+          return '<a class="departure__later" href="#/brief/' + encodeURIComponent(f.id) + '"><span dir="auto">' + esc(f.subject || T.briefTitle) +
+            '</span> <time>' + esc(fmtDate(f.date)) + ' <bdi>' + f.time + '</bdi></time></a>';
+        }).join('') + '</details>' : '') + '</section>';
   }
   function watchDeparture(next) {
     clearInterval(departureTimer);
     var timer = $('[data-timer]', viewEl), steps = $$('[data-step-at]', viewEl);
+    var hint = $('[data-next-step]', viewEl), refreshAlerts = Reminders.mount($('[data-alerts]', viewEl));
+    var day = Store.todayISO(), dateLabel = $('.departure__date time', viewEl);
+    var buttons = $$('.departure__actions [aria-controls]', viewEl);
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        var opening = button.getAttribute('aria-expanded') !== 'true';
+        buttons.forEach(function (other) {
+          var open = opening && button === other;
+          other.setAttribute('aria-expanded', String(open));
+          document.getElementById(other.getAttribute('aria-controls')).hidden = !open;
+        });
+        if (opening && button.getAttribute('aria-controls') === 'departureAlerts') refreshAlerts();
+      });
+    });
     function tick() {
       if (!timer.isConnected || (route.name !== 'home' && route.name !== 'next')) { clearInterval(departureTimer); return; }
       if (document.hidden) return;
@@ -468,8 +494,25 @@
         if (pendingGoal && $('#newGoal', viewEl)) $('#newGoal', viewEl).value = pendingGoal;
         return;
       }
-      timer.textContent = Departure.countdown(next.when - now);
+      var time = Departure.countdown(next.when - now);
+      if (timer.firstElementChild.textContent !== time.slice(0, -3)) {
+        timer.firstElementChild.textContent = time.slice(0, -3);
+        timer.classList.toggle('is-long', time.length > 8);
+        // A session left open overnight should start saying "today" at midnight.
+        if (day !== Store.todayISO()) {
+          day = Store.todayISO();
+          dateLabel.textContent = fmtDate(next.date);
+        }
+      }
+      timer.lastElementChild.textContent = time.slice(-3);
       var current = steps.find(function (s) { return +s.dataset.stepAt > now; });
+      var seconds = Math.ceil((+current.dataset.stepAt - now) / 1000);
+      // Once dressed, the next milestone is the main clock itself.
+      hint.hidden = current === steps[2] || seconds > 90 * 60;
+      if (!hint.hidden) {
+        var label = T.nextPrep(current === steps[0] ? T.prepareShort : T.dressedAt, seconds);
+        if (hint.textContent !== label) hint.textContent = label;
+      }
       steps.forEach(function (s) {
         s.classList.toggle('is-past', +s.dataset.stepAt <= now);
         if (s === current) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current');
@@ -501,8 +544,8 @@
       (!planned.length ? '<details class="card departure"><summary data-alert-summary>' + esc(T.alertTitle) + '</summary><div data-alerts></div></details>' : '') +
       '<a class="btn btn--quiet" href="#/notebook">' + icon('notebook') + esc(T.notebookTitle) + icon('chevLeft') + '</a></div>';
     on(viewEl, '[data-quickscan]', 'click', scanBrief);
-    Reminders.mount($('[data-alerts]', viewEl));
     if (planned.length) watchDeparture(planned[0]);
+    else Reminders.mount($('[data-alerts]', viewEl));
   }
 
   function screenHome() {
@@ -770,10 +813,7 @@
 
     h += '</div>';
     viewEl.innerHTML = h;
-    if (planned.length) {
-      watchDeparture(planned[0]);
-      Reminders.mount($('[data-alerts]', viewEl));
-    }
+    if (planned.length) watchDeparture(planned[0]);
     if (global.Motion) Motion.decode($('.pilot-greet', viewEl));
 
     on(viewEl, '[data-quickscan]', 'click', scanBrief);
@@ -2799,89 +2839,76 @@
 
   /* ============================================================= settings */
 
-  var questionEditorOpen = false;
   function screenSettings() {
     renderTopbar({ title: T.settings, back: true, backTo: '' });
+    var heading = $('.topbar__title', topbarEl);
+    heading.setAttribute('role', 'heading');
+    heading.setAttribute('aria-level', '1');
     var s = Store.settings(), since = daysSince(s.lastBackup);
     var qs = Store.questions().filter(function (q) {
       return Store.appliesToCourse(q, Store.courseId());
     });
+    var logged = loggedMinutes(), adj = +s.hoursAdjust || 0, hideHome = s.homeHide || [];
+    var session = global.Auth && Auth.enabled() && Auth.session();
+    var cloud = global.Cloud && Cloud.enabled() && Cloud.status();
+    var syncText = cloud && (T.cloudStates[cloud.phase] || T.cloudStates.connecting);
+    var profile = s.pilotProfile || {};
+    // Rebuilding after a save should leave the relevant controls at hand.
+    var expanded = $$('.settings-page details[open]', viewEl).map(function (el) { return el.id; });
 
-    var logged = loggedMinutes(), adj = +s.hoursAdjust || 0, motion = s.motion || 'auto', hideHome = s.homeHide || [];
-    viewEl.innerHTML = '<div class="stack-6 stagger">' + pageHeading(T.settings, T.settingsSub) +
-      '<div class="group">' + item('horizon', T.pilotProfile, (s.pilotProfile && (s.pilotProfile.name || s.pilotProfile.callsign)) || T.pilotProfileSub, 'profile') + '</div>' +
+    function row(ic, title, sub, end) {
+      return '<span class="item__ic">' + icon(ic) + '</span>' +
+        '<span class="item__b"><span class="item__t">' + esc(title) + '</span>' +
+        (sub ? '<span class="item__s">' + esc(sub) + '</span>' : '') + '</span>' + (end || '');
+    }
+    function item(ic, title, sub, act) {
+      return '<button class="item" data-act="' + act + '">' +
+        row(ic, title, sub, '<span class="item__r">' + icon('chevRight', { cls: 'chev' }) + '</span>') + '</button>';
+    }
+    function disclosure(id, ic, title, sub, body, value) {
+      return '<details class="settings-disclosure" id="' + id + '"' + (expanded.includes(id) ? ' open' : '') + '>' +
+        '<summary class="item">' + row(ic, title, sub, (value || '') + '<span class="item__r">' + icon('chevDown') + '</span>') +
+        '</summary>' + body + '</details>';
+    }
+    function group(title, content) {
+      return '<section><h2 class="h-sect">' + esc(title) + '</h2><div class="group">' + content + '</div></section>';
+    }
+    function homeToggle(key, title, ic) {
+      return '<button class="item item--switch" type="button" role="switch" aria-checked="' + !hideHome.includes(key) +
+        '" data-switch="home-' + key + '">' + row(ic, title, '', '<span class="switch" aria-hidden="true"><i></i></span>') + '</button>';
+    }
 
-      '<section class="stack"><h2 class="h-sect">' + esc(T.alertTitle) + '</h2><div class="card" data-alerts></div></section>' +
-      /* flight hours: the logged total, and a correction on top of it */
-      '<section class="stack" aria-labelledby="hoursHead"><h2 class="h-sect" id="hoursHead">' + esc(T.hoursTitle) + '</h2>' +
-        '<div class="card hours-card">' +
-          '<div class="hours-card__sum"><span>' + esc(T.hoursTotal) + '</span><strong dir="ltr">' + hoursOf(logged + adj) + '</strong></div>' +
-          '<div class="hours-card__rows"><span>' + esc(T.hoursLogged) + ' <b dir="ltr">' + hoursOf(logged) + '</b></span>' +
-            (adj ? '<span>' + esc(T.hoursManual) + ' <b dir="ltr">' + (adj > 0 ? '+' : '−') + hoursOf(Math.abs(adj)) + '</b></span>' : '') + '</div>' +
-          '<label class="field__label" for="hoursTotal">' + esc(T.hoursInput) + '</label>' +
-          '<div class="addrow"><input class="input input--num" id="hoursTotal" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" dir="ltr" value="' +
-            hoursOf(logged + adj) + '" placeholder="' + esc(T.hoursInputHint) + '" aria-describedby="hoursHint hoursErr">' +
-            '<button class="btn btn--lit" type="button" data-hourssave>' + esc(T.hoursSave) + '</button></div>' +
-          '<p class="field__err" id="hoursErr" role="alert" hidden></p>' +
-          '<p class="field__hint" id="hoursHint">' + esc(T.hoursHint) + '</p>' +
-          (adj ? '<button class="btn btn--quiet btn--block" type="button" data-hoursreset>' + esc(T.hoursReset) + '</button>' : '') +
-        '</div></section>' +
-      (since === null || since >= 14
-        ? '<div class="note">' + icon('alert') + '<div><b>' + esc(T.backupTitle) + '</b><br>' +
-          esc(since === null ? T.backupNever : T.backupDays(since)) + ' ' + esc(T.backupBody) + '</div></div>' : '') +
+    var account = item('pilot', profile.name || profile.callsign || T.pilotProfile, session ? session.email : T.pilotProfileSub, 'profile') +
+      (cloud ? '<div data-account-sync data-phase="' + esc(cloud.phase) + '"' + (cloud.role === 'cadet' ? '' : ' hidden') + '>' +
+        item('cloud', T.accountSync, syncText, 'account-sync') + '</div>' +
+        '<div data-instructor-only data-phase="' + esc(cloud.phase) + '"' + (instructorToolsVisible() ? '' : ' hidden') + '>' +
+          item('cloud', T.personalSync, syncText, 'cloud') +
+          item('team', T.instructorTitle, '', 'instructor') + '</div>' : '') +
+      disclosure('reminderSettings', 'bell', T.alertTitle, T.reminderTimes,
+        '<div class="settings-body" data-alerts></div>', '<span class="setting-value" data-reminder-state></span>');
 
-      '<section class="stack"><h2 class="h-sect">' + esc(T.appearance) + '</h2><div class="theme-grid">' +
-        [['dark', T.themeDark, T.themeDarkHint], ['calm', T.themeCalm, T.themeCalmHint], ['light', T.themeLight, T.themeLightHint], ['auto', T.themeAuto, T.themeAutoHint]].map(function (t) {
-          return '<button class="theme-choice" data-theme-set="' + t[0] + '" aria-pressed="' + (s.theme === t[0]) + '"><span class="theme-swatch theme-swatch--' + t[0] + '" aria-hidden="true"><i></i><i></i><i></i></span><b>' +
-            esc(t[1]) + '</b><small>' + esc(t[2]) + '</small></button>';
-        }).join('') + '</div></section>' +
+    var hours = disclosure('flightHours', 'clock', T.hoursTitle, '',
+      '<div class="stack settings-body hours-card">' +
+        '<div class="hours-card__rows"><span>' + esc(T.hoursLogged) + ' <b dir="ltr">' + hoursOf(logged) + '</b></span>' +
+          (adj ? '<span>' + esc(T.hoursManual) + ' <b dir="ltr">' + (adj > 0 ? '+' : '−') + hoursOf(Math.abs(adj)) + '</b></span>' : '') + '</div>' +
+        '<label class="field__label" for="hoursTotal">' + esc(T.hoursInput) + '</label>' +
+        '<div class="addrow"><input class="input input--num" id="hoursTotal" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" dir="ltr" value="' +
+          hoursOf(logged + adj) + '" placeholder="' + esc(T.hoursInputHint) + '" aria-describedby="hoursHint hoursErr">' +
+          '<button class="btn btn--lit" type="button" data-hourssave>' + esc(T.hoursSave) + '</button></div>' +
+        '<p class="field__err" id="hoursErr" role="alert" hidden></p>' +
+        '<p class="field__hint" id="hoursHint">' + esc(T.hoursHint) + '</p>' +
+        (adj ? '<button class="btn btn--quiet btn--block" type="button" data-hoursreset>' + esc(T.hoursReset) + '</button>' : '') +
+      '</div>', '<bdi class="setting-value mono" dir="ltr">' + hoursOf(logged + adj) + '</bdi>');
 
-      '<section class="stack"><h2 class="h-sect">' + esc(T.motionTitle) + '</h2><div class="card">' +
-        '<span class="field__label" id="motionLbl">' + esc(T.motionLabel) + '</span>' +
-        '<div class="seg seg--wrap" role="group" aria-labelledby="motionLbl">' +
-          [['auto', T.motionAuto], ['full', T.motionFull], ['reduced', T.motionReduced], ['off', T.motionOff]].map(function (m) {
-            return '<button type="button" data-motion-set="' + m[0] + '" aria-pressed="' + (motion === m[0]) + '">' + esc(m[1]) + '</button>';
-          }).join('') + '</div>' +
-        '<p class="field__hint">' + esc(T.motionHint) + '</p>' +
-        '<div class="group group--inset">' + toggle('haptics', T.hapticsLabel, T.hapticsHint, s.haptics !== false) + '</div>' +
-      '</div></section>' +
+    var course = global.Courses ? disclosure('courseSettings', 'flag', T.courseSection, '',
+      '<div class="course-options" role="group" aria-label="' + esc(T.courseSection) + '">' + Courses.all().map(function (c) {
+        var on = Store.courseId() === c.id;
+        return '<button class="item" aria-pressed="' + on + '" data-coursepick="' + esc(c.id) + '">' +
+          row(on ? 'checkCircle' : 'flag', c.label, T.courseSyllabusCount(SyllabusRef.count(c.id), c.label)) + '</button>';
+      }).join('') + '</div>', '<span class="setting-value">' + esc(Courses.resolve(Store.courseId()).label) + '</span>') : '';
 
-      '<section class="stack"><h2 class="h-sect">' + esc(T.homeSectionsTitle) + '</h2>' +
-        '<p class="fineprint">' + esc(T.homeSectionsHint) + '</p><div class="group">' +
-        [['focus', T.homeShowFocus], ['quick', T.homeShowQuick], ['goals', T.homeShowGoals], ['recent', T.homeShowRecent]].map(function (x) {
-          var on = hideHome.indexOf(x[0]) === -1;
-          return toggle('home-' + x[0], x[1], on ? T.shownOnHome : T.hiddenFromHome, on);
-        }).join('') + '</div></section>' +
-
-      '<section class="stack"><h2 class="h-sect">' + esc(T.courseSection) + '</h2><div class="group">' +
-        (global.Courses ? Courses.all().map(function (c) {
-          var on = Store.courseId() === c.id;
-          return '<button class="item' + (on ? ' item--on' : '') + '" data-coursepick="' + esc(c.id) + '">' +
-            '<span class="item__ic">' + icon(on ? 'checkCircle' : 'flag') + '</span>' +
-            '<span class="item__b"><span class="item__t" dir="auto">' + esc(c.label) + '</span>' +
-            '<span class="item__s">' + esc(T.courseSyllabusCount(SyllabusRef.count(c.id), c.label)) +
-            '</span></span></button>';
-        }).join('') : '') +
-        item('list3', T.syllabusRef,
-             T.syllabusRefSub(global.SyllabusRef ? SyllabusRef.count() : 0), 'syllabus') +
-      '</div></section>' +
-
-      '<section class="stack"><h2 class="h-sect">' + esc(T.yourData) + '</h2><div class="group">' +
-        item('download', T.exportCsv, T.exportCsvSub, 'export-csv') +
-        item('download', T.exportJson, T.exportJsonSub, 'export-json') +
-        item('upload', T.importJson, T.importJsonSub, 'import-json') +
-        item('layers', T.recovery, T.backupRecoveryBody, 'recovery') + '</div></section>' +
-      '<section class="stack"><h2 class="h-sect">' + esc(T.trainingTools) + '</h2><div class="group">' + item('notebook', T.notebookTitle, T.onDeviceOnly, 'notebook') +
-        item('trending', T.courseProgress, T.progressSub, 'progress') + item('pencil', T.feedback, T.feedbackSub, 'feedback') +
-        item('flag', T.whatsNew, BUILD, 'whatsnew') + '</div></section>' +
-      (global.Cloud && Cloud.enabled() ? '<div class="group" data-account-sync' + (Cloud.status().role === 'cadet' ? '' : ' hidden') + '>' +
-        item('layers', T.accountSync, T.cloudStates[Cloud.status().phase] || T.cloudStates.connecting, 'account-sync') + '</div>' : '') +
-      (global.Cloud && Cloud.enabled() ? '<section class="stack" data-instructor-only' + (instructorToolsVisible() ? '' : ' hidden') + '><h2 class="h-sect">' + esc(T.cloudTitle) + '</h2><div class="group">' +
-        item('layers', T.personalSync, T.cloudStates[Cloud.status().phase] || T.cloudStates.connecting, 'cloud') +
-        item('layers', T.instructorTitle, T.instructorSub, 'instructor') + '</div></section>' : '') +
-
-      '<details class="settings-disclosure" id="questionEditor"' + (questionEditorOpen ? ' open' : '') + '><summary>' + icon('list3') + '<span><b>' + esc(T.questionEditor) + '</b><small>' + esc(T.questionCount(qs.length)) + '</small></span>' + icon('chevDown') + '</summary><section class="stack">' +
-        '<p class="fineprint">' + esc(T.questionsHint) + '</p>' +
+    var questions = disclosure('questionEditor', 'sliders', T.questionEditor, T.questionCount(qs.length),
+      '<div class="stack settings-body"><p class="fineprint">' + esc(T.questionsHint) + '</p>' +
         '<div class="group">' + qs.map(function (q, i) {
           var lock = Store.isProtected(q);
           return '<div class="qrow' + (lock ? ' qrow--lock' : '') + '" data-qid="' + esc(q.id) + '">' +
@@ -2899,49 +2926,53 @@
         '<span class="item__b"><span class="item__t">' + esc(T.addQuestion) + '</span></span></button></div>' +
         '<button class="btn btn--quiet btn--block" data-qreset>' +
           esc(T.restoreDefaults) + '</button>' +
-      '</section></details>' +
+      '</div>');
 
-      // only when the gate is actually configured; otherwise there is no account
-      (global.Auth && Auth.enabled() && Auth.session()
-        ? '<section class="stack"><h2 class="h-sect">' + esc(T.account) + '</h2><div class="group">' +
-            '<div class="item"><span class="item__ic">' + icon('lock') + '</span>' +
-            '<span class="item__b"><span class="item__t" dir="auto">' +
-              esc(Auth.session().email) + '</span>' +
-            '<span class="item__s">' + esc(T.signedInAs('')).trim() + '</span></span></div>' +
-            '<button class="item" data-signout><span class="item__ic">' + icon('x') + '</span>' +
-            '<span class="item__b"><span class="item__t">' + esc(T.signOut) + '</span></span></button>' +
-          '</div></section>'
-        : '') +
+    // Use the real palette tokens so previews track any future theme changes.
+    function palette(theme) {
+      return '<span data-theme="' + theme + '">' + icon({dark:'moon', calm:'leaf', light:'sun'}[theme]) + '</span>';
+    }
+    var themes = '<div class="theme-grid" role="group" aria-label="' + esc(T.appearance) + '">' +
+      [['dark', T.themeDark, T.themeDarkHint], ['calm', T.themeCalm, T.themeCalmHint],
+       ['light', T.themeLight, T.themeLightHint], ['auto', T.themeAuto, T.themeAutoHint]].map(function (t) {
+        var preview = t[0] === 'auto' ? palette('dark') + palette('light') : palette(t[0]);
+        return '<button class="theme-choice" data-theme-set="' + t[0] + '" aria-pressed="' + (s.theme === t[0]) +
+          '" title="' + esc(t[2]) + '"><span class="theme-swatch" aria-hidden="true">' + preview + '</span>' +
+          '<span>' + esc(t[1]) + '</span></button>';
+      }).join('') + '</div>';
+    var home = disclosure('homeSettings', 'house', T.customizeHome, '',
+      '<div><p class="settings-body fineprint">' + esc(T.homeSectionsHint) + '</p>' +
+        homeToggle('focus', T.homeShowFocus, 'crosshair') + homeToggle('quick', T.homeShowQuick, 'grid') +
+        homeToggle('goals', T.homeShowGoals, 'target') + homeToggle('recent', T.homeShowRecent, 'clock') +
+      '</div>');
 
-      '<section class="stack"><h2 class="h-sect">' + esc(T.privacy) + '</h2><div class="group">' +
-        item('lock', s.pin ? T.changeCode : T.setCode,
-             Store.cryptoReady() ? (s.pin ? T.codeOn : T.codeOff) : T.needsHttps, 'pin-set') +
-        (s.pin ? item('x', T.removeCode, '', 'pin-off') : '') + '</div>' +
-        '<p class="fineprint">' + esc(global.Cloud && Cloud.enabled() ? T.cloudPrivacy : T.privacyNote) + '</p></section>' +
+    var backups = disclosure('backupSettings', 'download', T.backups, '',
+      '<div>' + (since === null || since >= 14 ? '<p class="settings-body fineprint">' +
+        esc(since === null ? T.backupNever : T.backupDays(since)) + ' ' + esc(T.backupBody) + '</p>' : '') +
+        item('download', T.exportJson, T.exportJsonSub, 'export-json') +
+        item('upload', T.importJson, T.importJsonSub, 'import-json') +
+        item('list3', T.exportCsv, T.exportCsvSub, 'export-csv') + '</div>');
+    var privacy = item('lock', s.pin ? T.changeCode : T.setCode,
+        Store.cryptoReady() ? (s.pin ? T.codeOn : T.codeOff) : T.needsHttps, 'pin-set') +
+      (s.pin ? item('x', T.removeCode, '', 'pin-off') : '') +
+      disclosure('privacySettings', 'shield', T.privacyDetails, '',
+        '<p class="settings-body fineprint">' + esc(cloud ? T.cloudPrivacy : T.privacyNote) + '</p>');
 
-      '<details class="advanced-settings"><summary>' + esc(T.advancedSettings) + '</summary><div class="group"><button class="item item--danger" data-clear>' +
-        '<span class="item__ic">' + icon('trash') + '</span><span class="item__b">' +
-        '<span class="item__t">' + esc(T.deleteAll) + '</span>' +
-        '<span class="item__s">' + esc(T.confirmDeleteAllBody) + '</span></span></button></div></details>' +
-
-      '<p class="app-footer">' +
-        esc(T.app) + ' ' + BUILD + ' · ' + esc(T.offline) + ' · ' + Store.count() + ' ' + esc(T.onDevice) + '</p>' +
-      '</div><input type="file" id="importFile" accept=".json,application/json" hidden>';
+    viewEl.innerHTML = '<div class="settings-page stack-5">' +
+      group(T.accountAndAlerts, account) +
+      group(T.flightSettings, course + hours + questions + item('list3', T.syllabusRef, '', 'syllabus')) +
+      group(T.appearance, themes + home) +
+      group(T.dataPrivacy, backups + item('restore', T.recovery, '', 'recovery') + privacy) +
+      group(T.helpAndUpdates, item('message', T.feedback, '', 'feedback') + item('updates', T.whatsNew, BUILD, 'whatsnew')) +
+      '<div class="group settings-management">' +
+        (session ? '<button class="item" data-signout>' + row('logout', T.signOut) + '</button>' : '') +
+        disclosure('advancedSettings', 'settings', T.advancedSettings, '',
+          '<button class="item item--danger" data-clear>' + row('trash', T.deleteAll, T.confirmDeleteAllBody) + '</button>') +
+      '</div>' +
+      '<p class="app-footer">' + esc(T.app) + ' ' + BUILD + ' · ' + esc(T.offline) + ' · ' + Store.count() + ' ' + esc(T.onDevice) + '</p>' +
+      '<input type="file" id="importFile" accept=".json,application/json" hidden></div>';
 
     Reminders.mount($('[data-alerts]', viewEl));
-    function toggle(key, t, sub, on) {
-      return '<button class="item item--switch" type="button" role="switch" aria-checked="' + on + '" data-switch="' + key + '">' +
-        '<span class="item__b"><span class="item__t">' + esc(t) + '</span>' + (sub ? '<span class="item__s">' + esc(sub) + '</span>' : '') + '</span>' +
-        '<span class="switch" aria-hidden="true"><i></i></span></button>';
-    }
-    function item(ic, t, sub, act) {
-      return '<button class="item" data-act="' + act + '"><span class="item__ic">' + icon(ic) + '</span>' +
-        '<span class="item__b"><span class="item__t">' + esc(t) + '</span>' +
-        (sub ? '<span class="item__s">' + esc(sub) + '</span>' : '') + '</span>' +
-        '<span class="item__r">' + icon('chevRight', { cls: 'chev' }) + '</span></button>';
-    }
-
-    $('#questionEditor').addEventListener('toggle', function (e) { questionEditorOpen = e.currentTarget.open; });
     function saveHours() {
       var input = $('#hoursTotal'), err = $('#hoursErr'), m = parseHours(input.value);
       if (m == null || m > 9999 * 60) {
@@ -2958,27 +2989,22 @@
       if (!Store.set('hoursAdjust', 0)) return toast(T.saveFailedBody, 'alert');
       toast(T.hoursResetDone, 'clock'); screenSettings();
     });
-    on(viewEl, '[data-motion-set]', 'click', function (e) {
-      var level = e.currentTarget.dataset.motionSet;
-      if (!Store.set('motion', level)) return toast(T.saveFailedBody, 'alert');
-      applyTheme(); screenSettings(); $('[data-motion-set="' + level + '"]').focus({ preventScroll: true });
-    });
     on(viewEl, '[data-switch]', 'click', function (e) {
-      var key = e.currentTarget.dataset.switch, turnOn = e.currentTarget.getAttribute('aria-checked') !== 'true', done;
-      if (key === 'haptics') done = Store.set('haptics', turnOn);
-      else {
-        var part = key.replace('home-', ''), list = (Store.settings().homeHide || []).filter(function (x) { return x !== part; });
-        if (!turnOn) list.push(part);
-        done = Store.set('homeHide', list);
-      }
-      if (!done) return toast(T.saveFailedBody, 'alert');
+      var button = e.currentTarget, part = button.dataset.switch.replace('home-', '');
+      var turnOn = button.getAttribute('aria-checked') !== 'true';
+      var list = (Store.settings().homeHide || []).filter(function (x) { return x !== part; });
+      if (!turnOn) list.push(part);
+      if (!Store.set('homeHide', list)) return toast(T.saveFailedBody, 'alert');
+      button.setAttribute('aria-checked', String(turnOn));
       if (turnOn) haptic(12);
-      screenSettings(); $('[data-switch="' + key + '"]').focus({ preventScroll: true });
     });
     on(viewEl, '[data-theme-set]', 'click', function (e) {
       var nextTheme = e.currentTarget.dataset.themeSet;
       if (!Store.set('theme', nextTheme)) return toast(T.saveFailedBody, 'alert');
-      applyTheme(); screenSettings(); $('[data-theme-set="' + nextTheme + '"]').focus({ preventScroll: true });
+      applyTheme();
+      $$('[data-theme-set]', viewEl).forEach(function (btn) {
+        btn.setAttribute('aria-pressed', String(btn.dataset.themeSet === nextTheme));
+      });
     });
     on(viewEl, '[data-coursepick]', 'click', function (e) {
       var id = e.currentTarget.dataset.coursepick;
@@ -3020,7 +3046,7 @@
     on(viewEl, '[data-act]', 'click', function (e) {
       var a = e.currentTarget.dataset.act;
       if (a === 'account-sync') { go('cloud'); return; }
-      if (['notebook', 'progress', 'feedback', 'whatsnew', 'recovery', 'profile', 'cloud', 'instructor'].indexOf(a) !== -1) { go(a); return; }
+      if (['feedback', 'whatsnew', 'recovery', 'profile', 'cloud', 'instructor'].indexOf(a) !== -1) { go(a); return; }
       if (a === 'export-csv') {
         if (!Store.count()) return toast(T.noFlights, 'alert');
         saveFile('tahkir-' + stamp() + '.csv', Store.toCSV(), 'text/csv');
@@ -3577,7 +3603,10 @@
       $$('[data-instructor-only]').forEach(function (el) { el.hidden = !instructorToolsVisible(); });
       var sync = $('[data-account-sync]'), state = Cloud.status();
       var personal = $('[data-instructor-only] [data-act="cloud"] .item__s');
-      if (personal) personal.textContent = T.cloudStates[state.phase] || T.cloudStates.connecting;
+      if (personal) {
+        personal.closest('[data-instructor-only]').dataset.phase = state.phase;
+        personal.textContent = T.cloudStates[state.phase] || T.cloudStates.connecting;
+      }
       var initial = $('[data-initial-sync]');
       if (initial) {
         initial.hidden = !['connecting','unlinked','syncing','error','offline'].includes(state.phase);
@@ -3585,6 +3614,7 @@
       }
       if (sync) {
         sync.hidden = state.role !== 'cadet';
+        sync.dataset.phase = state.phase;
         $('.item__s',sync).textContent = T.cloudStates[state.phase] || T.cloudStates.connecting;
       }
       if (state.phase === 'conflict' && !warnedConflict && !appEl.hidden && lockEl.hidden && route && route.name !== 'cloud') {

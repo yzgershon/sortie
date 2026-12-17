@@ -28,7 +28,7 @@ async function reload(ready){await b.ev('window.preReload=true');await b.send('P
  await b.until("document.body.dataset.route==='home'&&Cloud.status().role==='cadet'");
  check('advanced course opens without an instructor role',await b.ev("Store.courseId()==='mitkadem'&&!document.querySelector('#topbar a[href=\"#/cloud\"]').checkVisibility()"));
  await b.ev("Store.save({id:'example',stage:'brief',flownAt:'2026-12-15',answers:{q_subject:'AW'}})");
- await b.route('settings','[data-coursepick=rishoni]');await b.click('[data-coursepick=rishoni]');await b.click('#sheet [data-act="0"]');
+ await b.route('settings','[data-coursepick=rishoni]');await b.click('#courseSettings summary');await b.click('[data-coursepick=rishoni]');await b.click('#sheet [data-act="0"]');
  await b.until("Store.courseId()==='rishoni'");
  check('primary course works and retains advanced history',await b.ev("Store.get('example').course==='mitkadem'&&Store.courseId()==='rishoni'"));
  await reload("document.body.dataset.route==='settings'");

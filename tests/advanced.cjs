@@ -58,6 +58,13 @@ function check(condition,label) { assert.ok(condition,label); console.log('PASS 
  await b.type('#f_date',next[0]);await b.type('[data-departure]',next[1]);await b.type('#f_q_subject','טיסת הדגמה');
  await b.click('[data-save]');await b.until("!!document.querySelector('[data-timer]')");
  check(await b.ev("document.querySelectorAll('.departure ul li').length===3&&document.querySelector('.departure').textContent.includes('מדריך לדוגמה')&&!document.querySelector('[data-godebrief]')"),'Home shows the saved brief, goals and instructor before departure');
+ check(await b.ev("document.querySelector('.departure').offsetHeight<285 && document.querySelector('#departureGoals').hidden && document.querySelector('#departureAlerts').hidden"),'Home keeps the countdown compact with optional details closed');
+ await b.click('[aria-controls=departureGoals]');
+ check(await b.ev("document.querySelector('#departureGoals').checkVisibility()&&document.querySelector('[aria-controls=departureGoals]').getAttribute('aria-expanded')==='true'"),'all goals open with one tap');
+ await b.click('[aria-controls=departureAlerts]');
+ check(await b.ev("document.querySelector('#departureGoals').hidden&&document.querySelector('#departureAlerts [data-details]').checkVisibility()&&!localStorage.getItem('sortie:reminder-preference')"),'opening reminders collapses goals without opting in');
+ await b.click('[aria-controls=departureAlerts]');
+ check(await b.ev("document.querySelector('#departureAlerts').hidden&&!!document.querySelector('.departure a[href^=\"#/brief/\"]')&&!!document.querySelector('.departure a[href^=\"#/flight/\"]')"),'view and edit remain available with reminders closed');
  const id=await b.ev('Store.all()[0].id');
  await b.click('#tabbar [href="#/next"]');await b.until("!!document.querySelector('#nextFlight [data-timer]')");
  check(await b.ev("document.querySelectorAll('#nextFlight .departure ul li').length===3&&document.querySelector('#nextFlight').textContent.includes('מדריך לדוגמה')&&document.querySelectorAll('[data-step-at]').length===3"),'Next flight includes the three milestones, goals and instructor');
@@ -70,6 +77,16 @@ function check(condition,label) { assert.ok(condition,label); console.log('PASS 
    check(await b.ev("Array.from(document.querySelectorAll('.tab')).every(t=>t.lastChild.scrollWidth<=t.lastChild.clientWidth+1&&t.lastChild.getBoundingClientRect().bottom<=document.querySelector('#tabbar').getBoundingClientRect().bottom-2)"),'bottom tabs fit '+width);
    await b.shot('advanced-next-'+width);
  }
+ await b.ev("window.actualNow=Date.now;window.takeoff=+document.querySelectorAll('[data-step-at]')[2].dataset.stepAt;Date.now=()=>takeoff-(90*60+17)*1000");
+ await b.until("document.querySelector('[data-timer]').textContent==='01:30:17'");
+ check(await b.ev("document.querySelector('[data-next-step]').textContent===T.nextPrep(T.prepareShort,17)&&document.querySelector('[data-step-at]').getAttribute('aria-current')==='step'"),'countdown gives seconds until preparation in the final minute');
+ await b.ev('Date.now=()=>takeoff-90*60000');
+ await b.until("document.querySelector('[data-timer]').textContent==='01:30:00'");
+ check(await b.ev("document.querySelector('[data-next-step]').textContent===T.nextPrep(T.dressedAt,1800)&&document.querySelectorAll('[data-step-at]')[1].getAttribute('aria-current')==='step'"),'at 90 minutes the next step becomes flight clothes');
+ await b.ev('Date.now=()=>takeoff-60*60000');
+ await b.until("document.querySelector('[data-timer]').textContent==='01:00:00'");
+ check(await b.ev("document.querySelector('[data-next-step]').hidden&&document.querySelectorAll('[data-step-at]')[2].getAttribute('aria-current')==='step'"),'at 60 minutes only the takeoff clock remains');
+ await b.ev('Date.now=actualNow');
  await b.route('flight/'+id,'[data-godebrief]');
  check(await b.ev("!document.querySelector('#view').textContent.includes(T.awaiting)"),'scheduled flight does not claim to await debrief');
  await b.route('debrief/'+id,'[data-self-grade]');

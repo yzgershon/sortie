@@ -2,6 +2,14 @@
 
 Updated 2026-12-17. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v35 compact countdown, Settings and course emblem, December 17
+
+Local preview branch `feature/v35-compact-flight` based on v34 ed48568. Publication was not approved for this revision. Keep both live sites on v34 unless Yish requests publication. No membership, backend, push schedule, data model, or announcement marker changes.
+
+- Both Home and Next flight use the same compact card. At the reference width of 338 CSS pixels with the three sample goals it went from 628 to 233 pixels tall. The clock uses the absolute departure time. The highlighted milestone, upcoming preparation time and expandable goals and reminder controls are in js/app.js, js/reminders.js and css/features.css.
+- Settings puts account sync and reminders first, with the course, hours and question editor below. The four compact appearance choices preview the actual palette tokens. The motion section and two redundant shortcuts are gone. The underlying notebook, course progress and existing preferences are preserved. Apple and Android launch icons, favicon and shortcut use assets/badge.png via icons/make-icons.ps1. Include the maskable icon in the verified shell.
+- Local fixtures only. Use `node dev/preview-countdown.cjs` for the separate synthetic sidebar copy in C:/Dev/artifacts/sortie-v35-countdown, which disables remote services. Never deploy that folder. Local QA logs include dev/compact-v35.log and dev/compact-upgrade-v35.log. The latter runs `node tests/notebook-upgrade.cjs --v34` with the original icon bytes from Git and checks the new offline assets. Device launcher refresh and physical push delivery remain unverified.
+
 ## v34 sign-in and upload timestamps, December 17
 
 The roster tracks completed saved-flight uploads. A download on another device must never advance the instructor timestamp. The account screen separately reports the last transfer of personal changes on that device. Keep the upload retry marker and the Firestore timestamp comparison together. No historical timestamps were rewritten.

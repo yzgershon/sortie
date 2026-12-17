@@ -52,6 +52,8 @@ function check(value,label){assert(value,label);console.log('PASS '+label);check
  b=await browser();
  await b.ev("window.readyNow=false;window.schedules=[];window.testSub=null;window.permissionCount=0;window.unsubscribed=0;Cloud.notebookToken=async()=> 'demo';Cloud.enabled=()=>true;NotebookImport.configured=()=>true;window.PushManager=function(){};Object.defineProperty(window,'Notification',{value:{permission:'granted',requestPermission:async()=>{permissionCount++;return 'granted'}}});navigator.serviceWorker.getRegistration=async()=>({active:true,pushManager:{getSubscription:async()=>testSub,subscribe:async opts=>testSub={endpoint:'"+endpoint+"',unsubscribe:async()=>{unsubscribed++;testSub=null;return true}}}});window.fetch=async(url,options)=>{if(!url.endsWith('/reminders'))throw Error('unexpected URL');if(options.method==='HEAD')return new Response(null,{status:readyNow?204:503});const data=JSON.parse(options.body);if(data.key)return Response.json({key:'B'+'A'.repeat(86)});schedules.push(data);return Response.json({count:data.times.length})}");
  await b.route('settings','[data-alerts]');
+ check(await b.ev("!document.querySelector('#reminderSettings').open && document.querySelector('[data-reminder-state]').textContent===T.reminderOff && !permissionCount"),'collapsed reminders show opt-in state without requesting permission');
+ await b.click('#reminderSettings summary');
  await b.until("document.querySelector('[data-alerts]').dataset.ready==='failed'");
  check(await b.ev("document.querySelector('[data-alerts] button').disabled&&!permissionCount"),'unavailable scheduler never requests permission');
  await b.ev("readyNow=true");await b.click('[data-retry-alerts]');
@@ -59,6 +61,7 @@ function check(value,label){assert(value,label);console.log('PASS '+label);check
  await b.ev("window.saveFuture=async(minutes)=>{const d=new Date(Date.now()+minutes*60000);return Store.save({id:'test',flownAt:Store.todayISO(d),stage:'brief',answers:{q_departure:Departure.format(d),q_subject:'ניווט 2',q_instructor:'דוגמה פרטית',q_goals:[{text:'יעד פרטי'}]}})};saveFuture(125)");
  check(await b.ev("!schedules.length && !permissionCount"),'saving does not request permission or subscribe without opt-in');
  await b.click('[data-alerts] button');await b.until("schedules.length===1");
+ check(await b.ev("document.querySelector('[data-reminder-state]').textContent===T.reminderOn"),'settings reflect enabled reminders');
  check(await b.ev("permissionCount===1&&schedules[0].times.length===2&&Object.keys(schedules[0]).sort().join()==='endpoint,times'"),'user gesture schedules only endpoint and two times');
  const local="caches.open('sortie-device-reminders').then(c=>c.match(new URL('./__local_reminders',location.href))).then(r=>r?r.text():'')";
  const firstCache=await b.ev(local);

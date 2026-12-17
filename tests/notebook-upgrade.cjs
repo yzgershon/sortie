@@ -1,11 +1,11 @@
-// Actual v27, v28, v29, v30, v31, v32 or v33 service-worker update, disposable IndexedDB and synthetic records.
+// Actual v27, v28, v29, v30, v31, v32, v33 or v34 service-worker update, disposable IndexedDB and synthetic records.
 // No production origin, real account, image upload or API charge.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const {browser,root}=require('./support.cjs');
-const baseline=process.argv.includes('--v33')?'35fa2b6':process.argv.includes('--v32')?'4beda87':process.argv.includes('--v31')?'8819aa8':process.argv.includes('--v30')?'c5f95bb':process.argv.includes('--v29')?'1364871':process.argv.includes('--v28')?'c3c8c82':'5f86b85', current=JSON.parse(fs.readFileSync(path.join(root,'release-manifest.json'),'utf8')).version;
+const baseline=process.argv.includes('--v34')?'ed48568':process.argv.includes('--v33')?'35fa2b6':process.argv.includes('--v32')?'4beda87':process.argv.includes('--v31')?'8819aa8':process.argv.includes('--v30')?'c5f95bb':process.argv.includes('--v29')?'1364871':process.argv.includes('--v28')?'c3c8c82':'5f86b85', current=JSON.parse(fs.readFileSync(path.join(root,'release-manifest.json'),'utf8')).version;
 const old={};
 for(const name of cp.execFileSync('git',['ls-tree','-r','--name-only',baseline],{cwd:root,encoding:'utf8'}).trim().split('\n')){
- if(/^(js\/|css\/|index\.html$|sw\.js$|manifest\.webmanifest$|release-manifest\.json$)/.test(name))old[name]=cp.execFileSync('git',['show',baseline+':'+name],{cwd:root,maxBuffer:10*1024*1024});
+ if(/^(js\/|css\/|icons\/.*\.png$|index\.html$|sw\.js$|manifest\.webmanifest$|release-manifest\.json$)/.test(name))old[name]=cp.execFileSync('git',['show',baseline+':'+name],{cwd:root,maxBuffer:10*1024*1024});
 }
 const oldVersion=JSON.parse(old['release-manifest.json']).version;
 let b,mode='old',broken=false,checks=0;
@@ -45,6 +45,19 @@ async function update(){return b.ev(`(async()=>{const r=await navigator.serviceW
  check('production endpoint is present in the verified candidate shell',await b.ev('NotebookImport.configured()'));
  await b.send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});await b.ev('window.newDocument=true');await b.send('Page.reload');
  await b.until("typeof newDocument==='undefined'&&!!document.querySelector('[data-notebook-import]')");
+ check('the installed app, Apple touch icon and shortcuts get the new icons offline',await b.ev(`(async()=>{
+  const manifest=await (await fetch(document.querySelector('link[rel=manifest]').href)).json();
+  const apple=document.querySelector('link[rel=apple-touch-icon]');
+  const icons=[...manifest.icons,...manifest.shortcuts[0].icons,{src:apple.href,sizes:'180x180'},document.querySelector('link[rel=icon]')];
+  const release=await (await caches.open(${JSON.stringify(current+'-shell')})).match('./release-manifest.json').then(r=>r.json());
+  for(const {src,href,sizes} of icons){
+    const url=new URL(src||href,document.baseURI), bytes=await (await fetch(url)).arrayBuffer();
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+    const image=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
+    if(release.files['./icons/'+url.pathname.split('/').pop()]!==hash || image.width+'x'+image.height!==String(sizes))return false;
+  }
+  return manifest.icons.some(icon=>icon.purpose==='maskable');
+ })()`));
  await b.click('[data-notebook-import]');await b.type('#scanText','בטיחות:\nתוספת לבדיקה');await b.click('[data-scan-parse]');
  await b.ev("document.querySelector('[data-scan-checked]').click()");await b.click('[data-scan-apply]');
  check('offline pasted text adds only to the draft',await b.ev("Store.readDraft().answers.q_safety_b==='תוספת לבדיקה'")&&await b.ev(snapshot)===before);

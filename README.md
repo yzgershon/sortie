@@ -2,6 +2,14 @@
 
 Hebrew, right-to-left flight briefing and debriefing PWA for two training courses: ראשוני and מתקדם. Plain HTML, CSS and JavaScript, with on-device storage. Works in Android Chrome and iOS Safari; it can be installed to the home screen.
 
+## v35 Next flight, Settings and app icon
+
+Home and the schedule tab show the next saved flight and its instructor beside a countdown. The timeline highlights the next of three local times, with a separate countdown to the upcoming preparation step. Select the goal count or bell to expand those details. The brief and its editor remain accessible directly.
+
+Account sync and flight reminders are at the top of **הגדרות**. Open **תזכורות לטיסה** to enable alerts or change the Lock Screen details. **טיסות והכשרה** groups the course, hours, question editor and syllabus. **מראה** previews the four themes and includes Home customization. Backup, recovery and PIN options are under **נתונים ופרטיות**.
+
+The install icons use the Home emblem in `assets/badge.png`. Run `icons/make-icons.ps1` to rebuild them before regenerating the release manifest. The Android status-bar glyph is separate.
+
 ## v34 Google sign-in and sync dates
 
 Select **כניסה עם Google** and choose the approved Google account. An assigned course opens automatically. The two-course tester can choose ראשוני or מתקדם and switch later in Settings. Test data stays out of the assigned roster.
@@ -32,7 +40,7 @@ Both courses support an optional local departure time (שעת המראה). Savin
 - Debrief the same flight: enter minutes, assess goals, write exercise notes and set next-flight goals.
 - Goals carry forward within their course/category context. Editing an older debrief preserves newer work.
 - Search/filter flights; review trends and goal history. Prepare an instructor report for this week, last week, a date/course range or manually selected flights. Preview the exact short/full report, optionally include your name/callsign, export a document, copy rich text or use Print/Save as PDF.
-- Open the notebook from הטיסה הבאה, Settings or either flight form, organize pages into folders, set priorities, pin important pages and search.
+- Open the notebook from הטיסה הבאה or either flight form, organize pages into folders, set priorities, pin important pages and search.
 - See recorded syllabus coverage by course/section, add personal milestones, and preview an image before sharing it.
 - Customize questions while retaining definitions needed to read historical answers.
 - Personalize the journal with an optional name, callsign and current focus. Home puts unfinished work before statistics and course coverage.

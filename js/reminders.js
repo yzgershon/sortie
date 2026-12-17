@@ -18,6 +18,19 @@
     var root = document.querySelector('[data-alerts]');
     if (!root) return;
     var on = !!preference().enabled;
+    var state = root.parentNode.querySelector('[data-reminder-state]');
+    var bell = document.querySelector('[aria-controls="departureAlerts"]');
+    if (state || bell) {
+      var problem = message === T.alertDenied || message === T.alertError ||
+        (on && (!available() || !configured() || Notification.permission !== 'granted' || message === T.alertNotReady));
+      var label = problem ? T.reminderIssue : on ? T.reminderOn : T.reminderOff;
+      (state || bell).dataset.reminderState = problem ? 'error' : on ? 'on' : 'off';
+      if (state) state.textContent = label;
+      if (bell) {
+        bell.title = T.alertTitle + ' · ' + label;
+        bell.setAttribute('aria-label', bell.title);
+      }
+    }
     var summary = root.parentNode.querySelector('[data-alert-summary]');
     if (summary) summary.textContent = T.alertTitle + (on && message ? ' · ' + message : '');
     root.querySelector('[data-alert-status]').textContent = message || (!configured() ? T.alertNotReady : !available() ? T.alertUnavailable : '');
@@ -154,7 +167,7 @@
         '<div><small></small><strong></strong><p></p></div></div>' +
       '<button type="button" class="btn"></button><p role="status" data-alert-status></p>' +
       '<button type="button" class="btn" hidden data-retry-alerts></button>';
-    root.querySelector('p').textContent = T.alertCopy;
+    root.querySelector('p').textContent = root.parentNode.querySelector('[data-reminder-state]') ? T.reminderPrivacy : T.alertCopy;
     root.querySelector('span').textContent = T.alertDetails;
     var details = root.querySelector('input');
     details.checked = preference().details !== false;
@@ -182,14 +195,15 @@
     retry.textContent = T.alertRetry;
     retry.onclick = function () { if (preference().enabled) sync(); else checkReady(root); };
     paint();
-    // No request on Home until the user actually opens the reminder controls.
+    // Only check availability when the reminder controls are visible.
     var panel = root.closest('details');
     function refresh() {
       preview(root, details.checked);
       checkReady(root);
     }
     if (panel) panel.addEventListener('toggle', function () { if (panel.open) refresh(); });
-    else refresh();
+    if ((!panel || panel.open) && !root.parentNode.hidden) refresh();
+    return refresh;
   }
   function start() {
     if (started) return;
