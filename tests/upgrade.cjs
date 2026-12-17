@@ -20,6 +20,9 @@ function existingFields(actual,template){if(Array.isArray(template)){assert.equa
  const before=await b.ev('JSON.parse(JSON.stringify({flights:Store.all(),questions:Store.questions(true),goals:Store.nextGoals(),draft:Store.readDraft(),debrief:Store.readDraft("first","debrief"),course:Store.courseId()}))');
  mode='new';await b.send('Page.reload');await b.until("typeof oldDocument==='undefined' && typeof Features!=='undefined' && document.body.dataset.route==='home'");
  const after=await b.ev('JSON.parse(JSON.stringify({flights:Store.all(),questions:Store.questions(true),goals:Store.nextGoals(),draft:Store.readDraft(),debrief:Store.readDraft("first","debrief"),course:Store.courseId()}))');
+ const additions=after.questions.filter(q=>!before.questions.some(old=>old.id===q.id));
+ ok('upgrade adds exactly two optional fields',additions.map(q=>[q.id,q.role,q.stage]).sort(),[['q_departure','departure','brief'],['q_self_grade','selfGrade','debrief']]);
+ after.questions=after.questions.filter(q=>!additions.includes(q));
  for(const key of ['flights','questions','draft','debrief','course'])ok('v22 upgrade preserves '+key,existingFields(after[key],before[key]),before[key]);
  ok('v22 goal content and identity preserved',after.goals.map(({id,text,cats,from,status})=>({id,text,cats,from,status})),before.goals.map(({id,text,cats,from,status})=>({id,text,cats,from,status})));
  ok('v22 first-run dismissal preserved',await b.ev('Store.settings().startDismissed'),true);

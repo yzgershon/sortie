@@ -46,8 +46,7 @@
     var selectedFolder = folders.find(function (f) { return f.id === folder; });
     var existing = route.param && Workspace.note(route.param);
     if (existing && !existing.deletedAt) return editor(existing, folders, ui);
-    // the notebook is a main tab, so its list is a top-level screen
-    ui.topbar({ title: T.app });
+    ui.topbar({ title: T.notebook, back: true, backTo: 'next' });
     ui.view.innerHTML = '<section class="notebook"><header class="notebook__heading"><span class="page-heading__context">' + esc(T.notebookTitle) + '</span>' +
       '<h1>' + esc(selectedFolder ? selectedFolder.title : folder === 'inbox' ? T.noteInbox : T.noteAll) + '</h1><p id="noteCount" role="status"></p>' +
       '<div class="notebook__toolbar">' +

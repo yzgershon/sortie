@@ -7,24 +7,24 @@
   var activeClose = null;
   function configured() { return (g.NOTEBOOK_IMPORT_CONFIG || {}).endpoint === 'https://sortie-notebook-reader.yzgershon.workers.dev/readNotebook'; }
   function errorText(code) {
-    return ({ OFFLINE: T.scanOffline, UNAVAILABLE: T.scanUnavailable, SIGN_IN: T.scanSignIn, FORBIDDEN: T.scanSignIn,
-      TOO_MANY: T.scanLimit, BUDGET: T.scanBudget, INVALID_IMAGE: T.scanImageError, INVALID_RESULT: T.scanResultError,
+    return ({ AUTH_TIMEOUT: T.scanConnectTimeout, OFFLINE: T.scanOffline, UNAVAILABLE: T.scanUnavailable, SIGN_IN: T.scanSignIn, FORBIDDEN: T.scanSignIn,
+      BUSY: T.scanBusy, TOO_MANY: T.scanLimit, BUDGET: T.scanBudget, INVALID_IMAGE: T.scanImageError, INVALID_RESULT: T.scanResultError,
       TIMEOUT: T.scanTimeout, FIELD_CHANGED: T.scanChanged, STORAGE: T.saveFailedBody })[code] || T.scanFailed;
   }
   async function prepare(file) {
     if (!file || file.size > 20 * 1024 * 1024 || !/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type)) throw Error('INVALID_IMAGE');
-    var url = URL.createObjectURL(file), img = new Image();
+    var url = URL.createObjectURL(file), img = new Image(), decodeTimer;
     try {
-      await new Promise(function (resolve, reject) { img.onload = resolve; img.onerror = function () { reject(Error('INVALID_IMAGE')); }; img.src = url; });
+      await new Promise(function (resolve, reject) { decodeTimer = setTimeout(function () { reject(Error('INVALID_IMAGE')); }, 15000); img.onload = resolve; img.onerror = function () { reject(Error('INVALID_IMAGE')); }; img.src = url; });
       if (!img.naturalWidth || img.naturalWidth * img.naturalHeight > 60000000) throw Error('INVALID_IMAGE');
       // Canvas redraw removes EXIF/GPS metadata. The browser handles photo orientation.
       var scale = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
       var canvas = document.createElement('canvas'); canvas.width = Math.round(img.naturalWidth * scale); canvas.height = Math.round(img.naturalHeight * scale);
       var ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       var data = canvas.toDataURL('image/jpeg', .88);
-      if (data.length > 4500000) throw Error('INVALID_IMAGE');
+      if (data.length > 4500000 || !data.startsWith('data:image/jpeg;base64,')) throw Error('INVALID_IMAGE');
       return data;
-    } finally { URL.revokeObjectURL(url); }
+    } finally { clearTimeout(decodeTimer); URL.revokeObjectURL(url); }
   }
   function open(options) {
     if (activeClose) activeClose();
@@ -40,21 +40,28 @@
       '<input id="scanFile" class="scan__file" type="file" accept="image/*">' +
       '<details data-scan-photo hidden><summary>' + esc(T.scanPhoto) + '</summary><img class="scan__photo" alt="' + esc(T.scanPhoto) + '"></details>' +
       '<p class="scan__hint">' + esc(configured() ? T.scanPrivacy : T.scanUnavailable) + '</p>' +
+      '<p class="scan__status" role="status" aria-live="polite"></p>' +
       '<button type="button" class="btn btn--lit btn--block" data-scan-read disabled>' + esc(T.scanRead) + '</button>' +
       '<button type="button" class="btn btn--block" data-scan-stop hidden>' + esc(T.scanStop) + '</button>' +
       '<button type="button" class="btn btn--block" data-scan-resume hidden>' + esc(T.scanResume) + '</button>' +
       '<details class="scan__paste"><summary>' + esc(T.scanPaste) + '</summary><label class="field__label" for="scanText">' + esc(T.scanPasteHint) + '</label>' +
       '<textarea id="scanText" class="ta" rows="7" dir="auto" maxlength="40000"></textarea>' +
       '<button type="button" class="btn btn--block" data-scan-parse>' + esc(T.scanOrganize) + '</button></details></div>' +
-      '<p class="scan__status" role="status" aria-live="polite"></p><div data-scan-review></div></div>' +
-      '<footer class="scan__foot" hidden><p data-scan-summary></p><label class="scan__check"><input type="checkbox" data-scan-checked><span>' + esc(T.scanChecked) + '</span></label>' +
+      '<div data-scan-review></div></div>' +
+      '<footer class="scan__foot" hidden><p data-scan-summary></p>' +
+      '<button type="button" class="btn btn--block" data-unreadable hidden>' + esc(T.scanResolve) + '</button><label class="scan__check"><input type="checkbox" data-scan-checked><span>' + esc(T.scanChecked) + '</span></label>' +
       '<button type="button" class="btn btn--lit btn--block" data-scan-apply disabled>' + esc(T.scanApply) + '</button></footer>';
     document.body.appendChild(dialog);
     var $ = function (s) { return dialog.querySelector(s); };
     var status = $('.scan__status'), review = $('[data-scan-review]'), foot = $('.scan__foot');
     function say(text) { status.textContent = text; }
+    function reveal(text) {
+      say(text);
+      status.scrollIntoView({ block: 'center' });
+    }
     function finishReading() {
       clearInterval(progressTimer); progressTimer = null;
+      $('#scanFile').disabled = false;
       dialog.removeAttribute('aria-busy'); $('[data-scan-stop]').hidden = true;
     }
     function cancelReading() {
@@ -103,7 +110,7 @@
       var sections = [];
       rows.forEach(function (row, i) {
         var last = sections[sections.length - 1];
-        if (!last || last.heading !== (row.heading || '')) { last = { kind: 'other', heading: row.heading || '', items: [] }; sections.push(last); }
+        if (!last || last.kind !== row.kind || last.heading !== (row.heading || '')) { last = { kind: row.kind, heading: row.heading || '', items: [] }; sections.push(last); }
         last.items.push({ text: selected[i].text, uncertain: row.uncertain, mark: row.mark });
       });
       if (options.stash && !options.stash({ sections: sections, selections: selected, pastedText: $('#scanText').value })) say(T.saveFailedBody);
@@ -112,31 +119,48 @@
       if (reset) $('[data-scan-checked]').checked = false;
       try {
         selected = selections();
-        var result = C.plan(options.current(), options.questions(), options.stage, selected, function () { return 'preview'; });
+        var current = options.current();
+        var result = C.plan(current, options.questions(), options.stage, selected, function () { return 'preview'; });
         $('[data-scan-summary]').textContent = T.scanSummary(result.changes.length, result.skipped);
-        $('[data-scan-apply]').disabled = !result.changes.length || !$('[data-scan-checked]').checked;
+        var unreadable = selected.findIndex(function (s) { return s.target && s.text.includes('[לא ברור]'); });
+        var resolve = $('[data-unreadable]');
+        resolve.hidden = unreadable === -1;
+        resolve.onclick = function () {
+          var line = $('#scanRow' + unreadable);
+          if (line) { line.focus(); line.scrollIntoView({ block: 'center' }); }
+        };
+        $('[data-scan-apply]').disabled = unreadable !== -1 || !result.changes.length || !$('[data-scan-checked]').checked;
         rows.forEach(function (_, i) {
           var card = review.querySelector('[data-scan-row="' + i + '"]'), target = selected[i].target;
           var grading = target && target.type === 'goals' && target.role === 'goals' && options.stage === 'debrief';
           card.querySelector('[data-scan-grading]').hidden = !grading;
-          var old = target && options.current().answers[target.qid];
+          var old = target && current.answers[target.qid];
           card.querySelector('[data-scan-existing]').hidden = !(grading && Array.isArray(old) && old.some(function (x) { return C.key(x.text) === C.key(selected[i].text); }));
         });
         stash();
       } catch (err) { say(errorText(err.message)); $('[data-scan-apply]').disabled = true; }
     }
     function show(value) {
-      var parsed = C.validate(value); rows = []; review.innerHTML = '';
+      var parsed = C.group(value), current = options.current();
+      if (!parsed.sections.some(function (s) { return s.items.length; }) && rows.length) {
+        review.hidden = true; foot.hidden = true; $('[data-scan-resume]').hidden = false;
+        reveal(T.scanEmpty); return;
+      }
+      rows = []; review.innerHTML = '';
       parsed.sections.forEach(function (section) {
         var heading = document.createElement('h3'); heading.tabIndex = -1; heading.textContent = section.heading || T.scanOther; review.appendChild(heading);
-        var suggested = C.suggested(section, fields, options.current());
+        var suggested = C.suggested(section, fields, current);
         section.items.forEach(function (item) {
-          var i = rows.length; item.heading = section.heading; rows.push(item);
+          var i = rows.length; item.heading = section.heading; item.kind = section.kind; rows.push(item);
           var uncertain = item.uncertain || item.mark === 'unclear' || item.text.indexOf('[לא ברור]') >= 0;
-          var destination = uncertain ? -1 : suggested;
+          // Keep uncertain grades open. The brief has no grades. An explicit
+          // goals heading places the row. Unreadable spans block Apply until corrected or skipped.
+          var goalInBrief = options.stage === 'brief' && section.kind === 'goals' &&
+            suggested >= 0;
+          var destination = uncertain && !goalInBrief ? -1 : suggested;
           var grade = uncertain ? 'open' : item.mark;
           var card = document.createElement('section'); card.className = 'scan__row'; card.dataset.scanRow = i;
-          card.innerHTML = (uncertain ? '<p class="scan__uncertain">' + icon('alert') + esc(T.scanUncertain) + '</p>' : '') +
+          card.innerHTML = (uncertain ? '<p class="scan__uncertain">' + icon('alert') + esc(goalInBrief ? T.scanReviewGoals : T.scanUncertain) + '</p>' : '') +
             '<label class="field__label" for="scanRow' + i + '">' + esc(T.scanText) + '</label>' +
             '<textarea id="scanRow' + i + '" class="ta" dir="auto" rows="2" maxlength="3000">' + esc(item.text) + '</textarea>' +
             '<label class="field__label" for="scanTarget' + i + '">' + esc(T.scanDestination) + '</label>' +
@@ -159,7 +183,10 @@
     review.addEventListener('change', function () { summarize(true); });
     $('[data-scan-checked]').onchange = function () { summarize(false); };
     $('#scanFile').onchange = async function () {
+      if (!this.files.length) return;
+      var file = this.files[0]; this.value = '';
       cancelReading(); var run = generation;
+      $('[data-scan-read]').textContent = T.scanRead;
       photo = ''; $('[data-scan-read]').disabled = true;
       foot.hidden = true; review.hidden = true;
       $('[data-scan-resume]').hidden = !rows.length;
@@ -169,11 +196,11 @@
       $('[data-scan-photo]').hidden = true; $('.scan__photo').removeAttribute('src');
       say(T.scanPreparing);
       try {
-        var data = await prepare(this.files[0]);
+        var data = await prepare(file);
         if (closed || run !== generation) return;
-        photo = data; $('.scan__photo').src = data; $('[data-scan-photo]').hidden = false; $('[data-scan-photo]').open = true;
+        photo = data; $('.scan__photo').src = data; $('[data-scan-photo]').hidden = false; $('[data-scan-photo]').open = false;
         $('[data-scan-compare]').hidden = false;
-        $('[data-scan-read]').disabled = !configured(); say(configured() ? T.scanReady : T.scanUnavailable);
+        $('[data-scan-read]').disabled = !configured(); reveal(configured() ? T.scanReady : T.scanUnavailable);
       } catch (err) { if (!closed && run === generation) say(errorText(err.message)); }
     };
     $('[data-scan-parse]').onclick = function () {
@@ -181,14 +208,17 @@
       try { review.hidden = false; show(C.parseText($('#scanText').value)); } catch (err) { say(errorText(err.message)); }
     };
     $('[data-scan-read]').onclick = async function () {
-      if (!photo || !configured()) return;
-      if (navigator.onLine === false) { say(T.scanOffline); return; }
+      if (controller || !photo || !configured()) return;
+      if (navigator.onLine === false) { reveal(T.scanOffline); return; }
       var endpoint = g.NOTEBOOK_IMPORT_CONFIG.endpoint;
       cancelReading(); var run = generation; var requestController = new AbortController(); controller = requestController; var timedOut = false;
-      var timeout = setTimeout(function () { timedOut = true; requestController.abort(); }, 150000);
+      var authenticating = true;
+      function expire() { timedOut = true; requestController.abort(); }
+      var timeout = setTimeout(expire, 12000);
+      $('#scanFile').disabled = true;
       var started = Date.now(); dialog.setAttribute('aria-busy', 'true'); $('[data-scan-stop]').hidden = false;
-      progressTimer = setInterval(function () { if (!closed && run === generation) say(T.scanElapsed(Math.floor((Date.now() - started) / 1000))); }, 10000);
-      this.disabled = true; foot.hidden = true; review.hidden = true; $('[data-scan-resume]').hidden = true; say(T.scanReading);
+      progressTimer = setInterval(function () { if (!authenticating && !closed && run === generation) say(T.scanElapsed(Math.floor((Date.now() - started) / 1000))); }, 5000);
+      this.disabled = true; foot.hidden = true; review.hidden = true; $('[data-scan-resume]').hidden = true; reveal(T.scanConnecting);
       try {
         if (!g.Cloud || !Cloud.notebookToken) throw Error('SIGN_IN');
         var signal = requestController.signal;
@@ -196,23 +226,28 @@
           signal.addEventListener('abort', function () { reject(Error('TIMEOUT')); }, { once: true });
         })]);
         if (closed || run !== generation) return;
+        clearTimeout(timeout);
+        authenticating = false; say(T.scanReading);
+        timeout = setTimeout(expire, 150000);
         var response = await fetch(endpoint, { method: 'POST', signal: requestController.signal, redirect: 'error',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, credentials: 'omit', cache: 'no-store',
           body: JSON.stringify({ image: photo }) });
         var value = await response.json();
         if (!response.ok) throw Error(value.error || 'FAILED');
-        if (!closed && run === generation) { review.hidden = false; show(value); }
-      } catch (err) { if (!closed && run === generation) say(errorText(timedOut ? 'TIMEOUT' : err.message)); }
+        if (!closed && run === generation) { review.hidden = false; show(value); this.textContent = T.scanAgain; }
+      } catch (err) { if (!closed && run === generation) { this.textContent = T.scanRetry; reveal(errorText(timedOut ? (authenticating ? 'AUTH_TIMEOUT' : 'TIMEOUT') : err.message)); } }
       finally { clearTimeout(timeout); if (!closed && run === generation) { finishReading(); controller = null; $('[data-scan-read]').disabled = false; $('[data-scan-resume]').hidden = !rows.length || !review.hidden; } }
     };
     $('[data-scan-apply]').onclick = function () {
       if (this.disabled || !$('[data-scan-checked]').checked) return;
       this.disabled = true;
       try {
-        var result = C.plan(options.current(), options.questions(), options.stage, selections(), Store.uid);
+        var choices = selections();
+        if (choices.some(function (s) { return s.target && s.text.includes('[לא ברור]'); })) { summarize(true); return; }
+        var result = C.plan(options.current(), options.questions(), options.stage, choices, Store.uid);
         if (!result.changes.length) { summarize(false); return; }
         options.apply(result.draft); close(); options.done(result.changes.length);
-      } catch (err) { summarize(false); say(errorText(err.message)); }
+      } catch (err) { summarize(false); reveal(errorText(err.message)); }
     };
     $('#scanText').oninput = stash;
     dialog.showModal(); $('[data-scan-close]').focus();

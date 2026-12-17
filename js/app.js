@@ -6,9 +6,9 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v28';   // keep in step with VERSION in sw.js
+  var BUILD = 'v29';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
-  var ANNOUNCEMENT = 'v28';
+  var ANNOUNCEMENT = 'v29';
 
   var appEl, viewEl, topbarEl, tabbarEl, toasterEl, sheetEl, lockEl;
   var route = { name: 'home', param: null };
@@ -247,7 +247,7 @@
   function go(p) { location.hash = '#/' + p; }
 
   var ROUTES = ['home', 'brief', 'debrief', 'log', 'flight', 'trends', 'settings', 'summary', 'syllabus',
-    'notebook', 'progress', 'feedback', 'whatsnew', 'recovery', 'profile', 'cloud', 'instructor'];
+    'next', 'notebook', 'progress', 'feedback', 'whatsnew', 'recovery', 'profile', 'cloud', 'instructor'];
 
   function navigate() {
     if (!document.getElementById('authGate').hidden) return;
@@ -272,29 +272,29 @@
     if (pendingWorker && !formFlush) activateUpdate();
   }
 
-  /* The daily loop sits under the thumb: the log, a new brief in the middle,
-     and the notebook, which is opened between flights far more than settings
-     is. Settings moved up to the top bar of every main screen. */
+  /* Keep the notebook and its existing deep links available from Next flight,
+     the forms and Settings. No note or folder needs to move. */
   var TABS = [
     { id: 'home',     l: T.navHome,     ic: 'horizon'  },
     { id: 'log',      l: T.navLog,      ic: 'layers'   },
     { id: 'brief',    l: T.briefTitle,  ic: 'plus', primary: true },
-    { id: 'notebook', l: T.notebook,    ic: 'notebook' },
+    { id: 'next',     l: T.agendaTitle, ic: 'clock', short: T.agendaShort },
     { id: 'trends',   l: T.navTrends,   ic: 'trending' }
   ];
-  var ROOT_SCREENS = ['home', 'log', 'trends', 'notebook'];
+  var ROOT_SCREENS = ['home', 'log', 'trends', 'next'];
 
   /* The lit pill slides from the tab you left to the one you opened. */
   var lastTab = -1;
   function renderTabs() {
-    var cur = ({ flight: 'log', summary: 'log', progress: 'trends', syllabus: 'trends' })[route.name] || route.name;
+    var cur = ({ notebook: 'next', flight: 'log', summary: 'log', progress: 'trends', syllabus: 'trends' })[route.name] || route.name;
     var at = -1;
     TABS.forEach(function (t, i) { if (t.id === cur && !t.primary) at = i; });
     tabbarEl.innerHTML = (at !== -1 ? '<span class="tabbar__glow" aria-hidden="true" style="--i:' + at + ';--f:' + (lastTab === -1 ? at : lastTab) + '"></span>' : '') +
       TABS.map(function (t) {
       return '<a class="tab' + (t.primary ? ' tab--primary' : '') + '" href="#/' + (t.id === 'home' ? '' : t.id) + '"' +
-        (t.id === cur ? ' aria-current="page"' : '') + '><span class="tab__ic">' + icon(t.ic) + '</span>' +
-        '<span>' + esc(t.l) + '</span></a>';
+        (t.short ? ' aria-label="' + esc(t.l) + '"' : '') + (t.id === cur ? ' aria-current="page"' : '') + '><span class="tab__ic">' + icon(t.ic) + '</span>' +
+        (t.short ? '<span><span class="tab__long">' + esc(t.l) + '</span><span class="tab__short" aria-hidden="true">' + esc(t.short) +
+          '</span></span>' : '<span>' + esc(t.l) + '</span>') + '</a>';
     }).join('');
     if (at !== -1) lastTab = at;
   }
@@ -351,7 +351,7 @@
     tabbarEl.hidden = formish || route.name === 'instructor';
     viewEl.classList.toggle('view--noTabs', formish || route.name === 'instructor');
     if (!formish) renderTabs();
-    var screens = { home: screenHome, brief: screenForm, debrief: screenForm, log: screenLog,
+    var screens = { home: screenHome, next: screenNext, brief: screenForm, debrief: screenForm, log: screenLog,
        flight: screenDetail, trends: screenTrends, settings: screenSettings,
        summary: screenSummary, syllabus: screenSyllabus };
     screenLanguage(Instructor.isEnglish(route));
@@ -390,7 +390,7 @@
     releaseSheet();
   }
 
-  /* Announce notebook import only at Home, after verification and PIN unlock.
+  /* Announce changes only at Home, after verification and PIN unlock.
      Opening the existing brief route resumes its draft; it never replaces it. */
   function releaseSheet() {
     openSheet({ title: T.releaseTitle, text: T.releaseIntro, cls: 'sheet__panel--release',
@@ -436,8 +436,88 @@
 
   /* ================================================================= home */
 
+  var departureTimer;
+  function departureCard(flights) {
+    var next = flights[0];
+    function step(minutes, title) {
+      var t = next.when - minutes * 60000, d = new Date(t);
+      var previousDay = d.getDate() !== new Date(next.when).getDate();
+      return '<li data-step-at="' + t + '"><span><time dir="ltr">' + Departure.format(t) + '</time>' +
+        (previousDay ? '<small>' + esc(fmtNum(Store.todayISO(d))) + '</small>' : '') + '</span><b>' + esc(title) + '</b></li>';
+    }
+    return '<section class="card departure stack" aria-label="' + esc(T.agendaTitle) + '">' +
+      '<div class="departure__top"><span>' + icon('clock') + esc(T.agendaTitle) + '</span><time>' + esc(fmtDate(next.date)) + '</time></div>' +
+      '<h2 dir="auto">' + esc(next.subject || T.briefTitle) + '</h2>' +
+      '<div class="departure__timer"><strong dir="ltr" role="timer" data-timer></strong><span>' + esc(T.scheduleTitle) + '</span></div>' +
+      '<ol class="departure__steps">' + step(90, T.prepareAt) + step(60, T.dressedAt) + step(0, T.departure) + '</ol>' +
+      (next.instructor ? '<div class="departure__teacher"><span>' + esc(T.agendaInstructor) + '</span> <bdi>' + esc(next.instructor) + '</bdi></div>' : '') +
+      (next.goals.length ? '<div><b>' + esc(T.agendaGoals) + '</b><ul>' + next.goals.map(function (goal) { return '<li><bdi>' + esc(goal) + '</bdi></li>'; }).join('') + '</ul></div>' : '') +
+      '<div class="departure__links"><a class="btn btn--lit" href="#/brief/' + encodeURIComponent(next.id) + '">' + icon('pencil') + esc(T.editBrief) + '</a>' +
+      '<a class="btn" href="#/flight/' + encodeURIComponent(next.id) + '">' + esc(T.viewBrief) + icon('chevLeft') + '</a></div>' +
+      '<details><summary data-alert-summary>' + esc(T.alertTitle) + '</summary><div data-alerts></div></details>' +
+      flights.slice(1).map(function (f) {
+        return '<a class="departure__later" href="#/brief/' + encodeURIComponent(f.id) + '"><span dir="auto">' + esc(f.subject || T.briefTitle) +
+          '</span> <time>' + esc(fmtDate(f.date)) + ' <bdi>' + f.time + '</bdi></time></a>';
+      }).join('') + '</section>';
+  }
+  function watchDeparture(next) {
+    clearInterval(departureTimer);
+    var timer = $('[data-timer]', viewEl), steps = $$('[data-step-at]', viewEl);
+    function tick() {
+      if (!timer.isConnected || (route.name !== 'home' && route.name !== 'next')) { clearInterval(departureTimer); return; }
+      if (document.hidden) return;
+      var now = Date.now();
+      if (now >= next.when) {
+        clearInterval(departureTimer);
+        if (route.name === 'next') return screenNext();
+        // Do not discard an unfinished Home goal when the clock runs out.
+        var input = $('#newGoal', viewEl), pendingGoal = input && input.value;
+        screenHome();
+        if (pendingGoal && $('#newGoal', viewEl)) $('#newGoal', viewEl).value = pendingGoal;
+        return;
+      }
+      timer.textContent = Departure.countdown(next.when - now);
+      var current = steps.find(function (s) { return +s.dataset.stepAt > now; });
+      steps.forEach(function (s) {
+        s.classList.toggle('is-past', +s.dataset.stepAt <= now);
+        if (s === current) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current');
+      });
+    }
+    departureTimer = setInterval(tick, 1000); tick();
+  }
+  function scanBrief() { openScanner = true; go('brief'); }
+
+  function screenNext() {
+    renderTopbar({ title: T.app });
+    var briefs = Store.openBriefs(), planned = Departure.plan(briefs, Store, Date.now());
+    var today = Store.todayISO(), draft = Store.readDraft();
+    var untimed = briefs.filter(function (r) {
+      var q = Store.questionFor(r, 'departure');
+      return r.flownAt >= today && !(q && r.answers[q.id]);
+    }).sort(function (a, b) { return a.flownAt.localeCompare(b.flownAt); });
+    viewEl.innerHTML = '<div class="stack-4" id="nextFlight">' +
+      (planned.length ? departureCard(planned) : pageHeading(T.agendaTitle, T.agendaEmpty)) +
+      '<div class="departure__links">' +
+        '<button class="btn btn--lit" data-quickscan>' + icon('notebook') + esc(T.scanQuick) + '</button>' +
+        '<a class="btn" href="#/brief">' + icon(draft ? 'pencil' : 'plus') + esc(draft ? T.continueBrief : T.newBrief) + '</a></div>' +
+      (untimed.length ? '<section class="card departure stack"><h2>' + esc(T.agendaUntimed) + '</h2>' +
+        untimed.map(function (r) {
+          var q = Store.questionFor(r, 'subject');
+          return '<a class="departure__later" data-set-time href="#/brief/' + encodeURIComponent(r.id) + '"><span dir="auto">' +
+            esc(q && r.answers[q.id] || T.briefTitle) + '</span><time>' + esc(fmtDate(r.flownAt)) + '</time>' + icon('pencil') + '</a>';
+        }).join('') + '</section>' : '') +
+      (!planned.length ? '<details class="card departure"><summary data-alert-summary>' + esc(T.alertTitle) + '</summary><div data-alerts></div></details>' : '') +
+      '<a class="btn btn--quiet" href="#/notebook">' + icon('notebook') + esc(T.notebookTitle) + icon('chevLeft') + '</a></div>';
+    on(viewEl, '[data-quickscan]', 'click', scanBrief);
+    Reminders.mount($('[data-alerts]', viewEl));
+    if (planned.length) watchDeparture(planned[0]);
+  }
+
   function screenHome() {
     var all = Store.all(), done = Store.done(), waiting = Store.openBriefs();
+    var now = Date.now(), planned = Departure.plan(waiting, Store, now);
+    var future = new Set(planned.map(function (f) { return f.id; }));
+    waiting = waiting.filter(function (r) { return !future.has(r.id); });
     var open = waiting[0] || null;
     var s = Store.settings(), goals = Store.nextGoals(), pilot = s.pilotProfile || {};
 
@@ -466,7 +546,8 @@
       var t = parseISO(r.flownAt).getTime();
       return t >= wk.start.getTime() && t <= wk.stop.getTime();
     }
-    var qSolo = Store.roleQuestion('solo');
+    var grades = Store.courseId() === 'mitkadem' ? Store.gradeStats(done.filter(inThisWeek)) : null;
+    var qSolo = !grades && Store.roleQuestion('solo');
     var soloYes = 0, soloTot = 0;
     if (qSolo) {
       var soloYesVal = (qSolo.options && qSolo.options[0]) || 'כן';
@@ -478,7 +559,7 @@
         if (v === soloYesVal) soloYes++;
       });
     }
-    var week = all.filter(inThisWeek).length;
+    var week = done.filter(inThisWeek).length;
 
     var progress = syllabusProgress(), percentage = progress ? Math.round(progress.done / Math.max(1, progress.total) * 100) : 0;
     var clock = progress ? courseClock(progress) : null;
@@ -523,8 +604,8 @@
         readout('green', 'target', T.rGoals,
           tot ? odo(Math.round(met / tot * 100)) + '<small>%</small>' : '<small>' + esc(T.notAnswered) + '</small>',
           tot ? T.recordedGoals(met, tot) : T.noGradedGoals, tot ? Math.round(met / tot * 100) : null) +
-        (qSolo
-          ? readout('amber', 'checkCircle', T.rSolo,
+        (grades ? readout('amber', 'trending', T.selfGrade, grades.count ? odo(grades.average) : '<small>—</small>', T.gradeMean)
+          : qSolo ? readout('amber', 'checkCircle', T.rSolo,
               soloTot ? odo(Math.round(soloYes / soloTot * 100)) + '<small>%</small>' : '<small>—</small>',
               soloTot ? soloYes + '/' + soloTot + ' · ' + T.rWeek : T.rWeek, soloTot ? Math.round(soloYes / soloTot * 100) : null)
           : readout('amber', 'trending', T.rWeek, odo(week), '')) +
@@ -538,6 +619,7 @@
         : '<button class="qa__b" type="button" ' + target + '>' + inner + '</button>';
     }
     var quick = '<nav class="qa" aria-label="' + esc(T.quickActions) + '">' +
+      qa('button', 'data-quickscan', 'notebook', T.scanQuick) +
       (progress ? qa('a', '#/progress', 'flag', T.qaRoute) : '') +
       qa('a', '#/syllabus', 'list3', T.qaSyllabus) +
       (done.length ? qa('button', 'data-weeksum', 'calendar', T.qaWeek) : '') +
@@ -572,6 +654,7 @@
             icon('chevLeft') + '</a>'
         : '') + '</header>';
 
+    if (planned.length) h += departureCard(planned);
     /* A flight still waiting on its תחקיר comes before everything, the
        numbers included. Everything waiting stays listed, because flying
        several times a week means forgetting one is routine. */
@@ -607,7 +690,7 @@
     h += overview + (shown('quick') ? quick : '');
 
     /* Nothing waiting: the next step is the brief in progress, or a new one. */
-    if (!open) {
+    if (!open && (!planned.length || draft)) {
       h += '<section class="nextup-area stack" aria-label="' + esc(T.nextStep) + '">';
       if (draft) {
         h += '<div class="next-card next-card--draft">' +
@@ -690,8 +773,13 @@
 
     h += '</div>';
     viewEl.innerHTML = h;
+    if (planned.length) {
+      watchDeparture(planned[0]);
+      Reminders.mount($('[data-alerts]', viewEl));
+    }
     if (global.Motion) Motion.decode($('.pilot-greet', viewEl));
 
+    on(viewEl, '[data-quickscan]', 'click', scanBrief);
     on(viewEl, '[data-new]', 'click', function () { go('brief'); });
     on(viewEl, '[data-startdone]', 'click', function () { Store.set('startDismissed', true); screenHome(); });
     on(viewEl, '[data-backupnow]', 'click', function () {
@@ -756,13 +844,19 @@
     return '<span class="goalrow__cat" dir="auto">' + esc(g.cats.join(' · ')) + '</span>';
   }
 
+  function upcomingTime(r) {
+    var q = r.stage === 'brief' && Store.questionFor(r, 'departure');
+    var time = q && r.answers[q.id];
+    return time && Departure.at(r.flownAt, time) > Date.now() ? time : '';
+  }
+
   function flightRow(r, selectable) {
     var dm = dayMon(r.flownAt);
       var qs = Store.questionFor(r, 'subject') || Store.question('q_subject');
     var subj = qs ? (r.answers[qs.id] || '') : '';
     var qi = Store.questionFor(r, 'instructor');
     var inst = qi ? (r.answers[qi.id] || '') : '';
-    var pending = r.stage !== 'done';
+    var pending = r.stage !== 'done', upcoming = upcomingTime(r);
     var on = !!selected[r.id];
     return '<button class="frow' + (selectable ? ' frow--sel' : '') + (on ? ' is-on' : '') +
       '" data-id="' + esc(r.id) + '"' + (selectable ? ' aria-pressed="' + on + '"' : '') + '>' +
@@ -771,7 +865,7 @@
       '<span class="frow__body">' +
         '<span class="frow__top">' +
           '<span class="frow__t" dir="auto">' + esc(subj || fmtDate(r.flownAt)) + '</span>' +
-          (pending ? '<span class="tagline tagline--amber">' + esc(T.awaiting) + '</span>' : '') +
+          (pending ? '<span class="tagline tagline--amber">' + esc(upcoming ? T.departure + ' ' + upcoming : T.awaiting) + '</span>' : '') +
         '</span>' +
         '<span class="frow__s" dir="auto">' + esc(weekday(r.flownAt)) +
           (inst ? ' · ' + esc(inst) : '') + ' · ' + esc(r.course ? Courses.label(r.course) : T.unknownCourse) + '</span>' +
@@ -781,6 +875,7 @@
 
   /* ================================================================= form */
 
+  var openScanner = false;
   function screenForm() {
     var isBrief = route.name === 'brief';
     var stage = isBrief ? 'brief' : 'debrief';
@@ -821,7 +916,7 @@
     if (isNew) rec.draftNew = true;
     var draftId = isNew ? '' : rec.id;
 
-    var qs = Store.stageQuestions(stage);
+    var qs = Store.stageQuestions(stage, false, rec.course);
     var qNext = Store.roleQuestion('goalsNext');   // target of the ✗ carry
     var qGoals = Store.roleQuestion('goals');      // where carried goals land
     var qSubj = Store.roleQuestion('subject');
@@ -923,7 +1018,7 @@
 
     h += '</div>' +
       '<div class="savebar"><div class="savebar__inner">' +
-        '<span class="savestate" id="saveState">' + esc(T.draftSaving) + '</span>' +
+        '<span class="savestate" id="saveState" role="status">' + esc(restored ? T.draftSaved : T.draftAuto) + '</span>' +
         '<span class="spacer"></span>' +
         '<button class="btn btn--lit" data-save>' + icon('check') +
           esc(isBrief ? T.saveBrief : T.saveDebrief) + '</button>' +
@@ -977,6 +1072,14 @@
       if (q.type === 'goals') return goalsField(q, v || [], !isBrief && q.role !== 'goalsNext');
       if (q.type === 'syllabus') return exField(q, v || [], !isBrief);
       if (q.type === 'list') return listField(q, v || [], carried);
+      if (q.role === 'departure' || q.role === 'selfGrade') {
+        var time = q.role === 'departure', fieldId = 'f_' + esc(q.id);
+        return '<div class="field">' + label(q, carried) +
+          '<input class="input input--num" id="' + fieldId + '" data-q="' + esc(q.id) + '" dir="ltr" autocomplete="off" ' +
+          (time ? 'type="time" step="60" data-departure' : 'type="text" inputmode="decimal" data-self-grade placeholder="4 – 9"') +
+          ' value="' + esc(v == null ? '' : v) + '" aria-describedby="' + fieldId + '_hint">' +
+          '<div class="field__hint" id="' + fieldId + '_hint">' + esc(time ? T.departureHint : T.gradeHint) + '</div></div>';
+      }
       if (q.type === 'minutes') return minutesField(q, v);
 
       var body;
@@ -1522,7 +1625,10 @@
     function writeDraft() {
       clearTimeout(draftTimer);
       if (!viewEl.contains(root)) return;      // the screen is already gone
-      if (importDraftGuard && localStorage.getItem(Store.draftKey(draftId, stage)) !== importDraftGuard.raw) return false;
+      if (importDraftGuard && localStorage.getItem(Store.draftKey(draftId, stage)) !== importDraftGuard.raw) {
+        $('#saveState').textContent = T.draftConflict;
+        return false;
+      }
       var ok = Store.saveDraft(collect(), stage);
       if (ok && importDraftGuard) importDraftGuard.raw = localStorage.getItem(Store.draftKey(draftId, stage));
       var el = $('#saveState');
@@ -1589,6 +1695,7 @@
 
     root.addEventListener('input', function (e) {
       if (e.target.matches('.ta, .ex__notes')) autosize(e.target);
+      if (e.target.matches('[data-self-grade]')) e.target.removeAttribute('aria-invalid');
       touched();
     });
     root.addEventListener('keydown', function (e) {
@@ -1860,6 +1967,15 @@
     on(viewEl, '[data-save]', 'click', function (event) {
       if (saving) return;
       if (importDraftGuard && localStorage.getItem(Store.draftKey(draftId, stage)) !== importDraftGuard.raw) { toast(T.draftConflictBody, 'alert'); return; }
+      var grade = $('[data-self-grade]', root), departure = $('[data-departure]', root);
+      if (grade && grade.value.trim() && !Store.validGrade(grade.value)) {
+        grade.setAttribute('aria-invalid', 'true'); grade.focus(); toast(T.gradeHint, 'alert'); return;
+      }
+      if (grade) { grade.removeAttribute('aria-invalid'); grade.value = grade.value.trim().replace(',', '.'); }
+      if (departure && (!departure.validity.valid || (departure.value && !Departure.at($('#f_date').value || Store.todayISO(), departure.value)))) {
+        if (departure.closest('[hidden]')) $('[data-foldtoggle]', root).click();
+        departure.focus(); toast(T.departureInvalid, 'alert'); return;
+      }
       // A visible unfinished add-field is still user work; commit it on Save.
       $$('[data-goalinput]', root).forEach(function (el) { if (el.value.trim()) pushGoal(el.dataset.goalinput); });
       $$('[data-iteminput]', root).forEach(function (el) { if (el.value.trim()) pushItem(el.dataset.iteminput); });
@@ -1901,6 +2017,10 @@
     });
 
     progress();
+    if (openScanner && isBrief && isNew) {
+      openScanner = false;
+      $('[data-notebook-import]', root).click();
+    }
   }
 
   function autosize(t) { t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight, 44) + 'px'; }
@@ -2125,7 +2245,7 @@
         }).join('') + '</div>' : '') +
       '<details class="log-filter-details"><summary id="logFilterSummary">' + esc(T.logFilters) + '</summary><div class="log-filter-grid">' +
         '<label>' + esc(T.courseSection) + '<select class="input" data-logfilter="course"><option value="">' + esc(T.allCourses) + '</option>' + Courses.all().map(function (c) { return '<option value="' + c.id + '"' + (logFilters.course === c.id ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</select></label>' +
-        '<label>' + esc(T.allStages) + '<select class="input" data-logfilter="stage">' + [['', T.allStages], ['done', T.completedOnly], ['brief', T.pendingOnly]].map(function (x) { return '<option value="' + x[0] + '"' + (logFilters.stage === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>' +
+        '<label>' + esc(T.allStages) + '<select class="input" data-logfilter="stage">' + [['', T.allStages], ['done', T.completedOnly], ['brief', T.savedBriefs]].map(function (x) { return '<option value="' + x[0] + '"' + (logFilters.stage === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>' +
         '<label>' + esc(T.fromDate) + '<input class="input" type="date" data-logfilter="from" value="' + esc(logFilters.from) + '"></label>' +
         '<label>' + esc(T.toDate) + '<input class="input" type="date" data-logfilter="to" value="' + esc(logFilters.to) + '"></label>' +
         '<label>' + esc(T.instructorFilter) + '<input class="input" type="search" data-logfilter="instructor" value="' + esc(logFilters.instructor) + '"></label>' +
@@ -2244,7 +2364,7 @@
   function screenDetail() {
     var r = Store.get(route.param);
     if (!r) { go('log'); return; }
-    var pending = r.stage !== 'done';
+    var pending = r.stage !== 'done', upcoming = upcomingTime(r);
 
     renderTopbar({
       // a real date, not "לפני 4 ימים" — this is a permanent record and it gets
@@ -2264,13 +2384,13 @@
     });
 
     var qs = Store.questions(true).filter(function (q) {
-      return !q.archived || hasAns(q, r.answers[q.id]);
+      return (!q.archived && Store.appliesToCourse(q, r.course)) || hasAns(q, r.answers[q.id]);
     });
 
     var subjectQ = Store.questionFor(r, 'subject');
     viewEl.innerHTML = '<div class="stack-4 stagger">' +
       pageHeading(subjectQ && r.answers[subjectQ.id] || T.flightLogTitle, fmtLong(r.flownAt),
-        (r.course ? Courses.resolve(r.course).label + ' · ' : '') + (pending ? T.pendingOnly : T.completedOnly)) +
+        (r.course ? Courses.resolve(r.course).label + ' · ' : '') + (upcoming ? T.departure + ' ' + upcoming : pending ? T.awaiting : T.completedOnly)) +
       (pending
         ? '<button class="btn btn--amber btn--block btn--lg" data-godebrief>' + icon('check') +
           esc(T.openBrief) + '</button>'
@@ -2456,7 +2576,11 @@
             '<div class="week__l" aria-hidden="true">' + esc(x.l).replace('.', '<br>') + '</div></div>';
         }).join('') + '</div></div></section>';
 
-    Store.questions().filter(function (q) { return q.type === 'choice'; }).forEach(function (q) {
+    var gradeSummary = Store.gradeStats(done);
+    if (gradeSummary.count) h += '<section class="panel"><div class="panel__head">' + icon('trending') +
+      '<span class="panel__t">' + esc(T.gradeTrend) + '</span><b dir="ltr">' + gradeSummary.average + ' / 9</b></div>' +
+      '<div class="panel__body">' + esc(T.gradeCount(gradeSummary.count)) + '</div></section>';
+    Store.questions().filter(function (q) { return q.type === 'choice' && (q.role !== 'solo' || (trendScope.course || Store.courseId()) !== 'mitkadem'); }).forEach(function (q) {
       var c = {};
       done.forEach(function (r) {
         var v = r.answers[q.id];
@@ -2681,12 +2805,16 @@
   var questionEditorOpen = false;
   function screenSettings() {
     renderTopbar({ title: T.settings, back: true, backTo: '' });
-    var s = Store.settings(), since = daysSince(s.lastBackup), qs = Store.questions();
+    var s = Store.settings(), since = daysSince(s.lastBackup);
+    var qs = Store.questions().filter(function (q) {
+      return Store.appliesToCourse(q, Store.courseId());
+    });
 
     var logged = loggedMinutes(), adj = +s.hoursAdjust || 0, motion = s.motion || 'auto', hideHome = s.homeHide || [];
     viewEl.innerHTML = '<div class="stack-6 stagger">' + pageHeading(T.settings, T.settingsSub) +
       '<div class="group">' + item('horizon', T.pilotProfile, (s.pilotProfile && (s.pilotProfile.name || s.pilotProfile.callsign)) || T.pilotProfileSub, 'profile') + '</div>' +
 
+      '<section class="stack"><h2 class="h-sect">' + esc(T.alertTitle) + '</h2><div class="card" data-alerts></div></section>' +
       /* flight hours: the logged total, and a correction on top of it */
       '<section class="stack" aria-labelledby="hoursHead"><h2 class="h-sect" id="hoursHead">' + esc(T.hoursTitle) + '</h2>' +
         '<div class="card hours-card">' +
@@ -2801,6 +2929,7 @@
         esc(T.app) + ' ' + BUILD + ' · ' + esc(T.offline) + ' · ' + Store.count() + ' ' + esc(T.onDevice) + '</p>' +
       '</div><input type="file" id="importFile" accept=".json,application/json" hidden>';
 
+    Reminders.mount($('[data-alerts]', viewEl));
     function toggle(key, t, sub, on) {
       return '<button class="item item--switch" type="button" role="switch" aria-checked="' + on + '" data-switch="' + key + '">' +
         '<span class="item__b"><span class="item__t">' + esc(t) + '</span>' + (sub ? '<span class="item__s">' + esc(sub) + '</span>' : '') + '</span>' +
@@ -3478,7 +3607,8 @@
       /* Only redraw a screen that is actually on screen. This fires on the
          gated page too, and without the guard it rendered the whole home
          screen — flights and all — into the DOM behind the sign-in gate. */
-      if (appEl && !appEl.hidden && route.name === 'home') screenHome();
+      var pending = $('#newGoal', viewEl);
+      if (appEl && !appEl.hidden && route.name === 'home' && !(pending && pending.value)) screenHome();
     });
     global.addEventListener('appinstalled', function () { installPrompt = null; });
 
@@ -3532,6 +3662,7 @@
 
     function start() {
       if (global.Cloud) Cloud.start();
+      Reminders.start();
       global.addEventListener('hashchange', navigate);
       if (Store.settings().pin) { openLock('unlock'); navigate(); }
       else { appEl.hidden = false; navigate(); }
@@ -3543,6 +3674,14 @@
       if ('serviceWorker' in navigator && location.protocol !== 'file:') {
         var hadController = !!navigator.serviceWorker.controller;
         var reloading = false;
+        navigator.serviceWorker.addEventListener('message', function (event) {
+          if (event.data !== 'sortie:open-next' || appEl.hidden || !lockEl.hidden ||
+              formFlush || logSelect || document.querySelector('dialog[open]') ||
+              !document.getElementById('authGate').hidden) return;
+          var goal = $('#newGoal', viewEl);
+          if (goal && goal.value) return;
+          if (['home', 'trends', 'log'].indexOf(route.name) !== -1) go('next');
+        });
         navigator.serviceWorker.addEventListener('controllerchange', function () {
           if (!hadController || reloading) return;
           if (formFlush && !updateApproved) {

@@ -44,6 +44,8 @@ async function request(overrides = {}, deps = {}) {
     const now = Date.UTC(2026, 9, 21), first = N.quota({}, {}, now);
     for (const global of [{ ...first.global, daySpent: N.DAY_USD_MICRO }, { ...first.global, monthSpent: N.MONTH_USD_MICRO }]) assert.throws(() => N.quota({}, global, now), /BUDGET/);
     assert.equal(first.global.monthSpent, N.RESERVE_USD_MICRO);
+    assert.equal(N.MODEL, 'gpt-6.3-astra');
+    assert.equal(N.usageCost({model:N.MODEL, service_tier:'default',usage:{input_tokens:N.MAX_INPUT,output_tokens:N.MAX_OUTPUT,input_tokens_details:{}}}),N.RESERVE_USD_MICRO);
     const reconciled = N.settle(first.global, first.global, 40000);
     assert.equal(reconciled.monthSpent,40000); assert.equal(reconciled.daySpent,40000);
     assert.deepEqual(N.settle(first.global,first.global,null),first.global);
@@ -54,7 +56,7 @@ async function request(overrides = {}, deps = {}) {
   });
   await test('invalid or unexpected provider usage cannot release reserved budget', () => {
     const valid = {model:N.MODEL,service_tier:'default',usage:{input_tokens:3273,output_tokens:2523,input_tokens_details:{cached_tokens:0,cache_write_tokens:3270}}};
-    assert.equal(N.usageCost(valid),36753);
+    assert.equal(N.usageCost(valid),147009);
     assert(N.usageCost({...valid,usage:{...valid.usage,input_tokens_details:{cached_tokens:0}}}) >= N.usageCost(valid));
     for(const r of [{...valid,model:'other'},{...valid,service_tier:'priority'},{...valid,usage:{...valid.usage,output_tokens:-1}},{...valid,usage:{...valid.usage,input_tokens_details:{cached_tokens:99999}}}]) assert.equal(N.usageCost(r),null);
   });
@@ -72,7 +74,7 @@ async function request(overrides = {}, deps = {}) {
       assert.equal(url, 'https://api.openai.com/v1/responses'); requestBody = JSON.parse(init.body);
       return new Response(JSON.stringify({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(result) }] }] }));
     } });
-    assert.deepEqual(r, result); assert.equal(requestBody.store, false); assert.equal(requestBody.text.format.strict, true); assert.equal(requestBody.input[0].content.length, 1); assert.equal(requestBody.input[0].content[0].image_url, image); assert.equal(requestBody.reasoning.effort,'medium'); assert.equal(requestBody.input[0].content[0].detail,'original'); assert.equal(requestBody.max_output_tokens,12000); assert.equal(requestBody.service_tier,'default');
+    assert.deepEqual(r, result); assert.equal(requestBody.store, false); assert.equal(requestBody.text.format.strict, true); assert.equal(requestBody.input[0].content.length, 1); assert.equal(requestBody.input[0].content[0].image_url, image); assert.equal(requestBody.reasoning.effort,'low'); assert.equal(requestBody.input[0].content[0].detail,'original'); assert.equal(requestBody.max_output_tokens,5500); assert.equal(requestBody.service_tier,'default');
   });
   await test('token preflight rejects oversized input before paid generation', async () => {
     let calls=0;

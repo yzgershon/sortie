@@ -4,13 +4,19 @@ Hebrew, right-to-left flight briefing and debriefing PWA for two training course
 
 v24 adds automatic instructor sharing after verified Google sign-in. Saved flights remain on the device; notebooks and unfinished drafts are excluded. The instructor dashboard is English and preserves cadet input in its original language. v25 restricts the sharing settings and shortcut to the verified instructor account. v26 restores the missed redesign demo for existing users and keeps its acknowledgment independent of maintenance releases. See [CLOUD-SETUP.md](CLOUD-SETUP.md) for access, deployment and verification details.
 
+## v29
+
+Open photo import from Home or הטיסה הבאה. The new tab replaces the notebook shortcut and keeps a link to all existing pages. A single יעדים heading groups a list in a brief. Check the transcription and correct or skip any unreadable spans before applying. Photos are sent only after a deliberate read. See [the v29 review](V29-REVIEW.md) for test evidence and release prerequisites.
+
+Both courses support an optional local departure time (שעת המראה). Saving a future brief places a countdown on Home and הטיסה הבאה. Opt-in Web Push reminders are scheduled 90 and 60 minutes before departure. In מתקדם, optional self-assessment (ציון עצמי) replaces the solo question and weekly tile. Switch courses under הגדרות when progressing to the next course. Previous answers stay with the recorded course.
+
 ## Daily use
 
 - Prepare a brief, find a flight in the active course's syllabus, set goals and write exercise focus points.
 - Debrief the same flight: enter minutes, assess goals, write exercise notes and set next-flight goals.
 - Goals carry forward within their course/category context. Editing an older debrief preserves newer work.
 - Search/filter flights; review trends and goal history. Prepare an instructor report for this week, last week, a date/course range or manually selected flights. Preview the exact short/full report, optionally include your name/callsign, export a document, copy rich text or use Print/Save as PDF.
-- Open the notebook from its tab, organize pages into folders, set priorities, pin important pages and search.
+- Open the notebook from הטיסה הבאה, Settings or either flight form, organize pages into folders, set priorities, pin important pages and search.
 - See recorded syllabus coverage by course/section, add personal milestones, and preview an image before sharing it.
 - Customize questions while retaining definitions needed to read historical answers.
 - Personalize the journal with an optional name, callsign and current focus. Home puts unfinished work before statistics and course coverage.
@@ -21,7 +27,7 @@ Syllabus coverage counts distinct, identified catalogue entries from completed d
 
 ## Data and privacy
 
-Google sign-in is an access gate. It does not synchronize or back up flights. The public static repository and syllabus remain readable; the gate is not a security boundary for those files. The optional PIN is a screen lock, not encryption.
+Google sign-in verifies enrollment. The app automatically mirrors saved briefs and debriefs for instructor access. It does not restore cloud records to a new device. Export a full JSON backup to preserve local work. The public static repository and syllabus remain readable; the gate is not a security boundary for those files. The optional PIN is a screen lock, not encryption.
 
 Flights use IndexedDB (`sortie`, `sorties`) and a localStorage mirror, merged by ID and timestamp at startup. Settings, drafts and the notebook use localStorage. Coordinated local writes retain a transaction intent so an interrupted operation can be recovered at launch. A failed durable save keeps the form available and offers recovery export.
 
@@ -72,7 +78,9 @@ The tracked tests are Node programs, not browser-accessible seed pages. Never pu
 | `js/app.js` | Router, original screens, forms and update coordination |
 | `css/app.css`, `css/features.css` | Design system and three themes; frame, forms and core screens in `app.css`; notebook, course journey, report and secondary screens in `features.css` |
 | `assets/sortie-*.jpg`, `assets/ARTWORK.md` | Three original aviation images, prompts and provenance; local and available offline |
-| `sw.js`, `release-manifest.json` | Verified network-first offline shell |
+| `js/departure.js`, `js/reminders.js` | Local countdown and opt-in device reminders |
+| `worker/reminders.mjs` | Verified per-user scheduling and Web Push delivery |
+| `sw.js`, `release-manifest.json` | Verified offline shell and local notification display |
 | `tools/`, `tests/` | Local maintenance and reproducible checks |
 
 ## Access maintenance
@@ -92,4 +100,4 @@ GitHub Pages serves `main` at `https://yzgershon.github.io/sortie/`. **Pushing t
 
 Before a behavior-changing release, set matching stable `BUILD` and worker `VERSION`, regenerate the manifest, run the full checks, and complete [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md). A stable release shows its Hebrew announcement once after authentication/PIN at Home. Preview acknowledgments do not consume the real release notice.
 
-The worker validates a complete release before installation, retains the previous shell, falls back on server errors or mismatched assets, and defers activation during editing. Access configuration remains a deliberate network-first exception so access-only changes can arrive without a version bump.
+The worker validates a complete release before installation, retains the previous shell, serves verified cached files first and fetches a matching replacement if needed. Activation waits during editing. Access configuration remains a deliberate network-first exception so access-only changes can arrive without a version bump.

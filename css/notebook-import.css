@@ -15,7 +15,9 @@
 .scan__photo { display: block; width: 100%; height: auto; border-radius: var(--r-sm); touch-action: pan-y pinch-zoom; }
 .scan__paste { border-block: 1px solid var(--rule); padding-bottom: 12px; }
 .scan__paste textarea { margin-bottom: 12px; }
-.scan__status { margin-block: 16px; color: var(--fg-mid); overflow-wrap: anywhere; }
+.scan[aria-busy] .scan__status { color: var(--cyan); font-weight: 600; }
+.scan__status:empty { display: none; }
+.scan__status { margin-block: 0; color: var(--fg-mid); overflow-wrap: anywhere; }
 .scan__row { background: var(--face); border: 1px solid var(--rule-2); border-radius: var(--r-sm); padding: 16px; margin-block: 12px; min-width: 0; }
 .scan [data-scan-review] > h3 { font-size: var(--t-20); margin-top: 24px; }
 .scan .field__label { display: block; font-size: var(--t-14); margin-block: 12px 6px; }

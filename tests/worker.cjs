@@ -4,13 +4,13 @@ const source=fs.readFileSync(path.join(root,'sw.js'),'utf8'),release=JSON.parse(
 let checks=0;
 function harness() {
  const handlers={},bins=new Map([['another-app-cache',new Map()],['sortie-v21-shell',new Map()],['sortie-v22-shell',new Map([['./index.html',new Response('previous healthy shell')]])]]);
- const state={mode:'good',fail:null,skip:0,claimed:0};
+ const state={mode:'good',fail:null,skip:0,claimed:0,requests:0};
  const caches={keys:async()=>Array.from(bins.keys()),delete:async k=>bins.delete(k),open:async name=>{
   if(!bins.has(name))bins.set(name,new Map());const data=bins.get(name);
   return {put:async(k,v)=>data.set(k,v.clone()),match:async k=>data.get(k)?.clone()};
  }};
  const context={URL,Response,AbortController,crypto:crypto.webcrypto,Uint8Array,setTimeout,clearTimeout,caches,
- fetch:async request=>{const key=typeof request==='string'?request:'./'+new URL(request.url).pathname.replace('/sortie/','');
+ fetch:async request=>{state.requests++;const key=typeof request==='string'?request:'./'+new URL(request.url).pathname.replace('/sortie/','');
   if(state.mode==='offline')throw Error('offline');if(state.fail===key||state.mode==='503')return new Response('error',{status:503});
   if(state.mode==='mixed'&&key.endsWith('.js'))return new Response('different release');
   if(key==='./release-manifest.json')return Response.json(release);
@@ -27,6 +27,12 @@ function harness() {
   const h=harness();h.state.fail=file;await assert.rejects(h.lifecycle('install'));assert.equal(h.state.skip,0);assert.ok(h.bins.has('sortie-v22-shell'));assert.ok(!h.bins.has(release.version+'-shell'));checks++;console.log('PASS interrupted install keeps previous release: '+file);
  }
  const h=harness();await h.lifecycle('install');assert.equal(h.state.skip,0);await h.lifecycle('activate');assert.equal(h.state.claimed,1);assert.ok(h.bins.has('another-app-cache'));assert.ok(h.bins.has('sortie-v22-shell'));assert.ok(!h.bins.has('sortie-v21-shell'));checks++;console.log('PASS activation preserves unrelated and previous caches');
+ const n=h.state.requests;await h.request('./js/app.js');assert.equal(h.state.requests,n);
+ await h.request('./js/auth-config.js');assert.equal(h.state.requests,n+1);
+ checks++;console.log('PASS ready shell avoids network on pinned files and refreshes access');
+ const shell=h.bins.get(release.version+'-shell');shell.set('./js/app.js',new Response('corrupt'));
+ const recovered=await h.request('./js/app.js');assert.equal(await recovered.text(),fs.readFileSync(path.join(root,'js/app.js'),'utf8'));
+ checks++;console.log('PASS damaged cached file replaced only with a verified copy');
  for(const mode of ['503','offline','mixed']){
   h.state.mode=mode;
   for(const file of ['./index.html','./js/app.js','./css/app.css']){

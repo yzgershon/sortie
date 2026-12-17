@@ -17,8 +17,8 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
     source(file, data) {
       const name = path.relative(root, file).replace(/\\/g, '/');
       if (mode === 'old' && old[name]) return old[name];
-      if (mode === 'preview' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v28-preview'");
-      if (mode === 'patch' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v29'");
+      if (mode === 'preview' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v29-preview'");
+      if (mode === 'patch' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v30'");
       return data;
     },
     respond(req, res, p) {
@@ -60,16 +60,16 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
   check('failed acknowledgment write leaves notice open and existing marker intact',await b.ev("document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v23'")&&await b.ev(state)===before);
   await b.ev("Store.set=originalSet");
   await b.click('#sheet [data-act="1"]');
-  check('dismissal changes only the announcement acknowledgment',await b.ev("Store.settings().releaseSeen==='v28'&&!document.querySelector('#sheet').open")&&await b.ev(state)===before);
+  check('dismissal changes only the announcement acknowledgment',await b.ev("Store.settings().releaseSeen==='v29'&&!document.querySelector('#sheet').open")&&await b.ev(state)===before);
   await reload(home);
   check('acknowledged announcement stays dismissed on reopen',await b.ev("!document.querySelector('#sheet').open"));
   mode='patch';await reload(home);
-  check('a later maintenance build does not repeat the same announcement',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v28'"));
+  check('a later maintenance build does not repeat the same announcement',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v29'"));
   mode='current';
-  for (const seen of ['v23','v24','v25','v26','v27']) {
+  for (const seen of ['v23','v24','v25','v26','v27','v28']) {
     await b.ev(`Store.set('releaseSeen',${JSON.stringify(seen)})`);
     await reload("document.querySelector('#sheet').open");
-    check('older acknowledgment '+seen+' still receives the notebook notice',await b.ev(`Store.settings().releaseSeen===${JSON.stringify(seen)}&&document.querySelector('.sheet__title').textContent===T.releaseTitle`));
+    check('older acknowledgment '+seen+' still receives the v29 notice',await b.ev(`Store.settings().releaseSeen===${JSON.stringify(seen)}&&document.querySelector('.sheet__title').textContent===T.releaseTitle`));
     await b.click('#sheet [data-act="1"]');
   }
   await b.ev("Store.set('releaseSeen','v27');location.hash='#/settings'");
@@ -90,7 +90,7 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
   check('unlocking shows the notice without signing out',await b.ev("Auth.session().email==='cadet@example.test'"));
   await b.click('#sheet [data-act="0"]');
   await b.until("document.body.dataset.route==='brief'&&!!document.querySelector('[data-notebook-import]')");
-  check('primary action opens the existing brief with its unfinished text intact',await b.ev("document.querySelector('[data-q=q_subject]').value==='PRIVATE UNSAVED BRIEF'&&Store.settings().releaseSeen==='v28'&&!document.querySelector('#sheet').open"));
+  check('primary action opens the existing brief with its unfinished text intact',await b.ev("document.querySelector('[data-q=q_subject]').value==='PRIVATE UNSAVED BRIEF'&&Store.settings().releaseSeen==='v29'&&!document.querySelector('#sheet').open"));
   await b.route('whatsnew','[data-starttour]');await b.click('[data-starttour]');
   await b.until("Tour.active()&&!document.querySelector('.tour').classList.contains('is-moving')");
   check('the existing home-screen tour remains available manually',true);

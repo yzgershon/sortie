@@ -28,10 +28,11 @@ const fixture=`window.releaseCloud={notify:null,role:'cadet',active:true,rows:[]
  Store.set('pilotProfile',{name:'PRIVATE NAME',callsign:'PRIVATE CALLSIGN',focus:'PRIVATE FOCUS'});Store.set('installDismissed',true);Store.set('releaseSeen','v23');
  localStorage.setItem('sortie:auth',JSON.stringify({email:'a@example.test',exp:Date.now()+1000000}));window.preUpgrade=true;
  })()`);
- const state="JSON.stringify({flights:Store.all(),questions:Store.questions(true),goals:Store.nextGoals(),draft:Store.readDraft(),workspace:Workspace.all(),settings:Store.settings()})";
+ const state="(()=>{const old=q=>!['q_departure','q_self_grade'].includes(q.id);return JSON.stringify({flights:Store.all(),questions:Store.questions(true).filter(old),goals:Store.nextGoals(),draft:Store.readDraft(),workspace:Workspace.all(),settings:{...Store.settings(),questions:Store.settings().questions.filter(old)}})})()";
  const before=await b.ev(state);mode='new';await b.send('Page.reload');await b.until("typeof preUpgrade==='undefined'&&typeof Cloud!=='undefined'&&Cloud.status().phase==='connecting'");
+ check('exactly two new question definitions alongside old fields',await b.ev("Store.questions(true).filter(q=>['q_self_grade','q_departure'].includes(q.id)).map(q=>q.role).sort().join()==='departure,selfGrade'"));
  check('upgrade from '+baseline+' preserves every saved record and private workspace',await b.ev(state)===before);
- check('only the notebook update is announced, without sharing or a connection prompt',await b.ev("document.querySelector('.sheet__title').textContent===T.releaseTitle&&!document.querySelector('#sheet').textContent.includes(T.cloudTitle)&&!document.querySelector('.tour')&&document.body.dataset.route==='home'"));
+ check('the update is announced, without sharing or a connection prompt',await b.ev("document.querySelector('.sheet__title').textContent===T.releaseTitle&&!document.querySelector('#sheet').textContent.includes(T.cloudTitle)&&!document.querySelector('.tour')&&document.body.dataset.route==='home'"));
  // Dismiss presentation only here; this suite still compares every preference.
  await b.ev("document.querySelector('#sheet').close()");
  check('existing verified Firebase session remains usable without a forced sign-out',await b.ev("!document.querySelector('#app').hidden&&Auth.session().email==='a@example.test'"));

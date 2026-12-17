@@ -1,17 +1,27 @@
 # Sortie handoff
 
-Updated 2026-11-24. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
+Updated 2026-12-16. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
-## Unreleased dashboard and notebook changes
+## v29 release, December 16
+
+Use this session for continuing work on Sortie. The owner authorized GPT-6.3 Astra, the new הטיסה הבאה tab, web push and publication to the existing Worker and GitHub Pages. Branch feature/advanced-training in C:/Dev/sortie includes the earlier fa06d6c work. Pages serves main. The v28 section below is historical.
+
+- The Next flight tab replaces the notebook tab. All previously stored notebook pages, folders and deep links remain available from there, Settings and flight forms. Home and Next flight open the existing brief draft for photo review. Select מתקדם in Settings to get the 4–9 grade on new flights. No change to enrollment, roster, rules or billing.
+- The existing reader secret was retained. A stable VAPID secret was provisioned on the Worker. Do not rotate it on deploy. Use the v2 Durable Object migration and the two explicit enabled overrides described in [V29-REVIEW.md](V29-REVIEW.md). Verify deployments independently. The private operator receipts are dev/v29-worker-deployment.log, dev/v29-worker-verification.json and dev/v29-live-verification.json. Use the live version and Pages build status if receipts are missing.
+- The authorized single-page comparison used GPT-6 Astra and GPT-6.3 Astra at an estimated combined $0.1390085. The page and output remain private. Do not repeat the paid comparison casually. The estimated $1 daily and $5 monthly global reader caps remain in place. Review capacity before a large rollout.
+- Manifest SHA-256 B4472188858120F93903DD7008255C5EDFEFF173049BAB6233139F75D518C1BF has 41 assets. Local logs in dev/v29-publish-*.log cover 879 checks across 30 suites, 15 v28 upgrade checks, 14 workerd/SQLite runtime checks with mocked services, a deployment dry run and a saved-response replay. The replay assigned all four goals after a simulated correction. dev/v29-edges.log covers offline and reconnect behavior, multiple flights, long text, rollover and clearing local reminders.
+- Run node dev/preview-v29-final.cjs to refresh the isolated sidebar demo. It uses synthetic data with live integrations disabled. The owner plans to test an alternate phone. Confirm the camera and both 90/60 minute alerts on hardware. They show instructor and goals by default after device opt-in, with a checkbox to hide details. The ticking countdown is in the web app. Check actual transcription with the author and review organizational handling of data before broader use.
+
+## Earlier dashboard and notebook changes included in v29
 
 - The instructor roster explains the completed upload timestamp, counts the rows in the current search/course, and keeps those filters on Refresh. The timestamp concerns saved-record uploads. There is no app-use counter.
 - The per-account cloud journal remembers an outstanding completion timestamp alongside each successful record acknowledgement. If the timestamp write fails, reopening retries it even if the records have already arrived. Older journals with acknowledged records and no first timestamp recover on the same path. An empty device sends no timestamp.
 - On a phone, notebook search treats Hebrew vowel marks and common quote variants as equivalent, displays the matching passage in its original spelling, and offers to search all folders when there are matches elsewhere. Notes and search text stay on the device.
-- Changes are on the local feature branch. The published build remains v28. No roster, access-rule or saved-record schema changes.
+- No roster, access-rule or saved-record schema changes.
 
-## Current v28 notebook photo import release
+## Historical v28 notebook photo import release
 
-- **v28 is live**, explicitly authorized by the owner. App release commit b46599f was fast-forwarded to main; Pages built it at 2026-10-21T16:44:00Z. At 16:44:08Z all 39 live shell hashes, exact manifest/worker, enabled notebook endpoint and v28 announcement matched the tested candidate. Existing cloud configuration remains enabled. Evidence: dev/v28-live-verification.json.
+- **v28 publication**, explicitly authorized by the owner. App release commit b46599f was fast-forwarded to main; Pages built it at 2026-10-21T16:44:00Z. At 16:44:08Z all 39 live shell hashes, exact manifest/worker, enabled notebook endpoint and v28 announcement matched the tested candidate. Existing cloud configuration remains enabled. Evidence: dev/v28-live-verification.json.
 - Reader enabled on Workers version 69f5cd2f-010b-4c3a-8812-7d5f1d52488f. Three readiness polls and seven live boundary checks passed without model calls: malformed/absent credentials and foreign/absent origins denied, methods/routes enforced, valid preflight allowed. Evidence: dev/v28-reader-enabled-verification.json and dev/v28-reader-deployment.log. Checked-in NOTEBOOK_ENABLED=false remains the safe default for future deployments; the deployed override is true.
 - The announcement content version is v28, independent of BUILD: existing v23-v27 acknowledgments cannot hide it. It appears at Home only, after verification/PIN unlock; previews and first installs without saved work stay quiet. Primary action opens the existing brief/draft, secondary acknowledges it. The old Home tour remains manually available in What's New. No cloud-sharing announcement.
 - Publication candidate: all 28 suites passed in dev/v28-publication-tests.log. The expanded announcement suite passed 27 checks in dev/v28-announcement-final.log, including restored sign-in, v23-v27 acknowledgments, once-only behavior, failed preference write, PIN deferral, preview isolation, primary-action draft preservation and readable 320/390px scrolling. Screenshots: C:/Dev/artifacts/sortie-v23/notebook-announcement-{320,390}.png. No source changes after that full run; two additional geometry assertions were verified in the affected suite.

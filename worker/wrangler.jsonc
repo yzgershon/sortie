@@ -9,10 +9,13 @@
   "observability": { "enabled": false },
   "vars": {
     "NOTEBOOK_ENABLED": "false",
+    "REMINDERS_ENABLED": "false",
     "FIREBASE_API_KEY": "AIzaSyAKrKu00GF_NY2NyPD97wmQKQETzeV5gm0"
   },
   "durable_objects": {
-    "bindings": [{ "name": "READER", "class_name": "NotebookReader" }]
+    "bindings": [{ "name": "READER", "class_name": "NotebookReader" },
+      { "name": "REMINDERS", "class_name": "FlightReminders" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["NotebookReader"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["NotebookReader"] },
+    { "tag": "v2", "new_sqlite_classes": ["FlightReminders"] }]
 }

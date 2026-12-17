@@ -322,3 +322,42 @@ a.report-context { min-height: 44px; display: flex; align-items: center; color: 
 
 /* Each paragraph follows its original input language inside the English dashboard. */
 .cloud-flight__body p[dir="auto"] { unicode-bidi: plaintext; text-align: start; }
+
+/* Next saved brief. A single clock and a local time for each milestone. */
+.tab[href="#/next"] { container-type: inline-size; }
+.tab__short { display: none; }
+@container (max-width: 5.6em) {
+  .tab__long { display: none; }
+  .tab__short { display: inline; }
+}
+#nextFlight > .departure__links .btn { white-space: normal; }
+.departure { overflow-wrap: anywhere; background: var(--face-solid); }
+.departure h2 { margin: 0; font: 650 var(--t-24)/1.25 var(--font-display); }
+.departure__top, .departure__links, .departure__later, .departure__timer, .departure__teacher {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.departure__top,.departure__timer span,.departure__teacher span { color: var(--fg-mid); font-size: var(--t-14); }
+.departure__top span { display: inline-flex; gap: 8px; align-items: center; color: var(--cyan); }
+.departure__timer { justify-content: start; gap: 12px; }
+.departure__timer strong { font: 650 clamp(2rem,10vw,3rem)/1.1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.departure__steps { padding: 12px 0; border-block: 1px solid var(--rule-2); margin: 0; list-style: none; }
+.departure__steps li { display: flex; align-items: baseline; gap: 12px; padding: 6px 0; }
+.departure__steps li::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--rule-2); }
+.departure__steps li[aria-current]::before { background: var(--cyan); }
+.departure__steps li[aria-current] { color: var(--cyan); }
+.departure__steps .is-past { color: var(--fg-mid); }
+.departure__steps span { min-width: 4em; display: grid; }
+.departure__steps time { font: 650 var(--t-17)/1.3 var(--font-mono); }
+.departure__steps small { font-size: var(--t-12); }
+.departure__teacher { justify-content: start; }
+.departure ul { margin: 6px 0 0; padding-inline-start: 1.25em; }
+.departure ul li::marker { color: var(--cyan); }
+.departure__links .btn { flex: 1 1 auto; }
+.departure summary, .departure__later { padding-block: 12px; cursor: pointer; min-height: 48px; }
+.departure__later { border-top: 1px solid var(--rule); }
+[data-alerts] { display: grid; gap: 12px; overflow-wrap: anywhere; }
+[data-alerts] label { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+[data-alerts] input { flex: none; width: 22px; height: 22px; }
+[data-alerts] p { margin: 0; }
+[data-alerts] [hidden] { display: none; }
+[data-self-grade][aria-invalid=true] { border-color: var(--red); }

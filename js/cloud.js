@@ -104,7 +104,15 @@
     forgetVerified();
     g.dispatchEvent(new CustomEvent('sortie:session-ended'));
   }
-  async function identify(next) {
+  var connecting = null;
+  function identify(next) {
+    var task = identifyUser(next);
+    connecting = task;
+    function done() { if (connecting === task) connecting = null; }
+    task.then(done, done);
+    return task;
+  }
+  async function identifyUser(next) {
     var hadUser = !!user, run = ++generation; user = next; access = null; engine.identity(null);
     if (!next) { if (hadUser || g.Auth.rawSession()) sessionEnded(); return; }
     var session = g.Auth.rawSession();
@@ -175,6 +183,7 @@
       catch (err) { cancelled = true; forgetVerified(); changed({ phase: 'error', error: String(err.code || err.message) }); throw err; }
     },
     signOut: async function () {
+      if (g.Reminders) await g.Reminders.disable(true);
       generation++; access = null; user = null; if (engine) engine.identity(null);
       forgetVerified();
       if (adapter) await adapter.signOut();
@@ -185,6 +194,10 @@
     },
     retry: function () { return identify(user); },
     notebookToken: async function () {
+      // Returning from the camera can trigger membership revalidation. Wait
+      // for that lookup instead of mistaking its temporary state for sign-out.
+      if (connecting && !access) await connecting;
+      if (!access && user && enabled() && navigator.onLine !== false && !connecting) await identify(user);
       if (!enabled() || !user || !access || !['cadet', 'instructor'].includes(access.role)) throw Error('SIGN_IN');
       requireLocalAccount(user);
       return api().notebookToken();

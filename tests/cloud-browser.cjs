@@ -4,7 +4,7 @@ function check(name,value){assert.ok(value,name);console.log('PASS '+name);check
 const fixture=`
 window.cloudMock={who:null,role:'instructor',rows:[],calls:[],notify:null};
 window.FirebaseAdapter=function(){return {
- onUser:function(fn){cloudMock.notify=fn;},
+ onUser:function(fn){cloudMock.notify=fn;},notebookToken:async function(){return 'fixture-token';},
  signIn:async function(){throw Error('no real sign in in fixture');},signOut:async function(){cloudMock.notify(null);},
  access:async function(){if(cloudMock.holdAccess)await new Promise(resolve=>cloudMock.resolveAccess=resolve);return {active:true,role:cloudMock.role};},
  roster:async function(){return [{id:'cadet-a',name:'צוער לדוגמה',course:'rishoni',instructorId:'teacher',lastSyncAt:{seconds:1790500000}},{id:'cadet-b',name:'צוער מתקדם',course:'mitkadem',instructorId:'teacher'}];},
@@ -26,7 +26,11 @@ window.FirebaseAdapter=function(){return {
  await b.ev(`cloudMock.holdAccess=true;localStorage.setItem('sortie:auth',JSON.stringify({email:'teacher@example.test',exp:Date.now()+1000000}));void cloudMock.notify({uid:'teacher',email:'teacher@example.test',verified:true});`);
  await b.until("!!cloudMock.resolveAccess");
  check('pending enrollment check keeps loading message',await b.ev("!!document.querySelector('[data-cloud-pending]')&&!document.querySelector('#view').textContent.includes(T.instructorEnglish.instructorDenied)"));
+ await b.ev("window.cameraToken='waiting';void Cloud.notebookToken().then(v=>window.cameraToken=v,()=>window.cameraToken='rejected')");
+ check('camera return waits for in-progress membership validation',await b.ev("cameraToken==='waiting'"));
  await b.ev("cloudMock.holdAccess=false;cloudMock.resolveAccess()");
+ await b.until("cameraToken!=='waiting'");
+ check('camera scan can proceed immediately after verification',await b.ev("cameraToken==='fixture-token'"));
  await b.until("Cloud.status().role==='instructor'");
  await b.route('settings','#questionEditor');
  check('verified instructor sees sharing and dashboard entries',await b.ev("document.querySelector('#view [data-act=\"cloud\"]').checkVisibility()&&document.querySelector('#view [data-act=\"instructor\"]').checkVisibility()"));

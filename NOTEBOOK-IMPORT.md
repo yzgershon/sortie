@@ -1,4 +1,14 @@
-# Notebook photo import (v28, released)
+# Notebook photo import
+
+## v29
+
+The v29 reader uses GPT-6.3 Astra, low effort, standard tier and original image detail. The two direct provider calls, local replay, budget calculation and outstanding tests are described in [V29-REVIEW.md](V29-REVIEW.md). The API remains compatible with v28. The model changes when the Worker is deployed. Check the Worker release separately from the web app.
+
+A clear goals heading now establishes the destination for its list in a brief, including flagged wording. Any selected unreadable span blocks Apply until corrected or skipped. Ambiguous grades stay open. Returning from the camera waits for an ongoing membership lookup. A 12-second authentication deadline is separate from the photo request. One user action starts one request. There are no background retries of a paid generation.
+
+## v28 published baseline
+
+The original release notes and operator settings below refer to v28. Use the v29 review for the current settings.
 
 Updated 2026-10-21. Photo/camera transcription is implemented in both flight forms, with an editable Hebrew review and an authenticated Cloudflare reader. It transcribes only: no model training, flight advice, inferred missing content or syllabus recommendations.
 

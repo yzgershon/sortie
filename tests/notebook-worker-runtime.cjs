@@ -13,7 +13,14 @@ const json=(value,status=200)=>new Response(JSON.stringify(value),{status,header
 const req=(extra={})=>mf.dispatchFetch('https://reader.test/readNotebook',{method:'POST',headers:{Origin:'https://yzgershon.github.io','Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({image}),...extra});
 async function test(name,fn){await fn();checks++;console.log('PASS '+name);}
 (async()=>{
- const testEntry=`import front,{NotebookReader} from './index.mjs';export default front;
+ const vapid=require('node:crypto').generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'});
+ const testEntry=`import front,{NotebookReader, FlightReminders} from './index.mjs';export default front;
+ export class TestReminders extends FlightReminders {
+   async fetch(request) {
+     if(new URL(request.url).pathname==='/inspect') return Response.json({rows:await this.storage.get('schedules'),alarm:await this.storage.getAlarm()});
+     return super.fetch(request);
+   }
+ }
  export class TestReader extends NotebookReader {async fetch(req){
    if(new URL(req.url).pathname==='/__test_storage'){
      const {op,key,value}=await req.json();let result;
@@ -28,8 +35,8 @@ async function test(name,fn){await fn();checks++;console.log('PASS '+name);}
  }};`;
  const built=await esbuild.build({stdin:{contents:testEntry,resolveDir:path.resolve(__dirname,'../worker')},bundle:true,write:false,format:'esm',platform:'browser',external:['node:buffer']});
  mf=new Miniflare({modules:true,script:built.outputFiles[0].text,compatibilityDate:'2026-07-30',compatibilityFlags:['nodejs_compat'],
-  bindings:{NOTEBOOK_ENABLED:'true',FIREBASE_API_KEY:'test-web-key',SORTIE_OPENAI_API_KEY:'test-provider-key'},
-  durableObjects:{READER:{className:'TestReader',useSQLite:true}},
+  bindings:{REMINDERS_ENABLED:'true',REMINDER_VAPID_JWK:JSON.stringify(vapid),NOTEBOOK_ENABLED:'true',FIREBASE_API_KEY:'test-web-key',SORTIE_OPENAI_API_KEY:'test-provider-key'},
+  durableObjects:{REMINDERS:{className:'TestReminders',useSQLite:true},READER:{className:'TestReader',useSQLite:true}},
   outboundService:async request=>{
    const url=new URL(request.url);
    if(url.hostname==='identitytoolkit.googleapis.com'){
@@ -48,7 +55,7 @@ async function test(name,fn){await fn();checks++;console.log('PASS '+name);}
    if(url.hostname==='api.openai.com'){
     if(url.pathname.endsWith('/input_tokens'))return json({input_tokens:100});
     modelCalls++;assert.equal(request.headers.get('Authorization'),'Bearer test-provider-key');
-    const input=await request.json();assert.equal(input.model,'gpt-6.1-sol');assert.equal(input.reasoning.effort,'medium');assert.equal(input.service_tier,'default');assert.equal(input.store,false);assert.equal(input.input[0].content[0].image_url,image);
+    const input=await request.json();assert.equal(input.model,'gpt-6.3-astra');assert.equal(input.reasoning.effort,'low');assert.equal(input.service_tier,'default');assert.equal(input.store,false);assert.equal(input.input[0].content[0].image_url,image);
     if(mode==='wait')await new Promise(r=>releaseModel=r);
     if(mode==='provider-error')return json({error:{message:'private error details'}},500);
     return json({model:core.MODEL,service_tier:'default',usage:{input_tokens:100,output_tokens:100,input_tokens_details:{cached_tokens:0,cache_write_tokens:100}},status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(result)}]}]});
@@ -94,7 +101,7 @@ async function test(name,fn){await fn();checks++;console.log('PASS '+name);}
   assert.equal((await storage.get('global')).monthSpent,core.RESERVE_USD_MICRO);
  });
  await test('actual SQLite reserves and settles estimated spend with concurrent calls',async()=>{
-  await reset();await Promise.all([req(),req()]);assert.equal((await storage.get('global')).monthSpent,2750);
+  await reset();await Promise.all([req(),req()]);assert.equal((await storage.get('global')).monthSpent,11000);
   const before=core.quota({},{}).global;before.monthSpent=core.MONTH_USD_MICRO;
   await storage.put({global:before});const calls=modelCalls;const r=await req();assert.equal(r.status,429);assert.deepEqual(await r.json(),{error:'BUDGET'});assert.equal(modelCalls,calls);
  });
@@ -110,6 +117,34 @@ async function test(name,fn){await fn();checks++;console.log('PASS '+name);}
  });
  await test('two simultaneous scans atomically reserve separate counts',async()=>{
   await reset();const responses=await Promise.all([req(),req()]);assert(responses.every(r=>r.status===200));assert.equal((await storage.get('global')).daily,2);assert.equal((await storage.get('u:'+uid)).daily,2);
+ });
+ const rem=(data,origin='https://yzgershon.github.io')=>mf.dispatchFetch('https://reader.test/reminders',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});
+ const rn=await mf.getDurableObjectNamespace('REMINDERS'),station=rn.get(rn.idFromName(uid));
+ const inspect=async()=> (await station.fetch('https://internal/inspect')).json();
+ const endpoint='https://web.push.apple.com/example-test-subscription',at=Math.ceil(Date.now()/60000)*60000+3600000;
+ await test('only verified members can configure alerts, public key only',async()=>{
+   const calls=modelCalls;
+   const head=(Origin)=>mf.dispatchFetch('https://reader.test/reminders',{method:'HEAD',headers:{Origin}});
+   assert.equal((await head('https://example.test')).status,403);
+   assert.equal((await head('https://yzgershon.github.io')).status,204);
+   assert.equal((await rem({key:true},'https://example.test')).status,403);
+   mode='inactive';assert.equal((await rem({key:true})).status,403);mode='';
+   const key=await (await rem({key:true})).json();assert.deepEqual(Object.keys(key),['key']);assert.equal(key.key.length,87);
+   assert.equal(modelCalls,calls);
+ });
+ await test('reject arbitrary endpoints and private flight content', async()=>{
+   for(const bad of [{endpoint:'https://example.test/no',times:[at]},{endpoint,times:[at],goals:['example']},{endpoint,times:[12]}])
+     assert.equal((await rem(bad)).status,400);
+ });
+ await test('actual SQLite alarm is armed, rescheduled and cancelled', async()=>{
+   const calls=modelCalls;
+   assert.deepEqual(await (await rem({endpoint,times:[at+1800000,at,at]})).json(),{count:2});
+   let state=await inspect();assert.equal(state.alarm,at);assert.equal(state.rows.length,1);
+   assert.deepEqual(state.rows[0].times,[at,at+1800000]);assert(!JSON.stringify(state).includes(token));
+   assert.equal((await rem({endpoint,times:[at+60000]})).status,200);
+   state=await inspect();assert.equal(state.alarm,at+60000);assert.equal(state.rows.length,1);
+   assert.equal((await rem({endpoint,times:[]})).status,200);
+   state=await inspect();assert.equal(state.alarm,null);assert(!state.rows);assert.equal(modelCalls,calls);
  });
  console.log(checks+' actual Worker runtime checks passed (mocked Google/OpenAI)');
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{if(mf)await mf.dispose();});

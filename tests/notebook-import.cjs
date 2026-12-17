@@ -77,4 +77,15 @@ test('second application is idempotent for appended content', () => {
   const rows = [{ text: 'חדש', target: target('p') }, { text: 'חדש', target: target('d') }], first = plan(rows);
   assert.equal(C.plan(first.draft, qs, 'debrief', rows, () => 'id').changes.length, 0);
 });
+test('one goals heading survives multiple lines, continuation rows and unknown headings', () => {
+  const row = (text,mark='none') => ({text,mark,uncertain:false});
+  const result = C.group({sections:[
+    {kind:'other',heading:'יעדים:',items:[row('1. ראשון\nשורה שנייה של אותו יעד\n2. שני','met')]},
+    {kind:'other',heading:'',items:[row('שלישי')]},
+    {kind:'other',heading:'הערות',items:[row('בנפרד')]}
+  ]});
+  assert.deepEqual(result.sections.map(s=>s.kind),['goals','other']);
+  assert.deepEqual(result.sections[0].items.map(i=>i.text),['ראשון\nשורה שנייה של אותו יעד','שני','שלישי']);
+  assert.deepEqual(result.sections[0].items.map(i=>i.mark),['unclear','unclear','none']);
+});
 console.log(checks + ' notebook import core checks passed');

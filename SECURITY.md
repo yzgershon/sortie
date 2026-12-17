@@ -12,6 +12,14 @@ Legacy local-only sessions need one normal Google sign-in. Existing Firebase ses
 
 The cloud client checks membership on reconnect, after returning to the foreground (when the previous check is over a minute old), and every five minutes while visible and online. The server checks every protected request independently. A denied or ended session flushes the current draft and hides the app without destroying the editor DOM. Server failures never delete local records. Recovery exports require the same admission check.
 
+## Device reminders in v29
+
+A cadet opts into notifications on each device. When enabled, the default shows instructor and goal text on the Lock Screen, even if the app PIN is locked. A separate checkbox hides those details. Anyone who can see the notification may read it. OS notification settings, previews and history also apply.
+
+The authenticated scheduler receives a push subscription URL and UTC reminder times. Treat the URL as private. Times can reveal a schedule. Each authenticated account has a separate Durable Object. The scheduler sends an empty Web Push. The service worker matches it against a device-only cache of notification text for saved briefs. No photo, instructor name, goals, draft or flight ID is sent to the scheduler. Saved briefs still follow the existing instructor sharing rules. Disabling unsubscribes the device and clears local notifications data. A stale wake-up displays a generic message. A disconnected phone cannot receive a cancellation until it reconnects. Previously delivered notifications can remain in OS history.
+
+A readiness check returns only availability before requesting permission. Register and update operations use the same enrollment validation as the photo reader. A scheduled wake-up does not carry the user's token. Server revocation cannot retroactively recall an already scheduled wake-up. Local sign-out or an observed access denial clears the device reminder preference and cached details. Review the target organization's policies for personal devices, Lock Screen previews and cloud processing before using real material.
+
 ## Server authorization
 
 - Verified Google identity, active enrollment and an optional sign-in revocation cutoff are required for records.

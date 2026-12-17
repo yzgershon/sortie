@@ -1,5 +1,5 @@
-/* Verified network-first shell. A partial release never replaces a working cache. */
-var VERSION = 'sortie-v28';
+/* Verified offline shell. A partial release never replaces a working cache. */
+var VERSION = 'sortie-v29';
 var SHELL = VERSION + '-shell';
 var FONTS = 'sortie-fonts';
 var manifestPromise;
@@ -75,12 +75,53 @@ self.addEventListener('fetch', function (event) {
       try { var config = await timedFetch(request); if (config.ok) { await cache.put(key, config.clone()); return config; } } catch (e) {}
       return (await cache.match(key)) || Response.error();
     }
+    // No network wait for assets pinned to this installed version. Continue
+    // the ordinary service-worker update checks and live access checks.
+    var installed = await cache.match(key);
+    if (installed && await digest(installed) === release.files[key]) return installed;
     try {
       var response = await timedFetch(request);
       if (response.ok && await digest(response) === release.files[key]) {
         await cache.put(key, response.clone()); return response;
       }
     } catch (e) {}
-    return (await cache.match(key)) || Response.error();
+    return Response.error();
+  })());
+});
+
+// An empty push wakes an installed app. Only show local details for a due
+// reminder. Safari requires a visible notification even for a stale wake-up.
+var pushes = Promise.resolve();
+async function notifyDue() {
+  var name = 'sortie-device-reminders', key = new URL('./__local_reminders', self.registration.scope).href;
+  var due = [], now = Date.now();
+  try {
+    var cache = await caches.open(name), response = await cache.match(key);
+    var events = response ? await response.json() : [];
+    due = events.filter(function (item) { return item.at <= now + 15000 && item.at > now - 300000; });
+  } catch (_) {}
+  var title = due.length === 1 ? due[0].title : 'Sortie · תזכורות לטיסה';
+  var body = due.length ? due.map(function (item) { return (due.length > 1 ? item.title + ' · ' : '') + item.body; }).join('\n') :
+    'יש לפתוח את האפליקציה לבדיקת לוח הזמנים המעודכן.';
+  await self.registration.showNotification(title, {
+    body: body, dir:'rtl', lang:'he', tag: 'sortie-' + (due.length ? due[0].at : 'schedule'),
+    icon: new URL('./icons/icon-192.png', self.registration.scope).href
+  });
+}
+self.addEventListener('push', function (event) {
+  pushes = pushes.catch(function () {}).then(notifyDue);
+  event.waitUntil(pushes);
+});
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  event.waitUntil((async function () {
+    var windows = await self.clients.matchAll({type:'window'});
+    var active = windows.find(function (w) { return w.url.startsWith(self.registration.scope); });
+    // Never navigate away from a live edit on a notification click.
+    if (active) {
+      if (active.postMessage) active.postMessage('sortie:open-next');
+      return active.focus();
+    }
+    return self.clients.openWindow(new URL('./index.html#/next', self.registration.scope).href);
   })());
 });

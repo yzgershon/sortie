@@ -94,12 +94,13 @@
   var STAGES = ['brief', 'debrief'];
 
   /* Only the goal loop is structural; everything else is his to delete. */
-  var PROTECTED = ['goals', 'goalsNext'];
+  var PROTECTED = ['goals', 'goalsNext', 'departure', 'selfGrade'];
   function isProtected(q) { return !!q && PROTECTED.indexOf(q.role) !== -1; }
 
   function defaultQuestions() {
     return [
       /* ---- תדריך ---- */
+      { id: 'q_departure', label: 'שעת המראה', type: 'text', role: 'departure', stage: 'brief', inDebrief: 'edit' },
       { id: 'q_period',     label: 'פיריט',        type: 'choice', options: ['1', '2', '3', '4'],
         stage: 'brief', inDebrief: 'edit' },
       { id: 'q_subject',    label: 'נושא טיסה',    type: 'text', suggest: true, role: 'subject',
@@ -121,6 +122,7 @@
       { id: 'q_minutes',    label: 'דקות טיסה',    type: 'minutes',  stage: 'debrief' },
       { id: 'q_points',     label: 'נקודות עיקריות', type: 'list', role: 'points', stage: 'debrief' },
       { id: 'q_safety_d',   label: 'בטיחות',       type: 'textarea', stage: 'debrief' },
+      { id: 'q_self_grade', label: 'ציון עצמי', type: 'number', role: 'selfGrade', stage: 'debrief' },
       { id: 'q_solo',       label: 'אישור לסולו',  type: 'choice', options: ['כן', 'לא'], role: 'solo',
         stage: 'debrief' },
       { id: 'q_goals_next', label: 'יעדים לטיסה הבאה', type: 'goals', role: 'goalsNext', stage: 'debrief' }
@@ -323,12 +325,35 @@
   }
 
   function ensureRoles(qs) {
-    [['goals', 'brief'], ['goalsNext', 'debrief']].forEach(function (pair) {
+    [['goals', 'brief'], ['goalsNext', 'debrief'], ['departure', 'brief'], ['selfGrade', 'debrief']].forEach(function (pair) {
       if (qs.some(function (q) { return q.role === pair[0] && !q.archived; })) return;
       var def = defaultQuestions().filter(function (q) { return q.role === pair[0]; })[0];
-      def.order = qs.length;
+      // Existing custom IDs, answers and order survive additive fields.
+      while (qs.some(function (q) { return q.id === def.id; })) def.id += '_new';
+      def.order = pair[0] === 'departure' ? Math.min.apply(null, qs.map(function (q) { return q.order; }).concat([0])) - 1 : qs.length;
+      if (pair[0] === 'selfGrade') {
+        var solo = qs.find(function (q) { return q.role === 'solo'; });
+        if (solo) def.order = solo.order - 0.5;
+      }
       qs.push(def);
     });
+  }
+
+  function appliesToCourse(q, id) {
+    return q.role !== (id === 'mitkadem' ? 'solo' : 'selfGrade');
+  }
+  function validGrade(value) {
+    return /^(?:[4-8](?:[.,]\d)?|9(?:[.,]0)?)$/.test(String(value).trim());
+  }
+  function gradeStats(records) {
+    var count = 0, tenths = 0;
+    records.forEach(function (r) {
+      if (r.course !== 'mitkadem' || r.stage !== 'done') return;
+      var q = questionFor(r, 'selfGrade'), v = q && r.answers[q.id];
+      if (!validGrade(v)) return;
+      count++; tenths += Math.round(Number(String(v).replace(',', '.')) * 10);
+    });
+    return { count: count, average: count ? (Math.round(tenths / count) / 10).toFixed(1) : null };
   }
 
   function loadSettings() {
@@ -878,9 +903,13 @@
         .filter(function (q) { return all || !q.archived; })
         .sort(function (a, b) { return a.order - b.order; });
     },
-    /** Questions to render for a stage. The debrief also shows brief answers. */
-    stageQuestions: function (stage, all) {
+    appliesToCourse: appliesToCourse,
+    validGrade: validGrade,
+    gradeStats: gradeStats,
+    stageQuestions: function (stage, all, recordCourse) {
+      var id = recordCourse === undefined ? courseId() : recordCourse;
       return Store.questions(all).filter(function (q) {
+        if (!all && !appliesToCourse(q, id)) return false;
         if (stage === 'brief') return q.stage === 'brief';
         return q.stage === 'debrief' || (q.stage === 'brief' && q.inDebrief !== 'none');
       });
@@ -952,7 +981,7 @@
       return true;
     },
     moveQuestion: function (id, dir) {
-      var live = Store.questions();
+      var live = Store.questions().filter(function (q) { return appliesToCourse(q, courseId()); });
       var i = live.findIndex(function (q) { return q.id === id; });
       var j = i + dir;
       if (i === -1 || j < 0 || j >= live.length) return false;
@@ -1059,6 +1088,11 @@
     carriedBy: carriedBy,
 
     save: function (rec) {
+      var gradeQ = roleQuestion('selfGrade'), timeQ = roleQuestion('departure');
+      var grade = gradeQ && rec.answers && rec.answers[gradeQ.id];
+      var time = timeQ && rec.answers && rec.answers[timeQ.id];
+      if (grade != null && grade !== '' && !validGrade(grade)) return Promise.reject(failure('INVALID_GRADE'));
+      if (time != null && time !== '' && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return Promise.reject(failure('INVALID_TIME'));
       // Other tabs can save between form-open and Save. Merge their durable mirror first.
       var merged = {};
       cache.concat(readMirror()).forEach(function (r) { if (r && r.id && (!merged[r.id] || (+r.updatedAt || 0) > (+merged[r.id].updatedAt || 0))) merged[r.id] = r; });
