@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v32';   // keep in step with VERSION in sw.js
+  var BUILD = 'v33';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
   var ANNOUNCEMENT = 'v31';
 
@@ -2877,7 +2877,7 @@
       (global.Cloud && Cloud.enabled() ? '<div class="group" data-account-sync' + (Cloud.status().role === 'cadet' ? '' : ' hidden') + '>' +
         item('layers', T.accountSync, T.cloudStates[Cloud.status().phase] || T.cloudStates.connecting, 'account-sync') + '</div>' : '') +
       (global.Cloud && Cloud.enabled() ? '<section class="stack" data-instructor-only' + (instructorToolsVisible() ? '' : ' hidden') + '><h2 class="h-sect">' + esc(T.cloudTitle) + '</h2><div class="group">' +
-        item('layers', T.cloudTitle, T.cloudScope, 'cloud') +
+        item('layers', T.personalSync, T.cloudStates[Cloud.status().phase] || T.cloudStates.connecting, 'cloud') +
         item('layers', T.instructorTitle, T.instructorSub, 'instructor') + '</div></section>' : '') +
 
       '<details class="settings-disclosure" id="questionEditor"' + (questionEditorOpen ? ' open' : '') + '><summary>' + icon('list3') + '<span><b>' + esc(T.questionEditor) + '</b><small>' + esc(T.questionCount(qs.length)) + '</small></span>' + icon('chevDown') + '</summary><section class="stack">' +
@@ -3573,6 +3573,8 @@
     global.addEventListener('sortie:cloud-status', function () {
       $$('[data-instructor-only]').forEach(function (el) { el.hidden = !instructorToolsVisible(); });
       var sync = $('[data-account-sync]'), state = Cloud.status();
+      var personal = $('[data-instructor-only] [data-act="cloud"] .item__s');
+      if (personal) personal.textContent = T.cloudStates[state.phase] || T.cloudStates.connecting;
       var initial = $('[data-initial-sync]');
       if (initial) {
         initial.hidden = !['connecting','unlinked','syncing','error','offline'].includes(state.phase);
@@ -3596,7 +3598,7 @@
     global.addEventListener('sortie:account-restored', function () {
       applyTheme();
       if (!route || appEl.hidden || !lockEl.hidden || global.accountEditing() ||
-          !document.getElementById('authGate').hidden || route.name === 'cloud') return;
+          !document.getElementById('authGate').hidden || route.name === 'cloud' || route.name === 'instructor') return;
       // A delayed download must never clear an input the cadet is using.
       if (viewEl.querySelector('input:focus,textarea:focus,[contenteditable]:focus') ||
           ($('#newGoal',viewEl) && $('#newGoal',viewEl).value)) return;

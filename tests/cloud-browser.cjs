@@ -100,7 +100,7 @@ window.FirebaseAdapter=function(){return {
  check('returning to cadet screens restores Hebrew RTL',await b.ev("document.documentElement.lang==='he'&&document.documentElement.dir==='rtl'&&document.querySelector('#skipContent').textContent===T.skipContent&&!document.querySelector('#tabbar').hidden"));
  check('instructor retains the top-bar sharing shortcut',await b.ev("document.querySelector('#topbar a[href=\"#/cloud\"]').checkVisibility()"));
  check('instructor viewing does not change local data',await b.ev("JSON.stringify({flights:Store.all(),settings:Store.settings(),workspace:Workspace.all(),draft:Store.readDraft()})")===before);
- check('instructor never uploads local records',await b.ev("!cloudMock.calls.some(c=>c[0]==='write')"));
+ check('legacy adapter never uploads instructor records to the cadet collection',await b.ev("!cloudMock.calls.some(c=>c[0]==='write')"));
  await b.ev("cloudMock.role='cadet';localStorage.setItem('sortie:auth',JSON.stringify({email:'a@example.test',exp:Date.now()+1000000}));cloudMock.notify({uid:'cadet-a',email:'a@example.test',verified:true})");
  await b.until("Cloud.status().phase==='synced'");
  check('cadet identity hides the top-bar shortcut without navigation',await b.ev("!document.querySelector('#topbar a[href=\"#/cloud\"]').checkVisibility()"));

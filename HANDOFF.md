@@ -2,6 +2,12 @@
 
 Updated 2026-12-17. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v33 instructor personal log, December 17
+
+Release the scoped instructor account rules first, then the same v33 shell to both sites. The v32 instructor role skipped personal sync entirely. The original browser or Home Screen installation must run v33 online once for old local-only records to transfer. The personal sync status and count appear in Settings under סנכרון היומן האישי. Verify the entries on the destination before retiring an old installation. Preserve the v31 announcement acknowledgment.
+
+The instructor's personal data stays outside cadet collections. See CLOUD-SETUP.md for the exact paths and role checks. Local evidence in ignored dev/ includes sync-emulation33.log (126 rules, 15 SDK, 17 browser and 11 instructor transfer checks), instructor-upgrade32.log and sync-tests33.log. The Chrome profiles use synthetic data. These results cannot establish that a particular phone has completed the upload.
+
 ## v32 two-way account synchronization, December 17
 
 Both hosts must serve v32 together. The popup acknowledgment remains v31. The instructor dashboard reads the same saved training projection as before. Account recovery requires only the same enrolled Google UID. The new site receives existing current training from Firebase. For work stored only on the original device, open that original Home Screen app or browser online, wait under הגדרות → סנכרון החשבון for all records to sync, then check the new installation before removing anything. Keep independent JSON backups. PIN and notification setup stay local.

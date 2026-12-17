@@ -121,6 +121,10 @@
     task.then(done, done);
     return task;
   }
+  function canSync() {
+    // The legacy upload-only adapter can only write to cadet collections.
+    return !!(access && (access.role === 'cadet' || (access.role === 'instructor' && adapter.watchAccount)));
+  }
   async function identifyUser(next) {
     var hadUser = !!user, run = ++generation; user = next; access = null; engine.identity(null);
     if (!next) { if (hadUser || g.Auth.rawSession()) sessionEnded(); return; }
@@ -134,10 +138,9 @@
       if (run !== generation) return;
       rememberVerified(next); lastCheck = Date.now();
       access = membership;
-      if (membership.role === 'instructor') { changed({ phase: 'instructor', email: next.email }); return; }
-      if (membership.role !== 'cadet') throw Error('INVALID_ROLE');
+      if (!canSync()) { changed({ phase: 'instructor', email: next.email }); return; }
       if (!localOwnerMatches(next.email)) { changed({ phase: 'account-mismatch', email: next.email }); return; }
-      engine.identity(next); await engine.link();
+      engine.identity(Object.assign({},next,{role:membership.role})); await engine.link();
     } catch (err) {
       if (run === generation && denied(err)) { invalidate(err); return; }
       if (run === generation) changed({ phase: err.message === 'ACCOUNT_MISMATCH' ? 'account-mismatch' : navigator.onLine === false ? 'offline' : 'error', error: String(err.code || err.message) });
@@ -148,7 +151,7 @@
   async function revalidate() {
     var prior = user, run = generation;
     if (connecting || !prior) return;
-    if (!access || access.role !== 'cadet' || !adapter.watchAccount || ['error','offline'].includes(state.phase)) return identify(user);
+    if (!canSync() || !adapter.watchAccount || ['error','offline'].includes(state.phase)) return identify(user);
     try {
       var verified = await bounded(membershipFor(prior));
       if (run !== generation) return;
@@ -162,11 +165,11 @@
     }
   }
   function schedule() {
-    if (!engine || !access || access.role !== 'cadet') return;
+    if (!engine || !canSync()) return;
     clearTimeout(timer); timer = setTimeout(function () { engine.sync(); }, 400);
   }
   function schedulePrivate() {
-    if (!engine || !access || access.role !== 'cadet') return;
+    if (!engine || !canSync()) return;
     clearTimeout(timer); timer = setTimeout(function () { engine.sync(); }, 1400);
   }
   function start() {
@@ -175,7 +178,7 @@
     engine = syncEngine.create({ storage: localStorage, snapshot: g.Store.trainingSnapshot, hash: hash,
       authorized: function (identity) {
         var session = g.Auth.rawSession();
-        return access && access.role === 'cadet' && user && user.uid === identity.uid &&
+        return canSync() && access.role === identity.role && user && user.uid === identity.uid &&
           session && identity.email === session.email && localOwnerMatches(identity.email);
       },
       editing: function () { return !!(g.accountEditing && g.accountEditing()); },
@@ -188,17 +191,17 @@
     g.addEventListener('hashchange', schedule);
     g.addEventListener('sortie:editor-closed', schedule);
     g.addEventListener('online', function () { identify(user); });
-    g.addEventListener('offline', function () { if (access && access.role === 'cadet') engine.sync(); });
+    g.addEventListener('offline', function () { if (canSync()) engine.sync(); });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') {
-        if (access && access.role === 'cadet') engine.sync();
+        if (canSync()) engine.sync();
       } else if (navigator.onLine !== false && Date.now() - lastCheck > 60000) revalidate();
       else schedule();
     });
     g.addEventListener('storage', function (e) {
       if (e.key === 'sortie:auth' || !e.key) identify(user);
       else if (/^sortie:(mirror|trash|settings$|workspace|draft|feedback-draft)/.test(e.key)) {
-        if (access && access.role === 'cadet' && g.Store.refreshAccount && !localStorage.getItem('sortie:transaction')) {
+        if (canSync() && g.Store.refreshAccount && !localStorage.getItem('sortie:transaction')) {
           g.Store.refreshAccount();
           g.dispatchEvent(new CustomEvent('sortie:account-restored', {detail:{training:e.key === 'sortie:mirror'}}));
         }
@@ -209,7 +212,7 @@
     setInterval(function () {
       if (document.visibilityState !== 'hidden' && navigator.onLine !== false) {
         if (Date.now() - lastCheck > 5 * 60000) revalidate();
-        else if (access && access.role === 'cadet') schedule();
+        else if (canSync()) schedule();
       }
     }, 60000);
   }
@@ -239,7 +242,7 @@
       if (adapter) await adapter.signOut();
     },
     link: function () {
-      if (!access || access.role !== 'cadet') return Promise.reject(Error('NOT_ENROLLED'));
+      if (!canSync()) return Promise.reject(Error('NOT_ENROLLED'));
       return engine.link();
     },
     retry: function () { return identify(user); },

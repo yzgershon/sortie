@@ -1,5 +1,11 @@
 # Account sync and instructor sharing
 
+## v33 instructor personal log
+
+v32 returned early for the instructor role, so an original instructor installation must run v33 online before its entries can be restored elsewhere. The server must verify active enrollment, Google identity, ownership and the pinned instructor UID. The instructor's personal records use instructorAccounts/{uid}/flights and instructorAccounts/{uid}/items with immutable revisions. Neither collection is queried by the roster, and the instructor never writes a cadet completion timestamp. The device uses a separate sortie:instructor-journal per UID. PIN and notification settings remain local.
+
+The emulator suite includes tests/instructor-sync-browser.cjs. It uses the v32 client in commit 4beda87, two real Chrome profiles and a synthetic instructor account. It tests an empty destination opened first, upgrading the source with saved work, personal data equality, reverse edits, roster separation and reload. Run node tests/notebook-upgrade.cjs --v32 for offline service worker preservation.
+
 ## v32
 
 Both production origins connect to the same project. The verified cadet UID is the account key. The old app must actually run the update while online for previously local-only data to reach another installation. Data already synced by older builds is available on the first server snapshot. Keep the old site available. The account status and two-version review are under הגדרות → סנכרון החשבון. The instructor-only dashboard remains separate.
@@ -42,9 +48,11 @@ Firestore paths:
     cadets/{uid}                         {instructorId,course,name,email,lastSyncAt}
     cadets/{uid}/flights/{sha256(id)}     {payload,digest,receivedAt}
     privateCadets/{uid}/items/{sha256([kind,id])}  {payload,digest,receivedAt}
+    instructorAccounts/{uid}/flights/{sha256(id)}  {payload,digest,receivedAt}
+    instructorAccounts/{uid}/items/{sha256([kind,id])}  {payload,digest,receivedAt}
     .../revisions/{sha256(payload)}      {payload,digest,receivedAt} under either item type
 
-Only trusted Admin provisioning can enroll, assign or grant roles. Rules require verified Google identity and active membership. The pinned instructor can read assigned training only. No instructor or other cadet can read or write private items or their versions. Revocation uses access/{uid}.active=false. Removing an allowlist hash alone is insufficient.
+Only trusted Admin provisioning can enroll, assign or grant roles. Rules require verified Google identity and active membership. The pinned instructor can read assigned training only. No instructor or other cadet can read or write a cadet's private items or their versions. Revocation uses access/{uid}.active=false. Removing an allowlist hash alone is insufficient.
 
 Each upload transaction retains a revision before advancing the current document. When both versions have changed since the last acknowledgment the device keeps its local version and retains it in revision history. The cadet can compare both versions and select one. A decision applies only to that digest pair. If a form is open, inbound changes wait until the editor closes.
 

@@ -2,9 +2,11 @@
 
 Hebrew, right-to-left flight briefing and debriefing PWA for two training courses: ראשוני and מתקדם. Plain HTML, CSS and JavaScript, with on-device storage. Works in Android Chrome and iOS Safari; it can be installed to the home screen.
 
-## v32 account sync
+## v33 account sync
 
-Cadets sign in with the same enrolled Google account on either host. Existing saved training in Firebase restores automatically. On the original device, open the updated app online using the original browser or Home Screen installation. Wait for **הגדרות → סנכרון החשבון** to show **כל הרשומות השמורות סונכרנו**. The new site also receives previously local work once the original instance sends it. Verify the results before retiring the old installation. Keep a JSON backup for independent recovery.
+Both cadets and the verified instructor sign in with the same enrolled Google account on either host. In v32 the instructor could use the dashboard but their own log stayed local. Open the original installation online with v33 and check **הגדרות → סנכרון היומן האישי**. The personal record count and sync status appear in the English account panel. Confirm the same count and entries on the new site. Instructor records and private items sync separately from the assigned roster and never create a cadet profile.
+
+For cadets, existing saved training in Firebase restores automatically. On the original device, open the updated app online using the original browser or Home Screen installation. Wait for **הגדרות → סנכרון החשבון** to show **כל הרשומות השמורות סונכרנו**. The new site also receives previously local work once the original instance sends it. Verify the results before retiring the old installation. Keep a JSON backup for independent recovery.
 
 Only saved training and its retained revisions are available in the assigned instructor's dashboard. Personal notes, goals, drafts, profile and preferences use separate owner-only Firestore paths. The PIN, notification enrollment, sign-in state, onboarding and backup dates stay device-local. See [CLOUD-SETUP.md](CLOUD-SETUP.md) for access, conflict handling and verification.
 

@@ -37,6 +37,23 @@ service cloud.firestore {
       allow get: if soleInstructor();
       allow list, write: if false;
     }
+    // The pinned instructor's own log is a separate account, never a cadet
+    // record. No roster membership grants access to these documents.
+    match /instructorAccounts/{uid}/{section}/{itemId} {
+      function personal() {
+        return soleInstructor() && request.auth.uid == uid && section in ['flights', 'items'];
+      }
+      allow read: if personal();
+      allow create, update: if personal() && envelope()
+        && itemId.matches('^[a-f0-9]{64}$')
+        && getAfter(/databases/$(database)/documents/instructorAccounts/$(uid)/$(section)/$(itemId)/revisions/$(request.resource.data.digest)).data.payload == request.resource.data.payload;
+      allow delete: if false;
+      match /revisions/{revisionId} {
+        allow read: if personal();
+        allow create: if personal() && envelope() && revisionId == request.resource.data.digest;
+        allow update, delete: if false;
+      }
+    }
     // Account recovery is outside the instructor's training collection.
     // No roster relationship grants access, even to a previous version.
     match /privateCadets/{uid}/items/{itemId} {

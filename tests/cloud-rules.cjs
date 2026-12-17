@@ -21,6 +21,27 @@ async function test(name,p){await p; console.log('PASS '+name);n++;}
  const value=()=>({payload,digest,receivedAt:serverTimestamp()});
  const path=['cadets','a','flights','f1'];
  function write(db){const batch=writeBatch(db);batch.set(doc(db,...path,'revisions',digest),value());batch.set(doc(db,...path),value());return batch.commit();}
+ for(const section of ['flights','items']){
+  const mine=['instructorAccounts','teacher',section,'d'.repeat(64)], prior=[...mine,'revisions',digest];
+  const save=writeBatch(teacher);save.set(doc(teacher,...prior),value());save.set(doc(teacher,...mine),value());
+  await test('pinned instructor saves own '+section,assertSucceeds(save.commit()));
+  await test('pinned instructor reads own '+section,assertSucceeds(getDocs(collection(teacher,...mine.slice(0,3)))));
+  await test('no instructor '+section+' write without history',assertFails(setDoc(doc(teacher,...mine),{...value(),digest:'e'.repeat(64)})));
+  await test('instructor history cannot be replaced',assertFails(setDoc(doc(teacher,...prior),value())));
+  await test('instructor history cannot be deleted',assertFails(deleteDoc(doc(teacher,...prior))));
+  await test('instructor cannot use another UID',assertFails(getDoc(doc(teacher,'instructorAccounts','a',section,mine[3]))));
+  await test('an unpinned instructor cannot access their own namespace',assertFails(getDoc(doc(other,'instructorAccounts','other',section,mine[3]))));
+  await test('cadet cannot write their own instructor namespace',assertFails(setDoc(doc(a,'instructorAccounts','a',section,mine[3],'revisions',digest),value())));
+  for(const [name,actor] of Object.entries({anon,other,a,removed,unverified:db('teacher',{email_verified:false})})){
+   await test(name+' cannot read instructor '+section,assertFails(getDoc(doc(actor,...mine))));
+   await test(name+' cannot list instructor '+section,assertFails(getDocs(collection(actor,...mine.slice(0,3)))));
+   await test(name+' cannot access instructor revisions',assertFails(getDoc(doc(actor,...prior))));
+   await test(name+' cannot edit instructor '+section,assertFails(setDoc(doc(actor,...mine),value())));
+  }
+ }
+ await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'access','teacher'),{authNotBefore:1000}));
+ await test('revoked instructor cannot read personal log',assertFails(getDocs(collection(teacher,'instructorAccounts','teacher','flights'))));
+ await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'access','teacher'),{authNotBefore:999}));
  const priv=['privateCadets','a','items','c'.repeat(64)], rev=[...priv,'revisions',digest];
  const create=writeBatch(a);create.set(doc(a,...rev),value());create.set(doc(a,...priv),value());
  await test('owner creates private recovery item with retained version',assertSucceeds(create.commit()));

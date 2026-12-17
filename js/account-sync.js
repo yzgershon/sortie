@@ -1,4 +1,4 @@
-/* One pair of server-confirmed Firestore listeners per signed-in cadet.
+/* One pair of server-confirmed Firestore listeners per signed-in account.
  * Compare each record to this device's last acknowledgement, never to wall
  * clocks. A missing cloud row is not a delete. Private removals use tombstones.
  * v31's training journal and immutable revisions keep their original meanings. */
@@ -25,7 +25,14 @@
     }
     return s;
   }
-  function validate(p, scope) {
+  function flightPayload(record, questions, deletedAt, instructor) {
+    const flight = project(record,questions,deletedAt);
+    // Personal logs have no instructor-facing projection. Preserve local
+    // record metadata such as dismissed suggestions without widening cadet sharing.
+    if (instructor) flight.record = record;
+    return flight;
+  }
+  function validate(p, scope, instructor) {
     check(p && p.schema === 1);
     if (scope) {
       check(!p.record && Object.keys(p).length === 4 && Store.validPrivate(p));
@@ -33,7 +40,7 @@
       check(p.record && typeof p.record.id === 'string' && p.record.id && Array.isArray(p.questions));
       check(!p.deletedAt || (Number.isFinite(p.deletedAt) && p.deletedAt > 0));
       Store.inspectImport(JSON.stringify({flights:[p.record],questions:p.questions}));
-      check(canonical(project(p.record,p.questions,p.deletedAt)) === canonical(p));
+      check(canonical(flightPayload(p.record,p.questions,p.deletedAt,instructor)) === canonical(p));
     }
   }
   function create(o) {
@@ -75,19 +82,19 @@
         if (run !== generation) return;
         disconnect(); generation++; server = [null,null]; pending.clear();
         emit('error',{error:err.code || 'LISTEN_FAILED'});
-      });
+      }, user.role === 'instructor');
     }
     async function encode(p) {
       const payload = canonical(p);
       return {id:keyOf(p), payload, digest:await hash(payload), p};
     }
-    async function remoteRows(rows,scope) {
+    async function remoteRows(rows,scope,instructor) {
       if (checked.has(rows)) return checked.get(rows);
       const map = new Map();
       for (const r of rows) {
         check(typeof r.payload === 'string' && await hash(r.payload) === r.digest);
         const p = parse(r.payload);
-        validate(p,scope);
+        validate(p,scope,instructor);
         const id = keyOf(p);
         check(!map.has(id) && await hash(id) === r.id);
         map.set(id,{id,p,digest:r.digest});
@@ -95,9 +102,9 @@
       checked.set(rows,map);
       return map;
     }
-    async function localRows(data, state, scope) {
+    async function localRows(data, state, scope, instructor) {
       const map = new Map();
-      const items = scope ? Store.privateItems(data) : Store.trainingSnapshot().map(row => project(row.record,row.questions,row.deletedAt));
+      const items = scope ? Store.privateItems(data) : Store.trainingSnapshot().map(row => flightPayload(row.record,row.questions,row.deletedAt,instructor));
       for (const p of items) {
         // The public tombstone already restores a saved flight. Only its
         // private drafts (or a never-shared trash entry) require an archive.
@@ -120,7 +127,8 @@
       if (!o.online()) { emit('offline'); return; }
       if (!stop) watch(run);
       if (!server.every(Boolean)) { emit('syncing'); return; }
-      const uid = user.uid, key = 'sortie:cloud-journal:' + uid;
+      const uid = user.uid, instructor = user.role === 'instructor';
+      const key = (instructor ? 'sortie:instructor-journal:' : 'sortie:cloud-journal:') + uid;
       const previous = storage.getItem(key), state = journal(previous);
       const data = Store.accountData(), before = JSON.stringify(data), revision = version;
       const downloads = [], writes = [], issues = [];
@@ -130,7 +138,7 @@
       for (const scope of [0,1]) {
         const ack = scope ? state.privateAck : state.ack;
         const held = scope ? state.privateConflicts : state.conflicts;
-        const local = await localRows(data,state,scope), remote = await remoteRows(server[scope],scope);
+        const local = await localRows(data,state,scope,instructor), remote = await remoteRows(server[scope],scope,instructor);
         if (!active(run)) return;
         for (const id of new Set([...local.keys(),...remote.keys()])) {
           const a = local.get(id), b = remote.get(id), base = ack[id], k = scope + ':' + id;
@@ -160,6 +168,10 @@
           // A prior device's unsent trash is private recovery material. Never
           // publish it to an instructor or silently resurrect it on login.
           if (!scope && a && a.p.deletedAt && !base && !b) continue;
+          // A new installation chooses a course before sync starts. It must
+          // not publish that default over a populated phone's first upload.
+          if (instructor && scope && !base && !b && a && a.p.kind === 'pref' && a.p.id === 'course' &&
+              local.size === 1 && !data.flights.length && !data.trash.length) continue;
           const unchanged = a && (a.digest === base || (!scope && state.localBase[id] === a.digest));
           const suggested = scope && !base && a && b && a.p.kind === 'pref' && a.p.id === 'course' &&
             (!data.flights.length && !data.trash.length && !Object.keys(data.drafts).length);
@@ -206,18 +218,24 @@
       }
       if (JSON.stringify(state) !== previous) persist();
       if (writes.length) emit('syncing',{pending:writes.length+waiting, conflicts:count});
+      // Send course and templates before the instructor's first flights so a
+      // fresh browser does not invent its own definitions from partial records.
+      if (instructor && !previous) {
+        const priority = w => !w.scope ? 2 : w.item.p.kind === 'pref' && w.item.p.id === 'course' ? 0 : 1;
+        writes.sort((a,b) => priority(a) - priority(b));
+      }
       for (const w of writes) {
         if (!active(run)) return;
         if (before !== JSON.stringify(Store.accountData())) { schedule(); return; }
         const {scope,id,item,k} = w;
-        const result = await adapter.put(uid,{id,payload:item.payload,digest:item.digest},w.base || null,!!scope,!!w.retain);
+        const result = await adapter.put(uid,{id,payload:item.payload,digest:item.digest},w.base || null,!!scope,!!w.retain,instructor);
         if (!active(run)) return;
         const held = scope ? state.privateConflicts : state.conflicts;
         if (w.retain) held[id] = item.digest;
         else if (result.conflict) { schedule(); emit('syncing'); return; }
         else {
           (scope ? state.privateAck : state.ack)[id] = item.digest;
-          if (!scope) { delete state.localBase[id]; state.completionPending = true; }
+          if (!scope) { delete state.localBase[id]; if (!instructor) state.completionPending = true; }
           delete held[id];
           pending.set(k,{base:w.base,at:Date.now()});
           decisions.delete(k);
@@ -225,7 +243,7 @@
         persist();
       }
       if (!active(run)) return;
-      if (!count && !waiting && (state.completionPending || (!state.lastSync && Object.keys(state.ack).length))) {
+      if (!instructor && !count && !waiting && (state.completionPending || (!state.lastSync && Object.keys(state.ack).length))) {
         await adapter.complete(uid);
         if (!active(run)) return;
         delete state.completionPending;

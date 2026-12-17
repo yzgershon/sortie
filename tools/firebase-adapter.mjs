@@ -12,6 +12,11 @@ window.FirebaseAdapter = function(config) {
   const db = getFirestore(app);
   const identity = user => user ? { uid: user.uid, email: String(user.email || '').trim().toLowerCase(), verified: user.emailVerified } : null;
   const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  function ownCollection(uid, isPrivate, instructor) {
+    if (auth.currentUser?.uid !== uid) throw Error('ACCOUNT_MISMATCH');
+    if (instructor) return collection(db, 'instructorAccounts', uid, isPrivate ? 'items' : 'flights');
+    return isPrivate ? collection(db, 'privateCadets', uid, 'items') : collection(db, 'cadets', uid, 'flights');
+  }
   const access = async uid => {
     const snap = await getDocFromServer(doc(db, 'access', uid));
     const membership = snap.exists() ? snap.data() : null;
@@ -32,10 +37,10 @@ window.FirebaseAdapter = function(config) {
       if (!auth.currentUser || !auth.currentUser.emailVerified) throw Error('SIGN_IN');
       return auth.currentUser.getIdToken();
     },
-    watchAccount(uid, receive, fail) {
+    watchAccount(uid, receive, fail, instructor = false) {
       if (auth.currentUser?.uid !== uid) throw Error('ACCOUNT_MISMATCH');
       const unsubs = [false, true].map(isPrivate => {
-        const ref = isPrivate ? collection(db, 'privateCadets', uid, 'items') : collection(db, 'cadets', uid, 'flights');
+        const ref = ownCollection(uid, isPrivate, instructor);
         return onSnapshot(ref, {includeMetadataChanges:true}, snap => {
           // Only a server-confirmed query can establish an empty account.
           if (auth.currentUser?.uid !== uid || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
@@ -44,12 +49,12 @@ window.FirebaseAdapter = function(config) {
       });
       return () => unsubs.forEach(stop => stop());
     },
-    async put(uid, item, base, isPrivate = false, retainOnly = false) {
+    async put(uid, item, base, isPrivate = false, retainOnly = false, instructor = false) {
       if (auth.currentUser?.uid !== uid) throw Error('ACCOUNT_MISMATCH');
       // Hash IDs support old imported record IDs, including slashes and Unicode.
       const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(item.id));
       const id = [...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('');
-      const current = isPrivate ? doc(db, 'privateCadets', uid, 'items', id) : doc(db, 'cadets', uid, 'flights', id);
+      const current = doc(ownCollection(uid, isPrivate, instructor), id);
       const revision = doc(current, 'revisions', item.digest);
       return runTransaction(db, async tx => {
         const [old, saved] = await Promise.all([tx.get(current), tx.get(revision)]);
