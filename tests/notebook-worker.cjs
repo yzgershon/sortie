@@ -64,6 +64,19 @@ const response=value=>new Response(JSON.stringify(value),{status:200});
   for(const request of [req({headers:{Origin:'https://evil.example'}}),new Request('https://reader.test/not-an-endpoint'),req({method:'GET',body:undefined}),req({headers:{Origin:'https://yzgershon.github.io','Content-Type':'application/json'}})])assert([400,401,403,404,405].includes((await W.default.fetch(request,{})).status));
   assert.equal((await W.default.fetch(req({method:'OPTIONS',body:undefined}),{})).status,204);
  });
+ await test('Sortie domains alone can make cross-origin requests and both still require sign-in',async()=>{
+  for(const path of ['readNotebook','reminders']){
+   for(const origin of ['https://tachkir.com','https://yzgershon.github.io','https://tachkir.com.example.org','http://tachkir.com','https://www.tachkir.com']){
+    const approved=origin==='https://tachkir.com'||origin==='https://yzgershon.github.io';
+    const url='https://reader.test/'+path,headers={Origin:origin,'Content-Type':'application/json'};
+    const pre=await W.default.fetch(new Request(url,{method:'OPTIONS',headers}),{});
+    assert.equal(pre.status,approved?204:403);
+    assert.equal(pre.headers.get('Access-Control-Allow-Origin'),approved?origin:null);
+    const missing=await W.default.fetch(new Request(url,{method:'POST',headers,body:'{}'}),{});
+    assert.equal(missing.status,approved?401:403);
+   }
+  }
+ });
  await test('host failure becomes unavailable without leaking details',async()=>{
   const env={NOTEBOOK_ENABLED:'true',SORTIE_OPENAI_API_KEY:'test',READER:{idFromName:()=>1,get:()=>({fetch:async()=>{throw Error('private details');}})}};
   const r=await W.default.fetch(req(),env);assert.equal(r.status,503);assert.deepEqual(await r.json(),{error:'UNAVAILABLE'});assert.equal(r.headers.get('X-Sortie-Availability'),'reader-unreachable');

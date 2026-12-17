@@ -37,6 +37,13 @@ async function request(overrides = {}, deps = {}) {
     for (const [u,g] of [[{ ...first.user, burst: 3 }, {}], [{ ...first.user, daily: 20 }, {}], [{}, { ...first.global, daily: 200 }], [{}, { ...first.global, monthly: 2000 }]]) assert.throws(() => N.quota(u,g,now), /TOO_MANY/);
     assert.equal(N.quota(first.user,first.global,now + 86400000).user.daily, 1);
   });
+  await test('preflight accepts the new HTTPS origin without broadening named hosts', async () => {
+    for (const origin of ['https://tachkir.com','https://tachkir.com.example.org','http://tachkir.com']) {
+      const r = await request({ method: 'OPTIONS', headers: { Origin: origin } });
+      assert.equal(r.code, origin === 'https://tachkir.com' ? 204 : 403);
+      assert.deepEqual(r.calls, []);
+    }
+  });
   await test('untrusted origin and absent token cannot call model', async () => {
     for (const headers of [{ Origin: 'https://evil.example' }, { Authorization: '' }]) { const r = await request({ headers }); assert([401,403].includes(r.code)); assert.deepEqual(r.calls, []); }
   });

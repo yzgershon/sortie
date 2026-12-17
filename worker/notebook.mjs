@@ -134,7 +134,7 @@ async function transcribe(image, { key, model = MODEL, fetchImpl = fetch, onUsag
   return validateResult(JSON.parse(texts[0].text));
 }
 function handler(deps) {
-  const origins = ['https://yzgershon.github.io', 'https://sortie-7900c.web.app', 'https://sortie-7900c.firebaseapp.com'];
+  const origins = ['https://tachkir.com', 'https://yzgershon.github.io', 'https://sortie-7900c.web.app', 'https://sortie-7900c.firebaseapp.com'];
   return async (req, res) => {
     res.set('Cache-Control', 'no-store'); res.set('Vary', 'Origin');
     const origin = req.get('Origin');

@@ -158,16 +158,12 @@
        signal, which matters more here than a short window. */
     sessionDays: 30,
 
-    /* Where Google sends him back. PINNED, and it has to stay pinned.
-       Left empty this follows the page's own address, and there are two of
-       those: the installed app starts at /sortie/index.html (the manifest's
-       start_url) while Safari at the plain URL is /sortie/. Google treats those
-       as different redirect URIs and only the first is registered, so following
-       the page would give redirect_uri_mismatch to anyone who opened the plain
-       URL. Pinning it means both routes come back to the same place, which is
-       the same app and the same origin either way.
-       Change this only alongside the Authorized redirect URIs in Google Cloud
-       Console → Credentials, and re-run: node dev/check-oauth.js */
-    redirectUri: 'https://yzgershon.github.io/sortie/index.html'
+    /* Both clients use the same Google sign-in. Each origin must receive its
+       own callback so that the stored nonce and the local session stay together.
+       Register both exact index.html URLs in Google Cloud. Never derive a
+       callback from a path, a query parameter or an arbitrary hostname. */
+    redirectUri: g.location && g.location.origin === 'https://tachkir.com'
+      ? 'https://tachkir.com/index.html'
+      : 'https://yzgershon.github.io/sortie/index.html'
   };
 })(window);

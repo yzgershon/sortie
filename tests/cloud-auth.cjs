@@ -22,6 +22,16 @@ function fixture(){
  return Object.assign(f,{g,mem,calls,back,session,preserved});
 }
 (async()=>{
+ check('Google callbacks are fixed for each Sortie origin, independent of path',()=>{
+  const legacy='https://yzgershon.github.io/sortie/index.html',current='https://tachkir.com/index.html';
+  for(const [origin,expected] of [['https://tachkir.com',current],['https://yzgershon.github.io',legacy],['https://tachkir.com.example.org',legacy],['http://tachkir.com',legacy]]){
+   for(const pathname of ['/','/index.html','/sortie/','/sortie/index.html']){
+    const {g}=fixture();g.location.origin=origin;g.location.pathname=pathname;
+    vm.runInContext(fs.readFileSync('js/auth-config.js','utf8'),g);
+    assert.equal(new URL(g.Auth.authUrl()).searchParams.get('redirect_uri'),expected);
+   }
+  }
+ });
  const f=fixture(),url=f.g.Auth.authUrl(),pending=JSON.parse(f.mem['sortie:auth-pending']);
  check('configured OAuth client and pinned redirect retained',()=>{assert.ok(url.includes('client_id=new-client'));assert.ok(url.includes(encodeURIComponent('https://example.test/sortie/index.html')));});
  check('request uses 256-bit random nonce with issue time',()=>{assert.match(pending.nonce,/^[a-f0-9]{64}$/);assert.ok(pending.issuedAt>Date.now()-1000);});

@@ -2,7 +2,7 @@ import core from './notebook.mjs';
 import { validateSchedule, publicKey } from './reminders.mjs';
 export { FlightReminders } from './reminders.mjs';
 import { verify, document } from './auth.mjs';
-const origins=new Set(['https://yzgershon.github.io','https://sortie-7900c.web.app','https://sortie-7900c.firebaseapp.com']);
+const origins=new Set(['https://tachkir.com','https://yzgershon.github.io','https://sortie-7900c.web.app','https://sortie-7900c.firebaseapp.com']);
 const fail=(code,status)=>Object.assign(Error(code),{code,status});
 function reply(request,status,value,availability){
   const origin=request.headers.get('Origin'),headers={'Cache-Control':'no-store','Vary':'Origin','Content-Type':'application/json'};

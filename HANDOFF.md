@@ -2,6 +2,14 @@
 
 Updated 2026-12-17. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## tachkir.com domain, December 17
+
+The new address is https://tachkir.com/ via Firebase Hosting on sortie-7900c. Namecheap BasicDNS points the apex to Firebase and www to sortie-7900c.web.app. Firebase redirects www to the apex. Keep the hosting-site TXT and mail records. Keep the original GitHub Pages address available for existing installs and local data. See README.md for the two publication steps, including roster-only maintenance, and the optional backup transfer.
+
+- The same Google client accepts the exact /index.html callback at the new origin and the original /sortie/index.html callback at yzgershon.github.io. Firebase authorized domains retain the original entries. The Cloudflare Worker accepts the new HTTPS origin on both routes. Preserve its secrets, production feature flags and both Durable Objects.
+- App shell and notice stay at v31. Only the network-first auth config differs in the release manifest. The current site has 50 allowed accounts. No roster, database rule, export format or flight changes are needed for a domain change.
+- Local verification in ignored dev/domain/ includes release-tests.log, transfer.log, worker-test.log, worker-deploy.log, new-worker-verification.json, old-worker-verification.json and hosting checks. The transfer test uses two disposable browser profiles. Recheck live DNS and HTTPS independently of cached records or release logs.
+
 ## v31 What’s New popup, December 17
 
 The owner asked for a dismissible update card in the style of the redesign. The card covers Next flight, the notebook shortcut, optional subject and instructor reminders, scanning several goals under one heading, and self-grading. The guided tour remains available from Settings under מה חדש בתחקיר. There is no automatic tour, navigation, or permission prompt.
@@ -152,7 +160,7 @@ The private advanced parser pipeline remains `node dev/mit-parse.js <PDF> --json
 
 ## Authentication and updates
 
-The Google gate is enabled. The v27 security work above supersedes the earlier unsigned local-gate behavior: Firebase validates new credentials and restored enrollment; only previously verified devices may use offline access. The public files remain public. Keep the exact pinned redirect `https://yzgershon.github.io/sortie/index.html` unless coordinated with Google Cloud configuration.
+The Google gate is enabled. The v27 security work above supersedes the earlier unsigned local-gate behavior: Firebase validates new credentials and restored enrollment; only previously verified devices may use offline access. The public files remain public. Keep both exact redirects from `js/auth-config.js` registered in Google Cloud. The client chooses by exact origin.
 
 For a behavior release, update app BUILD and worker VERSION together, then run `node tools/build-release.cjs`. The manifest is mandatory. The worker verifies all shell hashes before install; network-first requests accept only the matching release, otherwise use verified cached assets. Retain the previous Sortie shell and unrelated caches. Auth config is exempt from hash pinning for access-only updates.
 

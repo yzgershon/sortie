@@ -96,11 +96,15 @@ node tools/access.cjs --add EMAIL --name FIRST_NAME --course rishoni
 node tools/access.cjs --remove EMAIL
 ```
 
-Add `--apply` after reviewing its result. It requires the private `dev/roster.json`, stores a private recovery copy, writes hashes/first names to the public config, and never commits or pushes. An access-only change does not bump the app version. Validate the live config using the private `dev/check-access.js` after a separately authorized deployment.
+Add `--apply` after reviewing its result. It requires the private `dev/roster.json`, stores a private recovery copy, writes hashes/first names to the public config, and never commits or pushes. An access-only change does not bump the app version. After an authorized deployment, verify the live config on both hosts. The private `dev/check-access.js` checks only the GitHub address.
 
 ## Release
 
-GitHub Pages serves `main` at `https://yzgershon.github.io/sortie/`. **Pushing to main is a production deployment.** Keep the candidate local until Yish approves it.
+Firebase Hosting serves [tachkir.com](https://tachkir.com/) from project `sortie-7900c`. The `www` hostname redirects to the apex. GitHub Pages continues to serve [the original app](https://yzgershon.github.io/sortie/) from `main` so existing installs retain access to their local storage.
+
+**Both hosts are production.** For an authorized release, including access changes, deploy the same checked revision to both hosts. Push `main` for Pages and run `firebase deploy --only hosting --project sortie-7900c` from the repository root for Firebase. The Firebase predeploy hook checks the manifest and stages only the public app in `dev/hosting-public`. Verify both live manifests, asset hashes, service workers, access settings and Google callbacks. The two callback URLs in `js/auth-config.js` must stay registered. The notebook and reminders Worker is a separate deployment.
+
+Browsers keep local state per origin. To move an existing installation, export a full JSON backup under הגדרות → ייצוא גיבוי on the original device. Open the new site with the same account and use הגדרות → שחזור מגיבוי to review and restore. Check the flights, notebook and drafts before retiring the old install. Enable reminders on the new installation and turn off duplicate reminders in the old one.
 
 Before a behavior-changing release, set matching stable `BUILD` and worker `VERSION`, regenerate the manifest, run the full checks, and complete [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md). A stable release shows its Hebrew announcement once after authentication/PIN at Home. Preview acknowledgments do not consume the real release notice.
 

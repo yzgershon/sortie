@@ -1,7 +1,8 @@
 {
   "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" },
   "hosting": {
-    "public": ".",
+    "public": "dev/hosting-public",
+    "predeploy": ["node tools/stage-hosting.cjs"],
     "ignore": [
       "firebase.json",
       "**/.*",
@@ -20,15 +21,12 @@
     "cleanUrls": false,
     "headers": [
       {
-        "//": "Never cache the service worker or updates stop reaching phones.",
-        "source": "/sw.js",
-        "headers": [
-          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
-        ]
+        "source": "/",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
       },
       {
         "//": "The entry point revalidates on every launch.",
-        "source": "/index.html",
+        "source": "/@(index.html|release-manifest.json)",
         "headers": [
           { "key": "Cache-Control", "value": "no-cache" }
         ]
@@ -42,7 +40,20 @@
       },
       {
         "//": "The app is offline-first; the service worker owns freshness.",
-        "source": "**/*.@(js|css|png)",
+        "source": "**/*.@(js|css)",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache" }
+        ]
+      },
+      {
+        "//": "Never cache the service worker or updates stop reaching phones.",
+        "source": "/sw.js",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+        ]
+      },
+      {
+        "source": "**/*.@(png|jpg)",
         "headers": [
           { "key": "Cache-Control", "value": "public, max-age=3600" }
         ]
