@@ -16,7 +16,7 @@ function plan(source,roster,{action,email,name,course}){
  const safeNames=new Map(nextRoster.map(r=>[r.hash,String(r.label||'').trim().split(/\s+/)[0].replace(/[^\p{L}\p{N}]/gu,'')]));
  const list=Array.from(allow),note=h=>safeNames.get(h)?' // '+safeNames.get(h):'';
  const next=source.replace(/(allow:\s*\[)[\s\S]*?(\n\s*\],)/,(_,a,z)=>a+'\n'+list.map(h=>"      '"+h+"',"+note(h)).join('\n')+z)
- .replace(/(courses:\s*\{)[\s\S]*?(\n\s*\},)/,(_,a,z)=>a+'\n'+list.map(h=>"      '"+h+"': '"+mapping[h]+"',"+note(h)).join('\n')+z);
+ .replace(/(courses:\s*\{)[\s\S]*?(\n\s*\},)/,(_,a,z)=>a+'\n'+list.map(h=>"      '"+h+"': "+(mapping[h]===null?'null':"'"+mapping[h]+"'")+","+note(h)).join('\n')+z);
  const verified=parse(next);
  if(verified.allow.length!==list.length||new Set(verified.allow).size!==list.length||list.some(h=>verified.courses[h]!==mapping[h]))throw Error('Config validation failed. No files written.');
  if(next.includes(email))throw Error('Refusing to write a plain email into public config.');

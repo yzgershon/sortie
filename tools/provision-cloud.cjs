@@ -17,7 +17,16 @@ const rows=roster.cadets.map(r=>{
  if(!r.name||!['rishoni','mitkadem'].includes(r.course))throw Error('Each cadet needs a name and a valid course');
  return {...r,email:e};
 });
-console.log(JSON.stringify({project,instructors:1,cadets:rows.length,apply:args.includes('--apply'),flightsChanged:false},null,2));
+// Testers use normal non-privileged sync and the course picker, but have
+// no instructor assignment. Explicit selection avoids touching the roster.
+const testersOnly=args.includes('--testers-only');
+const testers=(roster.testers||[]).map(r=>{
+ const e=email(r.email);if(seen.has(e))throw Error('Duplicate roster account');seen.add(e);
+ if(!r.name)throw Error('Each tester needs a name');
+ return {name:r.name,email:e};
+});
+if(testersOnly&&!testers.length)throw Error('No testers listed');
+console.log(JSON.stringify({project,instructors:testersOnly?0:1,cadets:testersOnly?0:rows.length,testers:testersOnly?testers.length:0,apply:args.includes('--apply'),flightsChanged:false},null,2));
 if(!args.includes('--apply')){console.log('Preview only. No cloud calls made.');process.exit(0);}
 if(process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('This operator tool is for explicit real-project provisioning, not mixed emulator state');
 const {initializeApp,applicationDefault}=require('firebase-admin/app'),{getAuth}=require('firebase-admin/auth'),{getFirestore}=require('firebase-admin/firestore');
@@ -40,6 +49,26 @@ async function enroll(uid,role){
  });
 }
 (async()=>{
+ if(testersOnly){
+  for(const row of testers){
+   const user=await account(row.email,row.name);
+   if(user.disabled)throw Error('Tester disabled. Review existing enrollment.');
+   const member=db.doc('access/'+user.uid),profile=db.doc('cadets/'+user.uid);
+   await db.runTransaction(async tx=>{
+    const [access,cadet]=await Promise.all([tx.get(member),tx.get(profile)]);
+    if(access.exists||cadet.exists){
+     if(!access.exists||!cadet.exists||access.get('role')!=='cadet'||access.get('tester')!==true||
+        access.get('active')!==true||cadet.get('instructorId')!==null||cadet.get('tester')!==true||
+        cadet.get('email')!==row.email)throw Error('Existing enrollment differs. No reassignment or reactivation.');
+     return;
+    }
+    tx.create(member,{role:'cadet',tester:true,active:true});
+    tx.create(profile,{...row,tester:true,course:null,instructorId:null});
+   });
+  }
+  console.log('Tester enrollment checked. No instructor assignments or flight records changed.');
+  return;
+ }
  const teacher=await account(instructor,roster.instructor.name);
  await enroll(teacher.uid,'instructor');
  for(const row of rows){

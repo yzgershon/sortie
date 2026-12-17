@@ -1,9 +1,7 @@
 /* תחקיר — who may open the app.
  *
- * This is the only file to edit to turn the gate on, off, or change who gets in.
- * Leave clientId empty and the gate does not exist: the app opens exactly as it
- * did before. That is deliberate, so a half-finished setup can never lock
- * anybody out of their own flights.
+ * The client list and active Firebase membership must match. A hash here
+ * does not grant server access. See CLOUD-SETUP.md before changing the roster.
  */
 (function (g) {
   'use strict';
@@ -94,12 +92,9 @@
       '317bb01e75d2d4e366ab0cc4c3f7b5512d2651ab40d2f5b15b4284e53f6c9b01'    // 37 Tester
     ],
 
-    /* Which course each address is on. EVERY address is listed, on purpose:
-       an untagged one falls through to the picker instead of being silently
-       filed under the wrong syllabus, so forgetting to tag somebody costs them
-       one question rather than the wrong chart. Nobody on this list is ever
-       asked — the app just knows — and anyone can change it in הגדרות.
-         node dev/check-access.js   prints the course each address resolves to. */
+    /* A course ID preselects the initial syllabus. An explicit null shows
+       the course picker, including both options for the tester. Everyone
+       can switch later in הגדרות without changing saved flight history. */
     courses: {
       '2614af7ee7e8c53ef4a0e77dff0b2741a7203d30f5cf562694a14b13ef43c7f0': 'rishoni',   //  1 Amircyment
       'a9c3e9d0c53b58efce25f1db355b3c76949e96385e4cbe174036f542a9d16054': 'rishoni',   //  2 Alon A
@@ -150,7 +145,7 @@
       '234e576c46716962ef1366e3826be897784506c9d03b1949aa1a2a5f0642efe5': 'mitkadem',
       '7ce7b9679773c3d1c6eef55d4453e73f09bf72dcd6e985d193d11a2548a50488': 'mitkadem',
       'dcfd6bc3315f239c212e50e6eb716e4d21616a036ebf55778e4e67036297bd02': 'mitkadem',
-      '317bb01e75d2d4e366ab0cc4c3f7b5512d2651ab40d2f5b15b4284e53f6c9b01': 'rishoni'    // 37 Tester
+      '317bb01e75d2d4e366ab0cc4c3f7b5512d2651ab40d2f5b15b4284e53f6c9b01': null         // 37 Tester chooses either course on first sign-in
     },
 
     /* How long a sign-in lasts before Google is asked again. Long on purpose:

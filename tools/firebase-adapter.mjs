@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, GoogleAuthProvider, signInWithCredential, signOut, onAuthStateChanged } from 'firebase/auth';
 import { getFirestore, doc, collection, query, where, getDocFromServer, getDocsFromServer,
-  onSnapshot, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+  onSnapshot, runTransaction, serverTimestamp, orderBy, limit } from 'firebase/firestore';
 
 // The SDK is vendored. Disabled builds never initialize it or contact Firebase.
 window.FirebaseAdapter = function(config) {
@@ -62,14 +62,29 @@ window.FirebaseAdapter = function(config) {
         const value = { payload: item.payload, digest: item.digest, receivedAt: serverTimestamp() };
         if (!saved.exists()) tx.set(revision, value);
         if (retainOnly) return { conflict: true };
-        if (old.exists() && old.data().digest === item.digest) return { conflict: false };
+        if (old.exists() && old.data().digest === item.digest) return { conflict: false, written:false };
         if (old.exists() && old.data().digest !== base) return { conflict: true };
         if (!old.exists() && base) return { conflict: true };
         tx.set(current, value);
-        return { conflict: false };
+        return { conflict: false, written:true };
       });
     },
-    complete: uid => updateDoc(doc(db, 'cadets', uid), { lastSyncAt: serverTimestamp() }),
+    async complete(uid) {
+      // Retrying a lost response must not make an old upload look recent.
+      // Compare Firestore's timestamps in a transaction, never the phone clock.
+      const flights = ownCollection(uid, false, false);
+      const newest = await getDocsFromServer(query(flights, orderBy('receivedAt','desc'), limit(1)));
+      if (newest.empty) return false;
+      const profile = doc(db,'cadets',uid);
+      return runTransaction(db, async tx => {
+        const [cadet, latest] = await Promise.all([tx.get(profile),tx.get(newest.docs[0].ref)]);
+        if (auth.currentUser?.uid !== uid) throw Error('ACCOUNT_MISMATCH');
+        const prior = cadet.get('lastSyncAt'), received = latest.get('receivedAt');
+        if (!received || (prior && received <= prior)) return false;
+        tx.update(profile, {lastSyncAt:serverTimestamp()});
+        return true;
+      });
+    },
     roster: async uid => rows(await getDocsFromServer(query(collection(db, 'cadets'), where('instructorId', '==', uid)))),
     flights: async uid => rows(await getDocsFromServer(collection(db, 'cadets', uid, 'flights'))),
     revisions: async (uid, id) => rows(await getDocsFromServer(collection(db, 'cadets', uid, 'flights', id, 'revisions')))

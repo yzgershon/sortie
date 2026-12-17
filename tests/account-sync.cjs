@@ -43,8 +43,10 @@ const flight={id:'a/1',flownAt:'2026-12-15',stage:'brief',course:'mitkadem',answ
  a.S.set('pilotProfile',{name:'secret',callsign:'',focus:'secret'});a.W.saveFeedback({body:'feedback'});
  const b=await device(api);
  await b.connect();
+ check('first download on a clean device does not mark a cadet upload',api.completion===0);
  check('legacy cloud training restores before old device reconnects',b.S.count()===1&&b.S.get(flight.id).answers.q_subject==='AW 1');
  await a.connect();await b.run();
+ check('legacy pending upload is completed exactly once',api.completion===1);
  check('upgrade retries pending completion without duplicating flight',!JSON.parse(a.mem[key]).completionPending&&!api.history.some(x=>!x.scope));
  check('private data fills the other device',b.W.note('n')?.body==='secret'&&b.S.readDraft(null)?.buffers.test==='private'&&b.S.nextGoals()[0].text==='shelf'&&b.W.feedbackDraft().body==='feedback'&&b.S.settings().pilotProfile.name==='secret');
  check('credentials, PIN, and sessions never leave the device',!JSON.stringify(api.history).includes('pin-secret')&&!b.S.settings().pin);
@@ -73,6 +75,31 @@ const flight={id:'a/1',flownAt:'2026-12-15',stage:'brief',course:'mitkadem',answ
  options.failWrites=true;await linking;await c.run();check('quota failure does not acknowledge restore',c.status.phase==='error'&&!c.mem[key]&&!c.S.count());
  options.failWrites=false;await c.run();check('retry after space is available',c.S.count()===1);
  c.stop();a.stop();b.stop();
+ const blank=service(),empty=await device(blank);
+ await empty.connect();
+ check('nothing transferred means no local or roster timestamp',!empty.status.lastSync&&!blank.completion);
+ empty.W.saveNote({id:'a',body:'only this device'});await empty.run();
+ check('private change updates device time only',!!empty.status.lastSync&&!blank.completion);
+ empty.stop();
+ const race=service(),source=await device(race),other=await device(race);
+ await source.S.save(flight);await source.connect();
+ await other.connect();await other.run();await other.connect();
+ check('opening the same account again never refreshes an old flight timestamp',race.completion===1);
+ other.W.saveNote({id:'n',body:'one'});await other.run();await source.run();
+ source.W.saveNote({id:'n',body:'first'});other.W.saveNote({id:'n',body:'second'});await source.run();
+ await other.S.save({...flight,answers:{q_subject:'Training'}});await other.run();
+ check('private conflicts do not suppress a successful training upload',other.status.phase==='conflict'&&race.completion===2);
+ source.stop();other.stop();
+ const lost=service(),resuming=await device(lost);await resuming.S.save(flight);
+ const commit=lost.put;let once=true;lost.put=async(...args)=>{
+  const result=await commit(...args);
+  if(once){once=false;throw Error('interrupted after commit');}
+  return result;
+ };
+ resuming.engine.identity(user);await resuming.engine.link();resuming.stop();
+ const restart=await device(lost,resuming.mem);await restart.connect();
+ check('post-commit interruption leaves one upload and one stamp after restart',lost.history.length===1&&lost.completion===1&&!JSON.parse(restart.mem[key]).uploadIntent);
+ restart.stop();
  const isolated=service(),d=await device(isolated);
  await d.S.save(flight);isolated.interrupt=true;await d.connect();
  check('completion failure remains durable',d.status.phase==='error'&&JSON.parse(d.mem[key]).completionPending);

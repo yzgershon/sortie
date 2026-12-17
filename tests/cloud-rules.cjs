@@ -21,6 +21,17 @@ async function test(name,p){await p; console.log('PASS '+name);n++;}
  const value=()=>({payload,digest,receivedAt:serverTimestamp()});
  const path=['cadets','a','flights','f1'];
  function write(db){const batch=writeBatch(db);batch.set(doc(db,...path,'revisions',digest),value());batch.set(doc(db,...path),value());return batch.commit();}
+ await env.withSecurityRulesDisabled(async c=>{
+  const local=c.firestore();
+  await setDoc(doc(local,'access','tester'),{active:true,role:'cadet',tester:true});
+  await setDoc(doc(local,'cadets','tester'),{instructorId:null,course:null,tester:true});
+ });
+ const tester=db('tester');
+ await test('tester can sync privately',assertSucceeds(getDocs(collection(tester,'cadets','tester','flights'))));
+ await test('tester cannot view another cadet',assertFails(getDoc(doc(tester,...path))));
+ await test('tester cannot read instructor records',assertFails(getDocs(collection(tester,'instructorAccounts','teacher','flights'))));
+ await test('test flights stay outside instructor access',assertFails(getDocs(collection(teacher,'cadets','tester','flights'))));
+ await test('tester profile is not assigned to instructor',assertFails(getDoc(doc(teacher,'cadets','tester'))));
  for(const section of ['flights','items']){
   const mine=['instructorAccounts','teacher',section,'d'.repeat(64)], prior=[...mine,'revisions',digest];
   const save=writeBatch(teacher);save.set(doc(teacher,...prior),value());save.set(doc(teacher,...mine),value());

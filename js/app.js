@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v33';   // keep in step with VERSION in sw.js
+  var BUILD = 'v34';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
   var ANNOUNCEMENT = 'v31';
 
@@ -3476,8 +3476,10 @@
       acts = [{ label: T.gateOther, cls: 'btn--lit', run: Auth.signIn }];
     } else if (a.state === 'error') {
       body = T.gateFailed + (navigator.onLine === false ? ' ' + T.gateNoNet : '');
-      note = a.why === 'account-mismatch' ? T.cloudStates['account-mismatch'] : '';
-      acts = [{ label: T.gateRetry, cls: 'btn--lit', run: Auth.signIn }];
+      note = a.why === 'account-mismatch' ? T.cloudStates['account-mismatch'] :
+        a.why === 'enrollment' ? T.gateEnrollment : a.why === 'storage' ? T.gateStorage :
+        ['nonce','signin-expired','expired'].includes(a.why) ? T.gateExpired : '';
+      acts = [{ label: a.why === 'account-mismatch' || a.why === 'enrollment' ? T.gateOther : T.gateRetry, cls: 'btn--lit', run: Auth.signIn }];
     } else {
       body = T.gateBody;
       note = T.gateOffline;
@@ -3495,8 +3497,9 @@
       if (!x) return;
       e.currentTarget.disabled = true;
       e.currentTarget.textContent = T.gateChecking;
-      try { Promise.resolve(x.run()).catch(function () { showGate({ state: 'error' }); }); }
-      catch (_) { showGate({ state: 'error' }); }
+      function retry(err) { showGate({ state: 'error', why: err && err.message === 'SIGNIN_STORAGE' ? 'storage' : '' }); }
+      try { Promise.resolve(x.run()).catch(retry); }
+      catch (err) { retry(err); }
     });
   }
 
@@ -3633,6 +3636,13 @@
        between them an unsaved form survives the phone being put down. */
     function flushForm() { if (formFlush) { try { formFlush(); } catch (e) {} } }
     global.addEventListener('pagehide', flushForm);
+    // Back from Google's account chooser can restore the disabled button
+    // from the browser's page cache, without re-running boot.
+    global.addEventListener('pageshow', function (event) {
+      if (event.persisted && !document.getElementById('authGate').hidden && document.querySelector('#gateActs button:disabled')) {
+        showGate({state:'needed'});
+      }
+    });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') flushForm();
     });

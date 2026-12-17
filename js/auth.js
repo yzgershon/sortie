@@ -106,7 +106,7 @@
   }
   function writeSession(email) {
     var s = { email: email, exp: Date.now() + sessionDays() * DAY, at: Date.now() };
-    try { localStorage.setItem(LS_SESSION, JSON.stringify(s)); } catch (e) {}
+    try { localStorage.setItem(LS_SESSION, JSON.stringify(s)); } catch (e) { throw Error('SIGNIN_STORAGE'); }
     return s;
   }
   /** Push the expiry out again. Called on every launch that passes the
@@ -151,11 +151,13 @@
     if (!enabled()) return null;
     var nonce = randomHex(32);
     var here = String(location.hash || '');
-    localStorage.setItem(LS_PENDING, JSON.stringify({
+    try {
+      localStorage.setItem(LS_PENDING, JSON.stringify({
         nonce: nonce,
         issuedAt: Date.now(),
         route: here.indexOf('id_token') === -1 ? here : ''
       }));
+    } catch (err) { throw Error('SIGNIN_STORAGE'); }
     return 'https://accounts.google.com/o/oauth2/v2/auth' +
       '?client_id=' + encodeURIComponent(clientId()) +
       '&redirect_uri=' + encodeURIComponent(redirectUri()) +
@@ -253,7 +255,12 @@
             if (!verified || !verified.verified || verified.email !== back.email) throw Error('IDENTITY_MISMATCH');
             writeSession(back.email);
             return { state: 'ok', email: back.email };
-          } catch (err) { return { state: 'error', why: err.message === 'LOCAL_ACCOUNT_MISMATCH' ? 'account-mismatch' : 'verification-failed' }; }
+          } catch (err) {
+            var code = String(err.code || err.message);
+            return { state:'error', why: code === 'LOCAL_ACCOUNT_MISMATCH' ? 'account-mismatch' :
+              code === 'SIGNIN_STORAGE' ? 'storage' :
+              ['NOT_ENROLLED','permission-denied','auth/user-disabled'].includes(code) ? 'enrollment' : 'verification-failed' };
+          }
         });
       }
 

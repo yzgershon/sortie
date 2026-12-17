@@ -36,6 +36,8 @@ function bundle(legacy){
  const flight={id:'legacy/1',stage:'brief',flownAt:'2026-10-04',answers:{q_subject:'AW 3'},course:'mitkadem',createdAt:1,updatedAt:1};
  const payload=await b.ev('CloudCore.canonical(CloudCore.project('+JSON.stringify(flight)+',Store.questions(true),null))');
  const old={payload,digest:hash(payload),receivedAt:new Date()};
+ const lastUpload=new Date(old.receivedAt.getTime()+1);
+ await db.doc('cadets/sdk-browser').update({lastSyncAt:lastUpload});
  const ref=db.doc('cadets/sdk-browser/flights/'+hash(flight.id));await ref.set(old);await ref.collection('revisions').doc(old.digest).set(old);
  const start=`localStorage.setItem('sortie:auth',JSON.stringify({email:'sdk-browser@example.test',exp:Date.now()+600000}));Cloud.start()`;
  await b.ev("Store.setCourse('mitkadem');"+start);
@@ -50,11 +52,14 @@ function bundle(legacy){
  await second.until("Cloud.status().phase==='synced'",20000);
  await b.until("Workspace.note('mine')&&Store.readDraft(null)&&Store.settings().hoursAdjust===71&&Store.nextGoals().length===1&&Store.settings().theme==='calm'",20000);
  pass('old device fills new device with private items without reload',await b.ev("Store.readDraft(null).answers.q_subject==='Private Draft'&&Store.settings().pilotProfile.name==='Private Pilot'&&Store.settings().theme==='calm'&&Store.questions().some(q=>q.label==='Private question')"));
+ pass('clean sign-in, restoring training and private writes preserve roster time',(await db.doc('cadets/sdk-browser').get()).get('lastSyncAt').toMillis()===lastUpload.getTime());
  const shared=await db.collection('cadets/sdk-browser/flights').get();
  pass('no private values appear in instructor records',shared.size===1&&!shared.docs[0].get('payload').includes('Private'));
  await b.ev("Workspace.saveNote({...Workspace.note('mine'),body:'newer'});Store.clearDraft(null);Store.removeNextGoal(Store.nextGoals()[0].id);Store.save({...Store.get('legacy/1'),answers:{q_subject:'AW 4'}})");
  await second.until("Workspace.note('mine').body==='newer'&&!Store.readDraft(null)&&!Store.nextGoals().length&&Store.get('legacy/1').answers.q_subject==='AW 4'",20000);
  pass('reverse direction handles edits and private deletions');
+ await b.until("Cloud.status().phase==='synced'");
+ pass('a saved flight edit advances the server upload date',(await db.doc('cadets/sdk-browser').get()).get('lastSyncAt').toMillis()>lastUpload.getTime());
  await second.ev("Store.remove('legacy/1')");
  await b.until("Store.count()===0&&Store.trash()[0].id==='legacy/1'",15000);
  await b.ev("Store.restore(Store.trash()[0].record)");

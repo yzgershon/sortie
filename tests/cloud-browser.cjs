@@ -54,6 +54,7 @@ window.FirebaseAdapter=function(){return {
  await b.route('instructor','[data-roster]');
  check('instructor shell and accessible navigation are English LTR',await b.ev("document.documentElement.lang==='en'&&document.documentElement.dir==='ltr'&&document.querySelector('#skipContent').textContent==='Skip to content'&&document.querySelector('[data-back]').getAttribute('aria-label')==='Back'&&document.querySelector('#tabbar').hidden"));
  check('course labels and controls are English; cadet names stay native',await b.ev("document.querySelector('[data-course-filter]').textContent==='All coursesPrimaryAdvanced'&&document.querySelector('[data-cadet-search]').parentElement.textContent==='Search cadets'&&document.querySelector('[data-roster]').textContent.includes('צוער לדוגמה')"));
+ check('instructor roster clearly identifies flight upload dates and missing uploads',await b.ev("document.querySelector('[data-roster]').textContent.includes(T.instructorEnglish.rosterLastUpload)&&document.querySelector('[data-roster]').textContent.includes(T.instructorEnglish.rosterNoUpload)"));
  check('instructor sees assigned roster',await b.ev("document.querySelectorAll('.cloud-cadet').length===2"));
   check('roster distinguishes completed uploads from the size of the assignment',await b.ev("document.querySelector('[data-sync-summary]').textContent===T.instructorEnglish.rosterSyncCount(1,2)"));
  await b.type('[data-cadet-search]','מתקדם');check('cadet search filters roster',await b.ev("document.querySelectorAll('.cloud-cadet').length===1"));

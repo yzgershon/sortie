@@ -20,6 +20,9 @@
   function journal(raw) {
     const s = raw ? parse(raw) : {schema:1,ack:{},conflicts:{}};
     check(s.schema === 1 && s.ack && s.conflicts);
+    // Only the upload-only journal predates explicit completion markers.
+    // In two-way journals an acknowledgment can be a download.
+    if (!s.privateAck && !s.lastSync && Object.keys(s.ack).length) s.completionPending = true;
     for (const name of ['ack','conflicts','privateAck','privateConflicts','localBase']) {
       s[name] = Object.assign(Object.create(null),s[name]);
     }
@@ -132,7 +135,7 @@
       const previous = storage.getItem(key), state = journal(previous);
       const data = Store.accountData(), before = JSON.stringify(data), revision = version;
       const downloads = [], writes = [], issues = [];
-      let waiting = 0;
+      let waiting = 0, trainingBlocked = false;
       const current = () => active(run) && storage.getItem(key) === previous &&
         revision === version && JSON.stringify(Store.accountData()) === before;
       for (const scope of [0,1]) {
@@ -149,12 +152,19 @@
             if (Date.now() - sent.at > 15000) {
               disconnect(); server = [null,null]; pending.clear(); schedule(); return;
             }
+            if (!scope) trainingBlocked = true;
             waiting++; continue;
           }
           pending.delete(k);
           const decision = decisions.get(k);
           const choice = decision && a && b && decision.local === a.digest && decision.remote === b.digest ? decision.choice : null;
           function accept() {
+            // A device can close after Firestore commits but before local
+            // acknowledgment. Recover only this device's exact upload intent.
+            if (!scope && state.uploadIntent && state.uploadIntent.id === id) {
+              if (state.uploadIntent.digest === b.digest) state.completionPending = true;
+              delete state.uploadIntent;
+            }
             ack[id] = b.digest;
             if (!scope) delete state.localBase[id];
             delete held[id];
@@ -170,7 +180,7 @@
           if (!scope && a && a.p.deletedAt && !base && !b) continue;
           // A new installation chooses a course before sync starts. It must
           // not publish that default over a populated phone's first upload.
-          if (instructor && scope && !base && !b && a && a.p.kind === 'pref' && a.p.id === 'course' &&
+          if (scope && !base && !b && a && a.p.kind === 'pref' && a.p.id === 'course' &&
               local.size === 1 && !data.flights.length && !data.trash.length) continue;
           const unchanged = a && (a.digest === base || (!scope && state.localBase[id] === a.digest));
           const suggested = scope && !base && a && b && a.p.kind === 'pref' && a.p.id === 'course' &&
@@ -185,6 +195,7 @@
           // Both changed. Retain the candidate as an immutable revision, never
           // promote it to current until the cadet resolves this exact pair.
           if (held[id] !== a.digest) writes.push({scope,id,k,item:a,retain:true});
+          if (!scope) trainingBlocked = true;
           issues.push({key:k,local:a,remote:b});
         }
       }
@@ -196,6 +207,7 @@
           waiting += downloads.length;
           // Until the editor closes these acknowledgments must not advance.
           for (const p of downloads) {
+            if (p.record) trainingBlocked = true;
             const id = keyOf(p), field = p.record ? 'ack' : 'privateAck';
             const original = journal(previous);
             for (const name of [field,p.record ? 'conflicts':'privateConflicts','localBase']) {
@@ -224,18 +236,43 @@
         const priority = w => !w.scope ? 2 : w.item.p.kind === 'pref' && w.item.p.id === 'course' ? 0 : 1;
         writes.sort((a,b) => priority(a) - priority(b));
       }
+      async function finishTraining() {
+        if (instructor || trainingBlocked || !state.completionPending) return;
+        await adapter.complete(uid);
+        if (!active(run)) return;
+        delete state.completionPending;
+        state.changedPending = true;
+        persist();
+      }
+      // Cadet uploads precede private writes. A private conflict or a failed
+      // notebook transfer must not hide a completed flight upload.
+      let privatePhase = false;
       for (const w of writes) {
         if (!active(run)) return;
         if (before !== JSON.stringify(Store.accountData())) { schedule(); return; }
         const {scope,id,item,k} = w;
+        if (scope && !privatePhase) {
+          privatePhase = true;
+          await finishTraining();
+          if (!active(run)) return;
+          if (before !== JSON.stringify(Store.accountData())) { schedule(); return; }
+        }
+        const training = !instructor && !scope && !w.retain;
+        if (training) {
+          state.uploadIntent = {id,digest:item.digest};
+          persist();
+        }
         const result = await adapter.put(uid,{id,payload:item.payload,digest:item.digest},w.base || null,!!scope,!!w.retain,instructor);
         if (!active(run)) return;
+        if (training) delete state.uploadIntent;
         const held = scope ? state.privateConflicts : state.conflicts;
         if (w.retain) held[id] = item.digest;
-        else if (result.conflict) { schedule(); emit('syncing'); return; }
+        else if (result.conflict) { persist(); schedule(); emit('syncing'); return; }
         else {
           (scope ? state.privateAck : state.ack)[id] = item.digest;
-          if (!scope) { delete state.localBase[id]; if (!instructor) state.completionPending = true; }
+          if (!scope) delete state.localBase[id];
+          if (training && result.written !== false) state.completionPending = true;
+          state.changedPending = true;
           delete held[id];
           pending.set(k,{base:w.base,at:Date.now()});
           decisions.delete(k);
@@ -243,13 +280,13 @@
         persist();
       }
       if (!active(run)) return;
-      if (!instructor && !count && !waiting && (state.completionPending || (!state.lastSync && Object.keys(state.ack).length))) {
-        await adapter.complete(uid);
-        if (!active(run)) return;
-        delete state.completionPending;
-      }
-      if (!count && !waiting && (!state.lastSync || state.receivedPending || writes.length || !previous || parse(previous).completionPending)) {
+      if (before !== JSON.stringify(Store.accountData())) { schedule(); emit('syncing'); return; }
+      await finishTraining();
+      if (!active(run)) return;
+      if (before !== JSON.stringify(Store.accountData())) { schedule(); emit('syncing'); return; }
+      if (!count && !waiting && (state.receivedPending || state.changedPending)) {
         delete state.receivedPending;
+        delete state.changedPending;
         state.lastSync = new Date().toISOString(); persist();
       }
       emit(count ? 'conflict' : waiting ? 'syncing' : 'synced',{pending:waiting,conflicts:count,lastSync:state.lastSync,error:null});

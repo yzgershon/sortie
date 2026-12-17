@@ -47,6 +47,15 @@ function fixture(){
   const t=fixture();t.back();const p=JSON.parse(t.mem['sortie:auth-pending']);edit(p);t.mem['sortie:auth-pending']=JSON.stringify(p);
   assert.equal((await t.g.Auth.resolve()).state,'error');check(name+' cannot start a session',()=>assert.equal(t.calls.length,0));
  }
+ const mistaken=fixture();
+ mistaken.mem['sortie:cloud-binding']=JSON.stringify({email:'other@example.test',uid:'other'});
+ mistaken.back();const wrongChoice=await mistaken.g.Auth.resolve();
+ check('wrong Google choice leaves the existing Firebase identity alone',()=>{assert.equal(wrongChoice.why,'account-mismatch');assert.equal(mistaken.calls.length,0);mistaken.preserved()});
+ const storageFail=fixture();storageFail.back();
+ const save=storageFail.g.localStorage.setItem;
+ storageFail.g.localStorage.setItem=(k,v)=>{if(k==='sortie:auth')throw Error('quota');save(k,v)};
+ const cannotSave=await storageFail.g.Auth.resolve();
+ check('failed session write gets a clear retry instead of signing in without sync',()=>{assert.equal(cannotSave.state,'error');assert.equal(cannotSave.why,'storage')});
  const denied=fixture();denied.back({email:'stranger@example.test'});assert.equal((await denied.g.Auth.resolve()).state,'denied');check('unlisted account never reaches SDK',()=>assert.equal(denied.calls.length,0));
  for(const mode of ['bad-signature','wrong-identity','unenrolled','revoked','invalid-role','storage-full']){
   const t=fixture();t.back();

@@ -2,6 +2,14 @@
 
 Updated 2026-12-17. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v34 sign-in and upload timestamps, December 17
+
+The roster tracks completed saved-flight uploads. A download on another device must never advance the instructor timestamp. The account screen separately reports the last transfer of personal changes on that device. Keep the upload retry marker and the Firestore timestamp comparison together. No historical timestamps were rewritten.
+
+The accepted two-course tester is provisioned separately with unprivileged account access, a null initial course and no instructor assignment. Keep test records out of the assigned roster. Maintain both private rosters and the hashed config. See CLOUD-SETUP.md before adding accounts.
+
+Ignored evidence includes dev/signin-audit33b.log, dev/signin-audit34-local.log, dev/sync-tests34.log, dev/sync-emulation34b.log and dev/signin-upgrade-v34.log. The new tester browser suite uses a synthetic Google return. The read-only operator audit checks live allowlists, server membership, course assignments and receipt timestamps without loading flight contents. Production Google account selection and end-to-end sign-in for every individual are separate observations.
+
 ## v33 instructor personal log, December 17
 
 Release the scoped instructor account rules first, then the same v33 shell to both sites. The v32 instructor role skipped personal sync entirely. The original browser or Home Screen installation must run v33 online once for old local-only records to transfer. The personal sync status and count appear in Settings under סנכרון היומן האישי. Verify the entries on the destination before retiring an old installation. Preserve the v31 announcement acknowledgment.

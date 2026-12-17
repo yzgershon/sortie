@@ -1,5 +1,13 @@
 # Account sync and instructor sharing
 
+## v34 sign-in and upload timestamps
+
+Both hosts must have the same hashed allowlist and an exact origin-specific Google callback. For every listed email, check the Firebase Auth user, account status, active access document, role and instructor assignment where applicable. A user who has never signed in may have a provisioned account with an unverified email. Firebase verifies the Google credential before app admission. Do not mark user emails verified manually.
+
+The dashboard uses cadets/{uid}.lastSyncAt for the last completed saved-flight upload. Each successful flight transaction is acknowledged locally. The device records its intent before upload and retries an interrupted completion. The adapter compares the newest flight receipt with the last completion in Firestore and skips redundant stamps. Downloads, private edits and sign-ins do not advance the roster date. The account panel tracks completed transfers on the current device separately. A private conflict can hold back personal completion while all saved flights have uploaded.
+
+For unassigned testers, use the private roster's testers array and the explicit --testers-only flag on tools/provision-cloud.cjs. Preview before applying. The tester has the normal cadet feature set with tester=true, instructorId=null and no access to other accounts. A null course in the client mapping opens the two-course picker. Never include the same address in the assigned cadet array. Confirm the tester is absent from dashboard counts.
+
 ## v33 instructor personal log
 
 v32 returned early for the instructor role, so an original instructor installation must run v33 online before its entries can be restored elsewhere. The server must verify active enrollment, Google identity, ownership and the pinned instructor UID. The instructor's personal records use instructorAccounts/{uid}/flights and instructorAccounts/{uid}/items with immutable revisions. Neither collection is queried by the roster, and the instructor never writes a cadet completion timestamp. The device uses a separate sortie:instructor-journal per UID. PIN and notification settings remain local.
@@ -64,8 +72,8 @@ Run node tools/test-cloud-emulators.cjs for client-role denials and two isolated
 - Web app 1:959375176248:web:958e6f90af25de0e1eeccd. Public Firebase config lives in js/cloud-config.js, enabled for v24. Web API keys are not administrator credentials.
 - Firestore default database: Standard/Native, me-west1 (Tel Aviv), deletion protection enabled.
 - Google provider enabled; existing Sortie client 790989398891-df36sea2it2rbupm466ae8tknsg28h31.apps.googleusercontent.com (AIOS project) is on the Firebase external-client safelist. CLOUD_CONFIG.googleClientId remains empty. Existing AIOS configuration is unchanged.
-- Production callback remains https://yzgershon.github.io/sortie/index.html. Google accepts that exact client/callback; the bare /sortie/ callback is not registered and must not replace it.
-- Authorized Firebase domains: localhost, sortie-7900c.firebaseapp.com, sortie-7900c.web.app, yzgershon.github.io.
+- Use https://tachkir.com/index.html and https://yzgershon.github.io/sortie/index.html as the exact production OAuth callbacks.
+- Production Firebase authorized domains include tachkir.com and yzgershon.github.io.
 - Owner-only local preview uses the new project's client 959375176248-j0qnr5gvd21uv0il5tc9un0u16tqvl4r.apps.googleusercontent.com with http://localhost:8985/index.html. Its real owner sign-in and all 34 assigned roster reads were verified before release.
 
 Read-only live access audit on release day confirmed exactly one active instructor matching the private roster owner, who is also the only human IAM principal. No public/group or inherited organization/folder access was found. Firebase/Firestore service accounts remain. Live rules match firestore.rules byte-for-byte and an unauthenticated read was denied. All 34 cadets (24 Primary, 10 Advanced) are assigned to the owner; two labeled test accounts are excluded. There were zero flight documents before deployment. Ignored evidence: dev/cloud-access-audit.json and dev/cloud-setup-verification.json.

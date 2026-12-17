@@ -18,6 +18,10 @@
     var date = v && typeof v.toDate === 'function' ? v.toDate() : v ? new Date(v.seconds ? v.seconds * 1000 : v) : null;
     return date && !isNaN(date.getTime()) ? date.toLocaleString(english === false ? 'he-IL' : 'en-GB') : (english === false ? g.T : I).cloudNever;
   }
+  function uploadLabel(value) {
+    const date = when(value,true);
+    return date === I.cloudNever ? I.rosterNoUpload : I.rosterLastUpload + ': ' + date;
+  }
   function decode(row) {
     var p = JSON.parse(row.payload);
     if (p.schema !== 1 || !p.record || typeof p.record.id !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.record.flownAt) ||
@@ -173,10 +177,10 @@
       var q = search.value.trim().toLocaleLowerCase(), c = course.value;
       var visible = rows.filter(function (r) { return (!c || r.course === c) && (!q || (r.name + ' ' + (r.email || '')).toLocaleLowerCase().includes(q)); });
       ctx.view.querySelector('[data-sync-summary]').textContent = visible.length
-        ? I.rosterSyncCount(visible.filter(function (r) { return !!r.lastSyncAt; }).length, visible.length) : '';
+        ? I.rosterSyncCount(visible.filter(function (r) { return when(r.lastSyncAt,true) !== I.cloudNever; }).length, visible.length) : '';
       ctx.view.querySelector('[data-roster]').innerHTML = visible
         .sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'en'); }).map(function (r) {
-          var sync = r.lastSyncAt ? T.cloudLastSync + ': ' + when(r.lastSyncAt) : T.cloudNever;
+          var sync = uploadLabel(r.lastSyncAt);
           return '<a class="cloud-cadet" href="#/instructor/' + encodeURIComponent(r.id) + '"><span class="cloud-avatar" aria-hidden="true">' + esc(String(r.name || '').slice(0, 1)) + '</span><span><b dir="auto">' + esc(r.name || r.id) + '</b><small>' + esc(courseLabel(r.course)) + '</small><small>' + esc(sync) + '</small></span>' + g.icon('chevRight') + '</a>';
         }).join('') || '<p>' + esc(T.instructorEmpty) + '</p>';
     }
@@ -187,7 +191,7 @@
   }
   function showCadet(cadet, rows, invalid, ctx, current) {
     var T = I, cover = coverage(rows, cadet.course);
-    ctx.view.innerHTML = '<div class="stack instructor"><a href="#/instructor">' + esc(T.instructorBack) + '</a><header><span class="chip">' + esc(T.cloudReadOnly) + '</span><h1 dir="auto">' + esc(cadet.name) + '</h1><p>' + esc(courseLabel(cadet.course)) + ' · ' + esc(T.cloudLastSync) + ': ' + esc(when(cadet.lastSyncAt)) + '</p></header>' +
+    ctx.view.innerHTML = '<div class="stack instructor"><a href="#/instructor">' + esc(T.instructorBack) + '</a><header><span class="chip">' + esc(T.cloudReadOnly) + '</span><h1 dir="auto">' + esc(cadet.name) + '</h1><p>' + esc(courseLabel(cadet.course)) + ' · ' + esc(uploadLabel(cadet.lastSyncAt)) + '</p></header>' +
       '<p class="fineprint">' + esc(T.instructorAsOf) + '</p>' + (invalid ? '<p role="alert">' + esc(T.instructorDataError) + '</p>' : '') +
       '<section class="cloud-progress"><h2>' + esc(T.instructorCoverage) + '</h2><strong dir="ltr">' + cover.done + ' / ' + cover.total + '</strong><progress max="' + (cover.total || 1) + '" value="' + cover.done + '"></progress><p class="fineprint">' + esc(T.instructorCoverageNote) + '</p></section>' +
       '<div data-cadet-stats class="cloud-stats"></div><details class="cloud-filter-panel"><summary>' + esc(T.instructorFilters) + '</summary><div class="cloud-filters"><label>' + esc(T.instructorFrom) + '<input type="date" data-from></label><label>' + esc(T.instructorTo) + '<input type="date" data-to></label><label class="cloud-filter-wide">' + esc(T.instructorSearchFlight) + '<input type="search" dir="auto" data-flight-search></label><label>' + esc(T.course) + '<select data-record-course>' + courseOptions() + '</select></label><label>' + esc(T.instructorAllStages) + '<select data-stage><option value="">' + esc(T.instructorAllStages) + '</option><option value="brief">' + esc(T.stageBrief) + '</option><option value="done">' + esc(T.stageDebrief) + '</option></select></label></div>' +

@@ -5,4 +5,7 @@ assert.equal(added.count,1);assert.equal(added.roster[0].label,'Test');assert.ok
 assert.equal(plan(added.source,added.roster,{action:'add',email:'synthetic@example.invalid',name:'Test',course:'mitkadem'}).count,1);
 assert.equal(plan(added.source,added.roster,{action:'remove',email:'synthetic@example.invalid'}).count,0);
 assert.throws(()=>plan(source,[],{action:'add',email:'synthetic@example.invalid',name:'Test',course:'invented'}));
-console.log('4 private access-tool checks passed (synthetic data; no files changed)');
+const tester=added.source.replace(": 'mitkadem',",": null,");
+const extra=plan(tester,added.roster,{action:'add',email:'other@example.invalid',name:'New',course:'rishoni'});
+assert.ok(extra.source.includes(": null,"));
+console.log('5 private access-tool checks passed (synthetic data; no files changed)');

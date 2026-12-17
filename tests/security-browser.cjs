@@ -31,6 +31,8 @@ async function reload(ready){await b.ev('window.securityBeforeReload=true');awai
  const before=await b.ev(state);enabled=true;
  await reload("typeof Store!=='undefined'&&!document.querySelector('#authGate').hidden");
  check('legacy local-only session requires verified sign-in',await b.ev("document.querySelector('#app').hidden&&!document.querySelector('#emergencyExport')"));
+ await b.ev("document.querySelector('#gateActs button').disabled=true;dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))");
+ check('returning from the Google chooser allows another sign-in',await b.ev("!document.querySelector('#gateActs button').disabled&&document.querySelector('#gateActs button').textContent===T.gateSignIn"));
  check('security upgrade gate preserves all existing work',await b.ev(state)===before);
  await b.ev("localStorage.setItem('test:user',JSON.stringify({uid:'cadet',email:'cadet@example.test',verified:true}))");
  await reload("!document.querySelector('#app').hidden&&Cloud.status().phase==='synced'");

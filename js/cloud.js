@@ -54,7 +54,8 @@
   // This is an offline convenience receipt, not a server credential. Device
   // storage is not a protection boundary against someone controlling the device.
   function rememberVerified(identity) {
-    localStorage.setItem(verifiedKey, JSON.stringify({ uid: identity.uid, email: identity.email, at: Date.now() }));
+    try { localStorage.setItem(verifiedKey, JSON.stringify({ uid: identity.uid, email: identity.email, at: Date.now() })); }
+    catch (_) { throw Error('SIGNIN_STORAGE'); }
   }
   function forgetVerified() { try { localStorage.removeItem(verifiedKey); } catch (_) {} }
   function wasVerified(identity) {
@@ -220,6 +221,10 @@
     enabled: enabled, start: start, verifySession: verifySession, rememberLocalOwner: rememberLocalOwner, status: function () { return Object.assign({}, state); },
     acceptGoogle: async function (token, expectedEmail) {
       if (!enabled()) throw Error('CLOUD_DISABLED');
+      // An account chosen by mistake must not replace Firebase's existing
+      // session on a device containing another user's journal.
+      var existing = JSON.parse(localStorage.getItem('sortie:cloud-binding'));
+      if (!localOwnerMatches(expectedEmail) || (existing && existing.email !== expectedEmail)) throw Error('LOCAL_ACCOUNT_MISMATCH');
       var cancelled = false;
       forgetVerified();
       try {
