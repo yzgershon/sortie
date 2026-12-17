@@ -1,7 +1,7 @@
 // No real accounts, live origins, feedback deliveries or private roster required.
 const cp=require('child_process'),path=require('path');const root=path.resolve(__dirname,'..');
 const suites=['test-store','test-syllabus','verify-syllabus','verify-mitkadem','preservation','storage-faults','worker','access','cloud','account-sync','cloud-auth','notebook-import','notebook-server','notebook-worker'];
-if(!process.argv.includes('--unit'))suites.push('upgrade','browser','update-browser','feedback-release','settings-release','tour-release','usability','mobile-notebook','frontend','summary','cloud-browser','cloud-release','security-browser','tester-browser','notebook-browser','notebook-upgrade','advanced','reminders');
+if(!process.argv.includes('--unit'))suites.push('upgrade','browser','update-browser','feedback-release','settings-release','tour-release','usability','mobile-notebook','frontend','summary','cloud-browser','cloud-release','security-browser','tester-browser','notebook-browser','notebook-upgrade','advanced','camera-browser','reminders');
 let failed=0;
 for(const [file,args] of [['tools/build-release.cjs',['--check']],...suites.map(s=>['tests/'+s+'.cjs',[]])]){
  const result=cp.spawnSync(process.execPath,[file,...args],{cwd:root,encoding:'utf8',windowsHide:true,timeout:180000});

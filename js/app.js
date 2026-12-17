@@ -247,7 +247,7 @@
   function go(p) { location.hash = '#/' + p; }
 
   var ROUTES = ['home', 'brief', 'debrief', 'log', 'flight', 'trends', 'settings', 'summary', 'syllabus',
-    'next', 'notebook', 'progress', 'feedback', 'whatsnew', 'recovery', 'profile', 'cloud', 'instructor'];
+    'next', 'scan', 'notebook', 'progress', 'feedback', 'whatsnew', 'recovery', 'profile', 'cloud', 'instructor'];
 
   function navigate() {
     if (!document.getElementById('authGate').hidden) return;
@@ -272,21 +272,20 @@
     if (pendingWorker && !formFlush) activateUpdate();
   }
 
-  /* Keep the notebook and its existing deep links available from Next flight,
-     the forms and Settings. No note or folder needs to move. */
+  // The old schedule route stays available for notifications and existing links.
   var TABS = [
     { id: 'home',     l: T.navHome,     ic: 'horizon'  },
     { id: 'log',      l: T.navLog,      ic: 'layers'   },
     { id: 'brief',    l: T.briefTitle,  ic: 'plus', primary: true },
-    { id: 'next',     l: T.agendaTitle, ic: 'clock', short: T.agendaShort },
+    { id: 'scan',     l: T.scanQuick,   ic: 'camera', short: T.cameraTab },
     { id: 'trends',   l: T.navTrends,   ic: 'trending' }
   ];
-  var ROOT_SCREENS = ['home', 'log', 'trends', 'next'];
+  var ROOT_SCREENS = ['home', 'log', 'trends', 'scan', 'next'];
 
   /* The lit pill slides from the tab you left to the one you opened. */
   var lastTab = -1;
   function renderTabs() {
-    var cur = ({ notebook: 'next', flight: 'log', summary: 'log', progress: 'trends', syllabus: 'trends' })[route.name] || route.name;
+    var cur = ({ notebook: 'log', flight: 'log', summary: 'log', progress: 'trends', syllabus: 'trends' })[route.name] || route.name;
     var at = -1;
     TABS.forEach(function (t, i) { if (t.id === cur && !t.primary) at = i; });
     tabbarEl.innerHTML = (at !== -1 ? '<span class="tabbar__glow" aria-hidden="true" style="--i:' + at + ';--f:' + (lastTab === -1 ? at : lastTab) + '"></span>' : '') +
@@ -296,6 +295,7 @@
         (t.short ? '<span><span class="tab__long">' + esc(t.l) + '</span><span class="tab__short" aria-hidden="true">' + esc(t.short) +
           '</span></span>' : '<span>' + esc(t.l) + '</span>') + '</a>';
     }).join('');
+    on(tabbarEl, '[href="#/scan"]', 'click', function () { startCamera = route.name !== 'scan'; });
     if (at !== -1) lastTab = at;
   }
 
@@ -344,6 +344,8 @@
   }
 
   function render() {
+    if (closeCapture) { closeCapture(); closeCapture = null; }
+    if (route.name !== 'scan') startCamera = false;
     // the outgoing screen's draft hook dies with its DOM
     formFlush = null;
     document.body.dataset.route = route.name;
@@ -351,7 +353,7 @@
     tabbarEl.hidden = formish || route.name === 'instructor';
     viewEl.classList.toggle('view--noTabs', formish || route.name === 'instructor');
     if (!formish) renderTabs();
-    var screens = { home: screenHome, next: screenNext, brief: screenForm, debrief: screenForm, log: screenLog,
+    var screens = { home: screenHome, next: screenNext, scan: screenCapture, brief: screenForm, debrief: screenForm, log: screenLog,
        flight: screenDetail, trends: screenTrends, settings: screenSettings,
        summary: screenSummary, syllabus: screenSyllabus };
     screenLanguage(Instructor.isEnglish(route));
@@ -520,7 +522,7 @@
     }
     departureTimer = setInterval(tick, 1000); tick();
   }
-  function scanBrief() { openScanner = true; go('brief'); }
+  function scanBrief() { startCamera = true; go('scan'); }
 
   function screenNext() {
     renderTopbar({ title: T.app });
@@ -533,7 +535,7 @@
     viewEl.innerHTML = '<div class="stack-4" id="nextFlight">' +
       (planned.length ? departureCard(planned) : pageHeading(T.agendaTitle, T.agendaEmpty)) +
       '<div class="departure__links">' +
-        '<button class="btn btn--lit" data-quickscan>' + icon('notebook') + esc(T.scanQuick) + '</button>' +
+        '<button class="btn btn--lit" data-quickscan>' + icon('camera') + esc(T.scanQuick) + '</button>' +
         '<a class="btn" href="#/brief">' + icon(draft ? 'pencil' : 'plus') + esc(draft ? T.continueBrief : T.newBrief) + '</a></div>' +
       (untimed.length ? '<section class="card departure stack"><h2>' + esc(T.agendaUntimed) + '</h2>' +
         untimed.map(function (r) {
@@ -596,9 +598,6 @@
     }
     var week = done.filter(inThisWeek).length;
 
-    var progress = syllabusProgress(), percentage = progress ? Math.round(progress.done / Math.max(1, progress.total) * 100) : 0;
-    var clock = progress ? courseClock(progress) : null;
-
     /* Debriefed flights in each of the last eight weeks, the same windows as
        מגמות, drawn on the card as a contrail. */
     var trail = [];
@@ -627,22 +626,16 @@
             ? esc(adjust > 0 ? T.hoursWithManual(hoursOf(adjust)) : T.hoursCorrected)
             : '<span dir="ltr">' + mins + '</span> ' + esc(T.minutesShort)) + '</span></div>' +
         '<div class="flightcard__trail">' + Visuals.contrail({ values: trail, w: 320, h: 58, animate: live, label: T.trailLabel(trail) }) + '</div>' +
-        (progress
-          ? '<a class="flightcard__course" href="#/progress"><span class="flightcard__ck">' + esc(T.courseProgress) +
-              (clock ? '<small data-courseclock="' + clock.days + '">' + esc(clockLine(clock)) + '</small>' : '') + '</span>' +
-              '<span class="flightcard__bar" aria-hidden="true"><i style="--p:' + percentage + '%"></i></span>' +
-              '<strong dir="ltr">' + percentage + '<small>%</small></strong>' + icon('chevLeft') + '</a>'
-          : '') +
       '</div>' +
       '<div class="readouts readouts--tiles">' +
-        readout('', 'layers', T.rFlights, odo(done.length), '') +
+        readout('', 'layers', T.rFlights, odo(done.length), T.completedFlights) +
         readout('green', 'target', T.rGoals,
-          tot ? odo(Math.round(met / tot * 100)) + '<small>%</small>' : '<small>' + esc(T.notAnswered) + '</small>',
-          tot ? T.recordedGoals(met, tot) : T.noGradedGoals, tot ? Math.round(met / tot * 100) : null) +
+          tot ? odo(Math.round(met / tot * 100)) + '<small>%</small>' : '—',
+          tot ? T.goalsRatio(met, tot) : T.ungradedGoals) +
         (grades ? readout('amber', 'trending', T.selfGrade, grades.count ? odo(grades.average) : '<small>—</small>', T.gradeMean)
           : qSolo ? readout('amber', 'checkCircle', T.rSolo,
               soloTot ? odo(Math.round(soloYes / soloTot * 100)) + '<small>%</small>' : '<small>—</small>',
-              soloTot ? soloYes + '/' + soloTot + ' · ' + T.rWeek : T.rWeek, soloTot ? Math.round(soloYes / soloTot * 100) : null)
+              soloTot ? soloYes + '/' + soloTot + ' · ' + T.rWeek : T.rWeek)
           : readout('amber', 'trending', T.rWeek, odo(week), '')) +
       '</div></section>';
 
@@ -654,8 +647,7 @@
         : '<button class="qa__b" type="button" ' + target + '>' + inner + '</button>';
     }
     var quick = '<nav class="qa" aria-label="' + esc(T.quickActions) + '">' +
-      qa('button', 'data-quickscan', 'notebook', T.scanQuick) +
-      (progress ? qa('a', '#/progress', 'flag', T.qaRoute) : '') +
+      qa('button', 'data-quickscan', 'camera', T.scanQuick) +
       qa('a', '#/syllabus', 'list3', T.qaSyllabus) +
       (done.length ? qa('button', 'data-weeksum', 'calendar', T.qaWeek) : '') +
       (all.length ? qa('button', 'data-backupnow', 'download', T.qaBackup) : '') +
@@ -852,15 +844,11 @@
       if (e.key === 'Enter') { e.preventDefault(); addGoal(); }
     });
 
-    /* `ring` draws the share as a gauge around the icon; null leaves it out */
-    function readout(tone, ic, k, v, s2, ring) {
+    function readout(tone, ic, k, v, sub) {
       return '<div class="readout' + (tone ? ' readout--' + tone : '') + '">' +
-        '<div class="readout__k"><span class="readout__ic">' + icon(ic) +
-          (ring != null ? '<svg class="ring" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><circle class="ring__track" cx="18" cy="18" r="16"/>' +
-            '<circle class="ring__fill" cx="18" cy="18" r="16" pathLength="100" style="--p:' + ring + '"/></svg>' : '') +
-          '</span><span>' + esc(k) + '</span></div>' +
+        '<div class="readout__k">' + icon(ic) + '<span>' + esc(k) + '</span></div>' +
         '<div class="readout__v">' + v + '</div>' +
-        (s2 ? '<div class="readout__s">' + esc(s2) + '</div>' : '') + '</div>';
+        (sub ? '<div class="readout__s">' + esc(sub) + '</div>' : '') + '</div>';
     }
   }
 
@@ -912,7 +900,56 @@
 
   /* ================================================================= form */
 
-  var openScanner = false;
+  var startCamera = false, closeCapture = null;
+  function screenCapture() {
+    renderTopbar({ title: T.scanQuick });
+    var existing = Store.readDraft(), rec = existing || Store.newBrief();
+    rec.draftNew = true;
+    if (!rec.id) rec.id = Store.uid('f');
+    var key = Store.draftKey(null, 'brief'), raw = localStorage.getItem(key);
+    var version = JSON.stringify(Store.settings().questions);
+    var openCamera = startCamera, dirty = false;
+    startCamera = false;
+    viewEl.innerHTML = '<div id="cameraTab"></div>';
+    var host = $('#cameraTab', viewEl);
+    function unchanged() {
+      return host.isConnected && localStorage.getItem(key) === raw &&
+        JSON.stringify(Store.settings().questions) === version;
+    }
+    function persist(draft) {
+      if (!unchanged()) throw Error('FIELD_CHANGED');
+      if (!Store.saveDraft(draft, 'brief')) return false;
+      raw = localStorage.getItem(key); dirty = false;
+      return true;
+    }
+    // Opening or cancelling the camera creates no draft. Only edited text and
+    // reviewed fields use the same protected draft slot as a manual brief.
+    formFlush = function () {
+      return !dirty || persist(rec);
+    };
+    closeCapture = NotebookImport.open({
+      host: host, autoStart: openCamera, existing: !!existing, stage: 'brief',
+      current: function () { return rec; },
+      questions: function () { return Store.settings().questions; },
+      stash: function (review) {
+        if (!unchanged()) throw Error('FIELD_CHANGED');
+        rec.notebookImport = review; dirty = true;
+        return persist(rec);
+      },
+      apply: function (draft) {
+        if (!unchanged()) throw Error('FIELD_CHANGED');
+        if (!Store.recoverySnapshot('notebook-import')) throw Error('STORAGE');
+        draft.notebookImport = null;
+        if (!persist(draft)) throw Error('STORAGE');
+      },
+      done: function (n) {
+        // Continue in the ordinary editor for dates, departure and explicit Save.
+        go('brief');
+        toast(T.scanAdded(n), 'camera');
+      }
+    });
+  }
+
   function screenForm() {
     var isBrief = route.name === 'brief';
     var stage = isBrief ? 'brief' : 'debrief';
@@ -2054,10 +2091,6 @@
     });
 
     progress();
-    if (openScanner && isBrief && isNew) {
-      openScanner = false;
-      $('[data-notebook-import]', root).click();
-    }
   }
 
   function autosize(t) { t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight, 44) + 'px'; }

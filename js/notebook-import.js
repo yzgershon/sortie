@@ -11,35 +11,55 @@
       BUSY: T.scanBusy, TOO_MANY: T.scanLimit, BUDGET: T.scanBudget, INVALID_IMAGE: T.scanImageError, INVALID_RESULT: T.scanResultError,
       TIMEOUT: T.scanTimeout, FIELD_CHANGED: T.scanChanged, STORAGE: T.saveFailedBody })[code] || T.scanFailed;
   }
+  // Capture the whole frame at the same size limit as gallery photos, with
+  // a single JPEG encoding and no camera, GPS or EXIF metadata.
+  function encode(source, width, height) {
+    var scale = Math.min(1, 2400 / Math.max(width, height));
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    var data = canvas.toDataURL('image/jpeg', .88);
+    canvas.width = canvas.height = 0;
+    if (data.length > 4500000 || !data.startsWith('data:image/jpeg;base64,')) throw Error('INVALID_IMAGE');
+    return data;
+  }
   async function prepare(file) {
     if (!file || file.size > 20 * 1024 * 1024 || !/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type)) throw Error('INVALID_IMAGE');
     var url = URL.createObjectURL(file), img = new Image(), decodeTimer;
     try {
       await new Promise(function (resolve, reject) { decodeTimer = setTimeout(function () { reject(Error('INVALID_IMAGE')); }, 15000); img.onload = resolve; img.onerror = function () { reject(Error('INVALID_IMAGE')); }; img.src = url; });
       if (!img.naturalWidth || img.naturalWidth * img.naturalHeight > 60000000) throw Error('INVALID_IMAGE');
-      // Canvas redraw removes EXIF/GPS metadata. The browser handles photo orientation.
-      var scale = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
-      var canvas = document.createElement('canvas'); canvas.width = Math.round(img.naturalWidth * scale); canvas.height = Math.round(img.naturalHeight * scale);
-      var ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      var data = canvas.toDataURL('image/jpeg', .88);
-      if (data.length > 4500000 || !data.startsWith('data:image/jpeg;base64,')) throw Error('INVALID_IMAGE');
-      return data;
+      return encode(img, img.naturalWidth, img.naturalHeight);
     } finally { clearTimeout(decodeTimer); URL.revokeObjectURL(url); }
   }
   function open(options) {
     if (activeClose) activeClose();
-    var dialog = document.createElement('dialog'); dialog.className = 'scan'; dialog.setAttribute('aria-label', T.scanTitle);
+    var tab = !!options.host, camera = null;
+    var dialog = document.createElement(tab ? 'section' : 'dialog');
+    dialog.className = tab ? 'scan scan--tab' : 'scan';
+    dialog.setAttribute('aria-label', tab ? T.scanQuick : T.scanTitle);
     var photo = '', controller = null, generation = 0, rows = [], selected = [], closed = false, compareScroll = null, progressTimer = null;
     var base = options.current(), fields = C.targets(options.questions(), base, options.stage), restoredReview = base.notebookImport;
-    var originalFocus = document.activeElement;
-    dialog.innerHTML = '<header class="scan__head"><div><small>' + esc(T.scanEyebrow) + '</small><h2>' + esc(T.scanTitle) + '</h2></div>' +
+    var originalFocus = document.activeElement, restoring = !!restoredReview;
+
+    var cameraHeader = '<div class="capture__bar" hidden>' +
+      '<button type="button" class="capture__return" data-camera-back>' + icon('chevRight') + '<span></span></button>' +
+      '<button type="button" class="capture__compare" data-scan-compare hidden aria-pressed="false">' + icon('gallery') + esc(T.scanPhoto) + '</button></div>';
+    var modalHeader = '<header class="scan__head"><div><small>' + esc(T.scanEyebrow) + '</small><h2>' + esc(T.scanTitle) + '</h2></div>' +
       '<div class="scan__actions"><button type="button" class="iconbtn" data-scan-compare hidden aria-pressed="false" aria-label="' + esc(T.scanPhoto) + '">' + icon('notebook') + '</button>' +
-      '<button type="button" class="iconbtn" data-scan-close aria-label="' + esc(T.scanClose) + '">' + icon('x') + '</button></div></header>' +
-      '<div class="scan__body"><p class="scan__hint">' + esc(T.scanIntro) + '</p><div class="scan__source">' +
-      '<label class="btn btn--block" for="scanFile">' + icon('upload') + esc(T.scanChoose) + '</label>' +
-      '<input id="scanFile" class="scan__file" type="file" accept="image/*">' +
+      '<button type="button" class="iconbtn" data-scan-close aria-label="' + esc(T.scanClose) + '">' + icon('x') + '</button></div></header>';
+    dialog.innerHTML = (tab ? cameraHeader : modalHeader) +
+      '<div class="scan__body">' +
+      (tab ? NotebookCamera.markup() + (options.existing ? '<a class="capture__draft" href="#/brief">' + icon('pencil') + '<span>' + esc(T.cameraDraft) + '<small>' + esc(T.cameraDraftHint) + '</small></span>' + icon('chevLeft') + '</a>' : '') : '<p class="scan__hint">' + esc(T.scanIntro) + '</p>') +
+      '<div class="scan__source">' +
+      (tab ? '' : '<label class="btn btn--block" for="scanFile">' + icon('upload') + esc(T.scanChoose) + '</label>') +
+      '<input id="scanFile" class="scan__file" type="file" accept="image/*"' + (tab ? ' hidden' : '') + '>' +
       '<details data-scan-photo hidden><summary>' + esc(T.scanPhoto) + '</summary><img class="scan__photo" alt="' + esc(T.scanPhoto) + '"></details>' +
-      '<p class="scan__hint">' + esc(configured() ? T.scanPrivacy : T.scanUnavailable) + '</p>' +
+      (tab ? '<div class="capture__privacy" hidden><p>' + esc(configured() ? T.cameraSend : T.scanUnavailable) + '</p>' +
+        (configured() ? '<details><summary>' + esc(T.cameraPrivacy) + '</summary><p>' + esc(T.scanPrivacy) + '</p></details>' : '') + '</div>'
+        : '<p class="scan__hint">' + esc(configured() ? T.scanPrivacy : T.scanUnavailable) + '</p>') +
       '<p class="scan__status" role="status" aria-live="polite"></p>' +
       '<button type="button" class="btn btn--lit btn--block" data-scan-read disabled>' + esc(T.scanRead) + '</button>' +
       '<button type="button" class="btn btn--block" data-scan-stop hidden>' + esc(T.scanStop) + '</button>' +
@@ -50,10 +70,33 @@
       '<div data-scan-review></div></div>' +
       '<footer class="scan__foot" hidden><p data-scan-summary></p>' +
       '<button type="button" class="btn btn--block" data-unreadable hidden>' + esc(T.scanResolve) + '</button><label class="scan__check"><input type="checkbox" data-scan-checked><span>' + esc(T.scanChecked) + '</span></label>' +
-      '<button type="button" class="btn btn--lit btn--block" data-scan-apply disabled>' + esc(T.scanApply) + '</button></footer>';
-    document.body.appendChild(dialog);
+      '<button type="button" class="btn btn--lit btn--block" data-scan-apply disabled>' + esc(tab ? T.cameraConfirm : T.scanApply) + '</button></footer>';
+    (options.host || document.body).appendChild(dialog);
     var $ = function (s) { return dialog.querySelector(s); };
     var status = $('.scan__status'), review = $('[data-scan-review]'), foot = $('.scan__foot');
+    function phase(mode) {
+      if (!tab) return;
+      dialog.dataset.phase = mode;
+      $('.capture').hidden = mode !== 'frame';
+      $('.capture__bar').hidden = mode === 'frame';
+      if ($('.capture__draft')) $('.capture__draft').hidden = mode !== 'frame';
+      $('[data-scan-compare]').lastChild.nodeValue = T.scanPhoto;
+      $('[data-camera-back] span').textContent = mode === 'photo' ? T.cameraRetake : T.cameraNew;
+      $('[data-scan-compare]').hidden = !photo || mode !== 'review';
+      $('.capture__privacy').hidden = mode !== 'photo';
+      $('[data-scan-photo]').hidden = !photo || mode !== 'photo';
+      $('[data-scan-photo]').open = mode === 'photo';
+      $('[data-scan-read]').hidden = mode !== 'photo';
+      $('.scan__paste').hidden = mode !== 'paste';
+      $('.scan__paste').open = mode === 'paste';
+      $('[data-scan-resume]').hidden = !rows.length || mode === 'review';
+      review.hidden = mode !== 'review'; foot.hidden = !rows.length || mode !== 'review';
+      if (mode !== 'frame' && camera) camera.pause();
+      compareScroll = null;
+      $('[data-scan-compare]').setAttribute('aria-pressed', 'false');
+      $('[data-scan-compare]').setAttribute('aria-label', T.scanPhoto);
+      if (mode !== 'review') g.scrollTo(0, 0);
+    }
     function say(text) { status.textContent = text; }
     function reveal(text) {
       say(text);
@@ -68,35 +111,55 @@
       generation++; if (controller) controller.abort(); controller = null;
       finishReading(); $('[data-scan-read]').disabled = !photo || !configured();
     }
+    function discardPhoto() {
+      photo = ''; compareScroll = null;
+      $('.scan__photo').removeAttribute('src');
+      $('[data-scan-photo]').open = false;
+      $('[data-scan-photo]').hidden = true;
+      $('[data-scan-compare]').hidden = true;
+      $('[data-scan-read]').disabled = true;
+    }
     function close() {
       if (closed) return; closed = true; cancelReading();
       photo = ''; rows = []; selected = [];
-      dialog.close(); dialog.remove(); g.removeEventListener('hashchange', close); g.removeEventListener('sortie:session-ended', close); g.removeEventListener('sortie:access-denied', close);
+      if (camera) camera.destroy();
+      if (!tab) dialog.close();
+      dialog.remove(); g.removeEventListener('hashchange', close); g.removeEventListener('sortie:session-ended', close); g.removeEventListener('sortie:access-denied', close);
       if (activeClose === close) activeClose = null;
-      if (originalFocus && originalFocus.isConnected) originalFocus.focus();
+      if (!tab && originalFocus && originalFocus.isConnected) originalFocus.focus();
     }
     activeClose = close;
-    g.addEventListener('hashchange', close); g.addEventListener('sortie:session-ended', close); g.addEventListener('sortie:access-denied', close);
+    if (!tab) g.addEventListener('hashchange', close);
+    g.addEventListener('sortie:session-ended', close); g.addEventListener('sortie:access-denied', close);
     dialog.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
-    $('[data-scan-close]').onclick = close;
+    if (!tab) $('[data-scan-close]').onclick = close;
     $('[data-scan-stop]').onclick = function () {
       cancelReading(); review.hidden = false; foot.hidden = !rows.length;
+      if (rows.length) { if (tab) discardPhoto(); phase('review'); }
       $('[data-scan-resume]').hidden = true;
       if (rows.length) summarize(true);
       say(T.scanStopped);
     };
     $('[data-scan-compare]').onclick = function () {
       if (compareScroll === null) {
-        compareScroll = dialog.scrollTop;
+        compareScroll = tab ? g.scrollY : dialog.scrollTop;
+        $('[data-scan-photo]').hidden = false;
         $('[data-scan-photo]').open = true;
         $('[data-scan-photo]').scrollIntoView({ block: 'start' });
-      } else { dialog.scrollTop = compareScroll; compareScroll = null; }
+      } else {
+        if (tab) { $('[data-scan-photo]').hidden = true; g.scrollTo(0, compareScroll); }
+        else dialog.scrollTop = compareScroll;
+        compareScroll = null;
+      }
+      if (tab) this.lastChild.nodeValue = compareScroll === null ? T.scanPhoto : T.scanBackToReview;
       this.setAttribute('aria-pressed', String(compareScroll !== null));
       this.setAttribute('aria-label', compareScroll === null ? T.scanPhoto : T.scanBackToReview);
     };
     $('[data-scan-resume]').onclick = function () {
+      // A newly selected original can be reattached to a restored review
+      // explicitly, without sending it for a second reading.
       review.hidden = false; foot.hidden = !rows.length; this.hidden = true;
-      summarize(true); say(T.scanResumed);
+      phase('review'); summarize(true); say(photo ? T.scanResumed : T.scanRestored);
       if (rows.length) review.querySelector('h3').scrollIntoView({ block: 'start' });
     };
     function selections() {
@@ -113,7 +176,7 @@
         if (!last || last.kind !== row.kind || last.heading !== (row.heading || '')) { last = { kind: row.kind, heading: row.heading || '', items: [] }; sections.push(last); }
         last.items.push({ text: selected[i].text, uncertain: row.uncertain, mark: row.mark });
       });
-      if (options.stash && !options.stash({ sections: sections, selections: selected, pastedText: $('#scanText').value })) say(T.saveFailedBody);
+      if (!restoring && options.stash && !options.stash({ sections: sections, selections: selected, pastedText: $('#scanText').value })) say(T.saveFailedBody);
     }
     function summarize(reset) {
       if (reset) $('[data-scan-checked]').checked = false;
@@ -174,35 +237,46 @@
       });
       foot.hidden = !rows.length;
       $('[data-scan-resume]').hidden = true;
+      if (rows.length) phase('review');
       say(rows.length ? T.scanReviewHint : T.scanEmpty);
       summarize(true);
       // Keep the phone keyboard closed until the cadet chooses a line to edit.
-      if (rows.length) { review.querySelector('h3').focus({ preventScroll: true }); review.querySelector('h3').scrollIntoView({ block: 'start' }); }
+      if (rows.length) {
+        review.querySelector('h3').focus({ preventScroll: true });
+        if (tab) g.scrollTo(0, 0);
+        else review.querySelector('h3').scrollIntoView({ block: 'start' });
+      }
     }
     review.addEventListener('input', function () { summarize(true); });
     review.addEventListener('change', function () { summarize(true); });
     $('[data-scan-checked]').onchange = function () { summarize(false); };
-    $('#scanFile').onchange = async function () {
+    $('#scanFile').onchange = function () {
       if (!this.files.length) return;
       var file = this.files[0]; this.value = '';
+      choose(file);
+    };
+    async function choose(file, frame) {
+      if (closed) return;
+      if (camera) camera.pause();
       cancelReading(); var run = generation;
       $('[data-scan-read]').textContent = T.scanRead;
-      photo = ''; $('[data-scan-read]').disabled = true;
+      discardPhoto();
       foot.hidden = true; review.hidden = true;
       $('[data-scan-resume]').hidden = !rows.length;
-      compareScroll = null; $('[data-scan-compare]').hidden = true;
       $('[data-scan-compare]').setAttribute('aria-pressed', 'false');
       $('[data-scan-compare]').setAttribute('aria-label', T.scanPhoto);
-      $('[data-scan-photo]').hidden = true; $('.scan__photo').removeAttribute('src');
-      say(T.scanPreparing);
+      phase('photo'); say(T.scanPreparing);
       try {
-        var data = await prepare(file);
+        var data = frame || await prepare(file);
         if (closed || run !== generation) return;
-        photo = data; $('.scan__photo').src = data; $('[data-scan-photo]').hidden = false; $('[data-scan-photo]').open = false;
-        $('[data-scan-compare]').hidden = false;
-        $('[data-scan-read]').disabled = !configured(); reveal(configured() ? T.scanReady : T.scanUnavailable);
-      } catch (err) { if (!closed && run === generation) say(errorText(err.message)); }
-    };
+        photo = data; $('.scan__photo').src = data; $('[data-scan-photo]').hidden = false; $('[data-scan-photo]').open = tab;
+        $('[data-scan-compare]').hidden = tab;
+        $('[data-scan-read]').disabled = !configured();
+        if (tab) say(''); else reveal(configured() ? T.scanReady : T.scanUnavailable);
+      } catch (err) {
+        if (!closed && run === generation) { phase('frame'); say(errorText(err.message)); }
+      }
+    }
     $('[data-scan-parse]').onclick = function () {
       cancelReading();
       try { review.hidden = false; show(C.parseText($('#scanText').value)); } catch (err) { say(errorText(err.message)); }
@@ -249,8 +323,26 @@
         options.apply(result.draft); close(); options.done(result.changes.length);
       } catch (err) { summarize(false); reveal(errorText(err.message)); }
     };
-    $('#scanText').oninput = stash;
-    dialog.showModal(); $('[data-scan-close]').focus();
+    $('#scanText').oninput = function () {
+      try { stash(); } catch (err) { say(errorText(err.message)); }
+    };
+    if (tab) {
+      camera = NotebookCamera.mount($('.capture'), {
+        gallery: $('#scanFile'), encode: encode, choose: choose,
+        capture: function (frame) { choose(null, frame); },
+        paste: function () {
+          phase('paste'); say(''); $('#scanText').focus();
+        }
+      });
+      $('[data-camera-back]').onclick = function () {
+        var from = dialog.dataset.phase;
+        cancelReading(); discardPhoto(); say(''); phase('frame');
+        if (from === 'photo' || from === 'review') camera.start();
+      };
+      phase('frame');
+    } else {
+      dialog.showModal(); $('[data-scan-close]').focus();
+    }
     if (restoredReview) {
       try {
         $('#scanText').value = String(restoredReview.pastedText || '').slice(0, 40000);
@@ -264,7 +356,11 @@
         });
         summarize(true); say(T.scanRestored);
       } catch (err) { say(T.scanResultError); }
+      if (!rows.length && $('#scanText').value) phase('paste');
     }
+    restoring = false;
+    if (tab && options.autoStart && dialog.dataset.phase === 'frame') camera.start();
+    return close;
   }
   g.NotebookImport = { open: open, configured: configured, prepare: prepare };
 })(window);

@@ -37,9 +37,9 @@ function check(condition,label) { assert.ok(condition,label); console.log('PASS 
  check(restored.S.get('ok').answers.q_self_grade==='7.9' && restored.S.get('new').answers.q_departure===time,'new fields round-trip through JSON');
  b=await browser();
  await b.ev("Store.setCourse('mitkadem'); Store.set('installDismissed',true); Store.set('startDismissed',true); NOTEBOOK_IMPORT_CONFIG.endpoint='https://sortie-notebook-reader.yzgershon.workers.dev/readNotebook';");
- await b.click('#tabbar [href="#/next"]');await b.until("!!document.querySelector('#nextFlight')");
+ await b.route('next','#nextFlight');
  check(await b.ev("document.querySelector('#view').textContent.includes(T.agendaEmpty)&&!!document.querySelector('[data-alerts]')&&!document.querySelector('[data-timer]')"),'empty Next flight offers setup and opt-in without inventing a time');
- await b.click('[data-quickscan]');await b.until("!!document.querySelector('.scan[open]')");
+ await b.click('[data-quickscan]');await b.until("!!document.querySelector('#cameraTab video')");
  await b.ev("(async()=>{let c=document.createElement('canvas'),dt=new DataTransfer();dt.items.add(new File([await new Promise(r=>c.toBlob(r))],'test.png',{type:'image/png'}));let el=document.querySelector('#scanFile');el.files=dt.files;el.dispatchEvent(new Event('change'));})()");
  await b.until("!document.querySelector('[data-scan-read]').disabled");
  await b.ev("window.calls=0;Cloud.notebookToken=async()=>{throw Error('SIGN_IN')}; window.fetch=async()=>{calls++;throw Error('unexpected')}");
@@ -53,7 +53,7 @@ function check(condition,label) { assert.ok(condition,label); console.log('PASS 
  check(await b.ev("document.querySelector('[data-scan-apply]').disabled && !!document.querySelector('.scan__uncertain')"),'review stays mandatory and uncertainty visible');
  await b.click('[data-scan-checked]');await b.click('[data-scan-apply]');
  check(await b.ev("Store.count()===0&&Store.readDraft().answers.q_goals.every(g=>g.status==='open')&&Store.readDraft().answers.q_goals.length===3"),'all three goals applied to draft only, ungraded');
- await b.type('#f_q_instructor','מדריך לדוגמה');
+ await b.until("!!document.querySelector('#formRoot')");await b.type('#f_q_instructor','מדריך לדוגמה');
  const next=await b.ev("(()=>{const t=new Date(Date.now()+110*60000); return [Store.todayISO(t),Departure.format(t)]})()");
  await b.type('#f_date',next[0]);await b.type('[data-departure]',next[1]);await b.type('#f_q_subject','טיסת הדגמה');
  await b.click('[data-save]');await b.until("!!document.querySelector('[data-timer]')");
@@ -66,7 +66,7 @@ function check(condition,label) { assert.ok(condition,label); console.log('PASS 
  await b.click('[aria-controls=departureAlerts]');
  check(await b.ev("document.querySelector('#departureAlerts').hidden&&!!document.querySelector('.departure a[href^=\"#/brief/\"]')&&!!document.querySelector('.departure a[href^=\"#/flight/\"]')"),'view and edit remain available with reminders closed');
  const id=await b.ev('Store.all()[0].id');
- await b.click('#tabbar [href="#/next"]');await b.until("!!document.querySelector('#nextFlight [data-timer]')");
+ await b.route('next','#nextFlight [data-timer]');
  check(await b.ev("document.querySelectorAll('#nextFlight .departure ul li').length===3&&document.querySelector('#nextFlight').textContent.includes('מדריך לדוגמה')&&document.querySelectorAll('[data-step-at]').length===3"),'Next flight includes the three milestones, goals and instructor');
  const timer=await b.ev("document.querySelector('[data-timer]').textContent");
  await b.until("document.querySelector('[data-timer]').textContent!=="+JSON.stringify(timer));

@@ -324,7 +324,7 @@ a.report-context { min-height: 44px; display: flex; align-items: center; color: 
 .cloud-flight__body p[dir="auto"] { unicode-bidi: plaintext; text-align: start; }
 
 /* Next saved brief. A single clock and a local time for each milestone. */
-.tab[href="#/next"] { container-type: inline-size; }
+.tab[href="#/scan"] { container-type: inline-size; }
 .tab__short { display: none; }
 @container (max-width: 5.6em) {
   .tab__long { display: none; }

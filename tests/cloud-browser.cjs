@@ -97,7 +97,7 @@ window.FirebaseAdapter=function(){return {
  await b.shot('instructor-cloud-mobile');
  await b.route('cloud/instructor','[data-cloud-signout]');
  check('instructor connection panel stays English with sign-out',await b.ev("document.documentElement.lang==='en'&&document.querySelector('.cloud-panel h1').textContent==='Account and connection'&&document.querySelector('[data-cloud-signout]').textContent==='Sign out'&&document.querySelector('#tabbar').hidden"));
- await b.route('home','[href="#/progress"]');
+ await b.route('home','.journal-overview');
  check('returning to cadet screens restores Hebrew RTL',await b.ev("document.documentElement.lang==='he'&&document.documentElement.dir==='rtl'&&document.querySelector('#skipContent').textContent===T.skipContent&&!document.querySelector('#tabbar').hidden"));
  check('instructor retains the top-bar sharing shortcut',await b.ev("document.querySelector('#topbar a[href=\"#/cloud\"]').checkVisibility()"));
  check('instructor viewing does not change local data',await b.ev("JSON.stringify({flights:Store.all(),settings:Store.settings(),workspace:Workspace.all(),draft:Store.readDraft()})")===before);
@@ -107,7 +107,7 @@ window.FirebaseAdapter=function(){return {
  check('cadet identity hides the top-bar shortcut without navigation',await b.ev("!document.querySelector('#topbar a[href=\"#/cloud\"]').checkVisibility()"));
  for(const course of ['rishoni','mitkadem']){
   await b.ev(`Store.setCourse(${JSON.stringify(course)})`);
-  await b.route('home','[href="#/progress"]');await b.route('settings','#questionEditor');
+  await b.route('home','.journal-overview');await b.route('settings','#questionEditor');
   check(course+' cadet sees neither sharing nor dashboard settings',await b.ev("!Array.from(document.querySelectorAll('a[href=\"#/cloud\"],[data-act=\"cloud\"],[data-act=\"instructor\"]')).some(el=>el.checkVisibility())"));
  }
  await b.route('cloud','.cloud-panel');

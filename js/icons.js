@@ -4,6 +4,10 @@
   'use strict';
 
   var P = {
+    camera:     '<path d="M3.5 6.5h3.3l1.8-3h6.8l1.8 3h3.3a1.5 1.5 0 0 1 1.5 1.5v10.5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a1.5 1.5 0 0 1 1.5-1.5Z"/><circle cx="12" cy="13" r="4"/><path d="M18.5 9.5h.01"/>',
+    gallery:    '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 19 5-5 3 3 5-6 4 4"/>',
+    clipboard:  '<path d="M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 12h8m-8 4h5"/><rect x="8" y="2" width="8" height="5" rx="2"/>',
+    torch:      '<path d="m14 2-11 12h8l-1 8 11-12h-8l1-8Z"/>',
     takeoff:    '<path d="M2 20h20M4 14l-2-4 2-.7 3 2 4-1.6-5-5 2.5-1 7 4.3 4.1-1.6a1.8 1.8 0 0 1 1.3 3.4L7 15.2 4 14Z"/>',
     pilot:      '<circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/>',
     team:       '<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 5a3.5 3.5 0 0 1 0 6.5m2 3a5 5 0 0 1 4 5"/>',

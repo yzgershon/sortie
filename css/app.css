@@ -594,18 +594,8 @@ input[type="date"].input { min-width: 0; }
 .flightcard__mins { margin-inline-start: auto; font-size: var(--t-12); font-weight: 600; color: var(--card-mid); white-space: nowrap; }
 .flightcard__meta { font-size: var(--t-11); color: var(--card-mid); line-height: 1.5; }
 .flightcard__trail { margin: 0 -8px; color: var(--card-fg); }
-.flightcard__course { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px; padding: 8px 12px;
-  border-radius: 14px; background: rgba(6,14,32,.24); border: 1px solid rgba(255,255,255,.16); color: var(--card-fg); }
-[data-theme="calm"] .flightcard__course { background: var(--face); border-color: var(--rule); }
-.flightcard__ck { font-size: var(--t-12); font-weight: 600; white-space: nowrap; display: grid; gap: 1px; }
-.flightcard__ck small { font-size: var(--t-10); font-weight: 600; color: var(--card-mid); }
 .course-clock__line { display: flex; align-items: center; gap: 6px; }
 .course-clock__line svg { width: 14px; height: 14px; flex: none; color: var(--cyan); }
-.flightcard__bar { flex: 1; min-width: 36px; height: 6px; border-radius: var(--r-full); background: rgba(255,255,255,.18); overflow: hidden; }
-.flightcard__bar i { display: block; height: 100%; width: var(--p); border-radius: inherit; background: currentColor; box-shadow: 0 0 10px rgba(255,255,255,.8); }
-.flightcard__course strong { font: 700 var(--t-17)/1 var(--font-mono); }
-.flightcard__course strong small { font-size: var(--t-11); margin-inline-start: 1px; }
-.flightcard__course > svg { width: 16px; height: 16px; opacity: .8; flex: none; }
 
 /* the contrail (Visuals.contrail): colours follow the card's text */
 .contrail { display: block; width: 100%; height: auto; overflow: visible; }
@@ -630,13 +620,22 @@ input[type="date"].input { min-width: 0; }
 
 /* ---- the three readouts ------------------------------------------------ */
 .readouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.readouts--tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-/* three across while they fit, two and one when the screen is narrow or the
-   text is large */
 .journal-overview { container-type: inline-size; }
-@container (max-width: 19.5rem) {
-  .readouts--tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .readouts--tiles > .readout:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.readouts--tiles {
+  grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0; padding: 12px 0;
+  background: var(--face); border: 1px solid var(--rule); border-radius: var(--r-md); box-shadow: var(--card-elev);
+}
+.readouts--tiles .readout { gap: 3px; justify-items: center; text-align: center; padding: 0 4px; border: 0; border-radius: 0; box-shadow: none; background: none; }
+.readouts--tiles .readout + .readout { border-inline-start: 1px solid var(--rule-2); }
+.readouts--tiles .readout__k { gap: 5px; justify-content: center; font-size: var(--t-11); line-height: 1.35; }
+.readouts--tiles .readout__k svg { width: 16px; height: 16px; flex: none; color: var(--tone, var(--cyan)); }
+.readouts--tiles .readout__v { text-align: center; font-size: 1.375rem; }
+.readouts--tiles .readout__s { color: var(--fg-mid); }
+@container (max-width: 17rem) {
+  .readouts--tiles { grid-template-columns: minmax(0,1fr); padding: 0; }
+  .readouts--tiles .readout { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+  .readouts--tiles .readout + .readout { border-inline-start: 0; border-top: 1px solid var(--rule); }
+  .readouts--tiles .readout__v { margin-inline-end: auto; }
 }
 .readout { position: relative; display: grid; gap: 6px; align-content: start; min-width: 0; padding: 12px;
   border-radius: var(--r-md); background: var(--face); border: 1px solid var(--rule); box-shadow: var(--card-elev); }
@@ -645,7 +644,6 @@ input[type="date"].input { min-width: 0; }
 .readout__ic { position: relative; flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
   background: color-mix(in srgb, var(--tone, var(--cyan)) 16%, transparent); color: var(--tone, var(--cyan)); }
 .readout__ic > svg:first-child { width: 15px; height: 15px; }
-.readouts--tiles .readout__k { flex-direction: column; align-items: flex-start; gap: 8px; font-size: var(--t-11); line-height: 1.35; }
 .readout__v { font: 700 1.625rem/1.1 var(--font-mono); letter-spacing: -.03em; direction: ltr; text-align: start;
   color: var(--fg); overflow-wrap: anywhere; }
 .readout__v small { font-size: var(--t-12); font-weight: 600; color: var(--fg-dim); letter-spacing: 0; margin-inline-start: 1px; }
@@ -655,13 +653,6 @@ input[type="date"].input { min-width: 0; }
 .readout--amber { --tone: var(--amber); }
 .readout--green { --tone: var(--green); }
 .readout--mag   { --tone: var(--magenta); }
-/* a share drawn as a gauge around the icon */
-.ring { position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); transform: rotate(-90deg); overflow: visible; pointer-events: none; }
-.ring__track { fill: none; stroke: var(--rule-2); stroke-width: 2.2; }
-.ring__fill { fill: none; stroke: var(--tone, var(--cyan)); stroke-width: 2.6; stroke-linecap: round;
-  stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--p)); filter: drop-shadow(0 0 3px var(--tone, var(--cyan))); }
-[data-theme="calm"] .ring__fill { filter: none; }
-
 /* ---- altimeter drums (odo() in app.js) --------------------------------- */
 .odo { display: inline-flex; direction: ltr; font-variant-numeric: tabular-nums; }
 .odo__d { position: relative; display: inline-block; height: 1.05em; line-height: 1.05em; overflow: hidden; -webkit-text-fill-color: transparent; }
@@ -1521,9 +1512,6 @@ body[data-route="brief"] .toaster, body[data-route="debrief"] .toaster, body[dat
 @keyframes gridScan { from { opacity: 0; transform: translateY(-40%); } to { opacity: 1; transform: none; } }
 .is-entering .odo__d::before { animation: odoRoll calc(1500ms - var(--k) * 150ms) var(--e-out) .15s both; }
 @keyframes odoRoll { from { transform: translateY(0); } }
-.is-entering .ring__fill { animation: ringIn 1.4s var(--e-out) .25s both; }
-@keyframes ringIn { from { stroke-dashoffset: 100; } }
-.is-entering .flightcard__bar i { animation: barGrow 1.3s var(--e-out) .5s both; }
 @keyframes barGrow { from { width: 0; } }
 .is-entering .qa__b { animation: qaIn .6s var(--e-spring) both; }
 .is-entering .qa__b:nth-child(2) { animation-delay: 60ms; }
@@ -1537,7 +1525,7 @@ body[data-route="brief"] .toaster, body[data-route="debrief"] .toaster, body[dat
 @keyframes rowIn { from { opacity: 0; transform: translateY(12px); } }
 
 /* a ripple where the finger lands (js/motion.js) */
-.btn, .qa__b, .weekbtn, .opt, .pilot-focus, .waitmore__r, .flightcard__course, .pilot-avatar { position: relative; }
+.btn, .qa__b, .weekbtn, .opt, .pilot-focus, .waitmore__r, .pilot-avatar { position: relative; }
 .fx-ripple { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .fx-ripple i { position: absolute; border-radius: 50%; background: currentColor; opacity: .2; transform: scale(0); animation: ripple .65s var(--e-out) forwards; }
 @keyframes ripple { to { transform: scale(1); opacity: 0; } }

@@ -65,7 +65,12 @@ async function update(){return b.ev(`(async()=>{const r=await navigator.serviceW
  await b.route('next','#nextFlight');
  await b.click('#nextFlight [href="#/notebook"]');await b.until("!!document.querySelector('[data-newnote]')");
  check('original notebook is reachable from Next flight offline',await b.ev("document.querySelector('#noteRows').textContent.includes('מחברת פרטית')")&&await b.ev(snapshot)===before);
- await b.click('#tabbar [href="#/next"]');await b.until("!!document.querySelector('#nextFlight')");
+ await b.route('scan','#cameraTab');
+ check('camera tab available offline without requesting a stream on reload',await b.ev("!document.querySelector('#cameraTab video').srcObject && document.querySelector('[data-paste]').checkVisibility() && !!document.querySelector('.capture__draft')"));
+ await b.click('[data-paste]');await b.type('#scanText','יעדים:\nיעד מהמחברת');await b.click('[data-scan-parse]');
+ await b.click('[data-scan-checked]');await b.click('[data-scan-apply]');await b.until("!!document.querySelector('[data-q=q_subject]')");
+ check('offline camera-tab review preserves old draft, incomplete input and journal',await b.ev("Store.readDraft().answers.q_goals.some(g=>g.text==='יעד מהמחברת') && document.querySelector('[data-goalinput=q_goals]').value==='עוד לא לחצתי הוספה' && document.querySelector('[data-q=q_subject]').value==='טיוטה בזמן עדכון'") && await b.ev(snapshot)===before);
+ await b.route('next','#nextFlight');
  await b.click('#nextFlight [href="#/brief"]');await b.until("!!document.querySelector('[data-q=q_subject]')");
  check('resuming an upgraded draft from Next flight preserves the edits',await b.ev("document.querySelector('[data-q=q_subject]').value==='טיוטה בזמן עדכון'&&Store.readDraft().answers.q_safety_b==='תוספת לבדיקה'"));
  check('upgrade notice waits while editing and on Next flight',await b.ev("!document.querySelector('#sheet').open && Store.settings().releaseSeen!=='v31'"));

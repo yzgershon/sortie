@@ -34,7 +34,7 @@ function contrast(a,b){
  await b.click('.syllabus-section summary');await b.click('.syllabus-section[open] [data-syl]');await check('opening a flight keeps its section expanded','!!document.querySelector(".syllabus-section[open] .sylrow.is-open")');
  await b.route('log','#q');await b.type('#q','nothing matches');await check('active filters can be cleared with one action','!document.querySelector("[data-clearfilters]").hidden');await b.click('[data-clearfilters]');await check('clearing filters restores flights','document.querySelectorAll("#logResults .frow").length',5);
  await b.click('[data-topact=sel]');await check('selection toolbar does not overlap bottom tabs','document.querySelector("#tabbar").hidden');await b.click('[data-topact=done]');
- const routes=[['home','#view'],['next','#nextFlight'],['brief','[data-save]'],['debrief/ui-5','[data-save]'],['log','#q'],['flight/ui-1','[data-copy]'],['trends','[data-tlf]'],['settings','[data-theme-set]'],['summary','[data-copydoc]'],['syllabus','#sq'],['notebook','#noteSearch'],['notebook/'+await b.ev('Workspace.all().notes[0].id'),'#noteBody'],['progress','[data-shareprogress]'],['feedback','#feedbackMessage'],['recovery','[data-fullbackup]'],['whatsnew','[data-understood]'],['profile','#pilotName']];
+ const routes=[['home','#view'],['next','#nextFlight'],['scan','#cameraTab'],['brief','[data-save]'],['debrief/ui-5','[data-save]'],['log','#q'],['flight/ui-1','[data-copy]'],['trends','[data-tlf]'],['settings','[data-theme-set]'],['summary','[data-copydoc]'],['syllabus','#sq'],['notebook','#noteSearch'],['notebook/'+await b.ev('Workspace.all().notes[0].id'),'#noteBody'],['progress','[data-shareprogress]'],['feedback','#feedbackMessage'],['recovery','[data-fullbackup]'],['whatsnew','[data-understood]'],['profile','#pilotName']];
  await b.ev("sessionStorage.setItem('sortie:sel',JSON.stringify({'ui-1':true}));window.beforeReload=1");await b.send('Page.reload');await b.until('typeof beforeReload==="undefined"&&!!document.querySelector("#app:not([hidden])")');
  for(const theme of ['dark','light','calm']){
   await b.route('settings','[data-theme-set]');await b.click('[data-theme-set='+theme+']');
@@ -48,7 +48,7 @@ function contrast(a,b){
     if(state.overflow||state.unlabeled.length){await b.shot('frontend-failure');throw Error(theme+' '+size.width+'/'+size.font+' '+route+' '+JSON.stringify(state));}
     if(size.width===390)await b.shot('frontend-'+theme+'-'+(route.includes('/ui-')?route.split('/')[0]:route.startsWith('notebook/')?'note-editor':route));
    }
-   pass(theme+' '+size.width+'px/'+size.font+'px text: all 16 screens fit and actions are labeled');
+   pass(theme+' '+size.width+'px/'+size.font+'px text: all '+routes.length+' screens fit and actions are labeled');
   }
  }
  await b.ev("document.documentElement.style.fontSize='16px'");await b.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});

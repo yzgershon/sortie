@@ -80,7 +80,7 @@ const released=(file,data)=>path.relative(root,file).replace(/\\/g,'/')==='js/ap
  await b.route('progress','[data-shareprogress]');
  ok('ראשוני shows its end date with a countdown on the progress screen',await b.ev("(()=>{const c=document.querySelector('.course-clock');return c?[+c.dataset.courseclock,c.textContent.includes('10 בדצמבר')]:null;})()"),[expectDays,true]);
  await b.route('home','#view');
- ok('and on the home flight card',await b.ev("+document.querySelector('.flightcard__course [data-courseclock]').dataset.courseclock"),expectDays);
+ ok('Home omits the route shortcut and course clock',await b.ev("document.querySelectorAll('#view [href=\"#/progress\"],#view [data-courseclock]').length"),0);
  await b.ev("Store.setCourse('mitkadem')");
  await b.route('progress','[data-shareprogress]');
  ok('a course without an announced end date shows no date at all',await b.ev("!document.querySelector('.course-clock')"),true);

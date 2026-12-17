@@ -2,9 +2,13 @@
 
 Hebrew, right-to-left flight briefing and debriefing PWA for two training courses: ראשוני and מתקדם. Plain HTML, CSS and JavaScript, with on-device storage. Works in Android Chrome and iOS Safari; it can be installed to the home screen.
 
-## v35 Next flight, Settings and app icon
+## v35 Home, camera, Settings and app icon
 
-Home and the schedule tab show the next saved flight and its instructor beside a countdown. The timeline highlights the next of three local times, with a separate countdown to the upcoming preparation step. Select the goal count or bell to expand those details. The brief and its editor remain accessible directly.
+**צילום תדריך** in the bottom bar opens a live viewfinder with a preference for the rear camera. Use the shutter, choose a picture from **גלריה**, or paste text with **הדבקה**. If the browser cannot use live video, the device camera and gallery remain available. Leaving the tab or backgrounding Sortie stops capture.
+
+Review the picture before choosing **קריאת התמונה**. Only that action sends the photo to the configured reader. Compare the result with the page, correct the lines and confirm the fields. The regular brief editor opens with the approved text in the current draft. Saving the flight remains a separate step. The photo stays out of drafts and backups.
+
+Home combines flights, goals and the course metric into a single row. Course progress is available under **מגמות**. Home and existing reminder links show the next saved flight and its instructor beside a countdown. The timeline highlights the next of three local times, with a separate countdown to the upcoming preparation step. Select the goal count or bell to expand those details. The brief and its editor remain accessible directly.
 
 Account sync and flight reminders are at the top of **הגדרות**. Open **תזכורות לטיסה** to enable alerts or change the Lock Screen details. **טיסות והכשרה** groups the course, hours, question editor and syllabus. **מראה** previews the four themes and includes Home customization. Backup, recovery and PIN options are under **נתונים ופרטיות**.
 
@@ -30,7 +34,7 @@ Sortie stays browser-only on Android and iPhone. A timed Web Push wakes the inst
 
 ## v29
 
-Open photo import from Home or הטיסה הבאה. The new tab replaces the notebook shortcut and keeps a link to all existing pages. A single יעדים heading groups a list in a brief. Check the transcription and correct or skip any unreadable spans before applying. Photos are sent only after a deliberate read. See [the v29 review](V29-REVIEW.md) for test evidence and release prerequisites.
+Open photo import from Home or **צילום תדריך**. Existing links to הטיסה הבאה still work. A single יעדים heading groups a list in a brief. Check the transcription and correct or skip any unreadable spans before applying. Photos are sent only after a deliberate read. See [the v29 review](V29-REVIEW.md) for test evidence and release prerequisites.
 
 Both courses support an optional local departure time (שעת המראה). Saving a future brief places a countdown on Home and הטיסה הבאה. Opt-in Web Push reminders are scheduled 90 and 60 minutes before departure. In מתקדם, optional self-assessment (ציון עצמי) replaces the solo question and weekly tile. Switch courses under הגדרות when progressing to the next course. Previous answers stay with the recorded course.
 
@@ -40,7 +44,7 @@ Both courses support an optional local departure time (שעת המראה). Savin
 - Debrief the same flight: enter minutes, assess goals, write exercise notes and set next-flight goals.
 - Goals carry forward within their course/category context. Editing an older debrief preserves newer work.
 - Search/filter flights; review trends and goal history. Prepare an instructor report for this week, last week, a date/course range or manually selected flights. Preview the exact short/full report, optionally include your name/callsign, export a document, copy rich text or use Print/Save as PDF.
-- Open the notebook from הטיסה הבאה or either flight form, organize pages into folders, set priorities, pin important pages and search.
+- Open the notebook from either flight form, organize pages into folders, set priorities, pin important pages and search.
 - See recorded syllabus coverage by course/section, add personal milestones, and preview an image before sharing it.
 - Customize questions while retaining definitions needed to read historical answers.
 - Personalize the journal with an optional name, callsign and current focus. Home puts unfinished work before statistics and course coverage.

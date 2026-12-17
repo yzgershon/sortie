@@ -2,6 +2,15 @@
 
 Updated 2026-12-17. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v35 camera and compact Home, December 17
+
+Local only on `feature/v35-compact-flight`, following the countdown and Settings preview at 8f0face. Keep both sites on v34 pending explicit approval. The deployment artifacts still use v35 with the existing announcement marker. No reader, auth, notification schedule, schema or access changes.
+
+- **צילום תדריך** replaces the schedule tab. The Home shortcut also opens `#/scan`. Reminder clicks and old links still use `#/next`. Course progress remains in Trends. Home shows three metrics in a shared row. Using the same sample and default text at 338 CSS pixels wide, that row measured 93 pixels instead of 280. The 390-pixel layout went from 158 to 93.
+- Opening the tab by tapping requests only video, preferring a rear camera. Direct links start on standby. Retaking, permission retry, gallery and local paste are built into the tab. Explicit Read sends only the photo. Confirmed text continues into the normal brief editor for a separate Save. The original image stays out of stored drafts. The notebook and existing in-form photo review remain accessible.
+- Local checks include `node tools/test.cjs` (33 suites in dev/camera35-final.log), `node tests/notebook-upgrade.cjs --v34` (21 checks in dev/camera35-upgrade.log), and `node tools/stage-hosting.cjs`. Chrome uses a synthetic camera, offline profiles and a stub reader. No paid request or private image was used. Verify physical iOS and Android camera orientation, focus, torch support and actual handwriting separately.
+- `node dev/preview-camera.cjs` generates the isolated sidebar demo under C:/Dev/artifacts/sortie-v35-camera with sample records, manual camera start and external integrations disabled. Never deploy this demo. The earlier countdown demo below is superseded.
+
 ## v35 compact countdown, Settings and course emblem, December 17
 
 Local preview branch `feature/v35-compact-flight` based on v34 ed48568. Publication was not approved for this revision. Keep both live sites on v34 unless Yish requests publication. No membership, backend, push schedule, data model, or announcement marker changes.

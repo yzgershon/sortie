@@ -47,7 +47,7 @@
 
   /* ---------------------------------------------------------- the ripple */
 
-  var RIPPLE = '.btn, .qa__b, .frow, .item, .weekbtn, .opt, .pilot-focus, .draft-row, .waitmore__r, .flightcard__course, .key, .tab__ic, .pilot-avatar, .course';
+  var RIPPLE = '.btn, .qa__b, .frow, .item, .weekbtn, .opt, .pilot-focus, .draft-row, .waitmore__r, .key, .tab__ic, .pilot-avatar, .course';
   function ripple(e) {
     if (reduced() || (e.button && e.button !== 0)) return;
     var t = e.target && e.target.closest ? e.target.closest('.tab') : null;

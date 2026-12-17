@@ -93,7 +93,7 @@ const copy=`CloudCore.canonical({flights:Store.all(),draft:Store.readDraft(),pro
   await phone.ev("Workspace.saveNote({id:'note',body:'updated note'})");
   await site.until("Workspace.note('note').body==='updated note'");
   check('private note updates leave the instructor dashboard open',await site.ev("document.body.dataset.route==='instructor'&&!!document.querySelector('.cloud-cadet')"));
-  await site.route('home','[href="#/progress"]');await reload(site);
+  await site.route('home','.journal-overview');await reload(site);
   check('restored instructor history persists on reload',await site.ev("Store.count()===2&&Store.get('log/א').answers.q_subject==='AW 4'&&Workspace.note('note').body==='updated note'"));
   check('neither origin raised a browser exception',!site.errors.length&&!phone.errors.length);
   console.log(checks+' instructor account upgrade checks passed');
