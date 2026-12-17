@@ -2,6 +2,14 @@
 
 Updated 2026-12-17. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v32 two-way account synchronization, December 17
+
+Both hosts must serve v32 together. The popup acknowledgment remains v31. The instructor dashboard reads the same saved training projection as before. Account recovery requires only the same enrolled Google UID. The new site receives existing current training from Firebase. For work stored only on the original device, open that original Home Screen app or browser online, wait under הגדרות → סנכרון החשבון for all records to sync, then check the new installation before removing anything. Keep independent JSON backups. PIN and notification setup stay local.
+
+Firestore rules for the separate owner-only items and immutable revisions were published and verified against the exact rules source. Do not revert these rules when rolling back the shell. No migration job or administrative rewrite of records is needed. See CLOUD-SETUP.md and README.md. The real SDK tests use a synthetic UID with local Firebase emulators and two separate Chrome profiles. They do not establish an individual cadet's transfer or phone acceptance.
+
+Local evidence in ignored dev/ includes sync-rules-deploy.log, sync-emulation7.log, sync-tests2.log and sync-upgrade31.log. The last authentication guard also protects prior ownership when a damaged local record requires export. Recheck live hashes and each Google callback after publishing to both hosts.
+
 ## tachkir.com domain, December 17
 
 The new address is https://tachkir.com/ via Firebase Hosting on sortie-7900c. Namecheap BasicDNS points the apex to Firebase and www to sortie-7900c.web.app. Firebase redirects www to the apex. Keep the hosting-site TXT and mail records. Keep the original GitHub Pages address available for existing installs and local data. See README.md for the two publication steps, including roster-only maintenance, and the optional backup transfer.

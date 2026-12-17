@@ -67,6 +67,9 @@ function fixture(){
  restored.failure={code:'permission-denied'};assert.equal((await restored.g.Auth.resolve()).state,'denied');check('explicit server denial never falls back to offline receipt',()=>{assert.equal(restored.mem['sortie:verified-access'],undefined);restored.preserved();});
  restored.g.navigator.onLine=false;assert.equal((await restored.g.Auth.resolve()).state,'needed');check('revoked receipt cannot reopen offline',()=>restored.preserved());
  const wrong=fixture();wrong.session();wrong.mem['sortie:verified-access']=JSON.stringify({uid:'other',email:'cadet@example.test',at:Date.now()});wrong.g.navigator.onLine=false;assert.equal((await wrong.g.Auth.resolve()).state,'needed');check('offline receipt bound to exact UID',()=>wrong.preserved());
+ const damage=fixture();damage.session();damage.g.Store={count:()=>0,drafts:()=>({}),nextGoals:()=>[],privateItems:()=>[],accountData:()=>{throw Error('RECOVERY_REQUIRED');}};
+ assert.equal((await damage.g.Auth.resolve()).state,'ok');
+ check('damaged data remains bound to its prior owner for recovery',()=>assert.equal(JSON.parse(damage.mem['sortie:cloud-local-owner']),'cadet@example.test'));
  const storage=fixture();storage.storageFailure=true;check('unwritable nonce stops navigation',()=>assert.throws(()=>storage.g.Auth.authUrl()));
  const random=fixture();random.g.crypto={};check('secure randomness cannot fall back to Math.random',()=>assert.throws(()=>random.g.Auth.authUrl()));
  console.log(checks+' cloud authentication checks passed');

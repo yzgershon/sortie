@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v31';   // keep in step with VERSION in sw.js
+  var BUILD = 'v32';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
   var ANNOUNCEMENT = 'v31';
 
@@ -679,6 +679,11 @@
         '</section>';
     }
 
+    if (global.Cloud && Cloud.enabled() && !all.length) {
+      var phase = Cloud.status().phase;
+      h += '<p class="fineprint" role="status" data-initial-sync' + (['connecting','unlinked','syncing','error','offline'].includes(phase) ? '' : ' hidden') +
+        '>' + esc(T.cloudStates[phase] || '') + '</p>';
+    }
     h += overview + (shown('quick') ? quick : '');
 
     /* Nothing waiting: the next step is the brief in progress, or a new one. */
@@ -2869,6 +2874,8 @@
       '<section class="stack"><h2 class="h-sect">' + esc(T.trainingTools) + '</h2><div class="group">' + item('notebook', T.notebookTitle, T.onDeviceOnly, 'notebook') +
         item('trending', T.courseProgress, T.progressSub, 'progress') + item('pencil', T.feedback, T.feedbackSub, 'feedback') +
         item('flag', T.whatsNew, BUILD, 'whatsnew') + '</div></section>' +
+      (global.Cloud && Cloud.enabled() ? '<div class="group" data-account-sync' + (Cloud.status().role === 'cadet' ? '' : ' hidden') + '>' +
+        item('layers', T.accountSync, T.cloudStates[Cloud.status().phase] || T.cloudStates.connecting, 'account-sync') + '</div>' : '') +
       (global.Cloud && Cloud.enabled() ? '<section class="stack" data-instructor-only' + (instructorToolsVisible() ? '' : ' hidden') + '><h2 class="h-sect">' + esc(T.cloudTitle) + '</h2><div class="group">' +
         item('layers', T.cloudTitle, T.cloudScope, 'cloud') +
         item('layers', T.instructorTitle, T.instructorSub, 'instructor') + '</div></section>' : '') +
@@ -3012,6 +3019,7 @@
 
     on(viewEl, '[data-act]', 'click', function (e) {
       var a = e.currentTarget.dataset.act;
+      if (a === 'account-sync') { go('cloud'); return; }
       if (['notebook', 'progress', 'feedback', 'whatsnew', 'recovery', 'profile', 'cloud', 'instructor'].indexOf(a) !== -1) { go(a); return; }
       if (a === 'export-csv') {
         if (!Store.count()) return toast(T.noFlights, 'alert');
@@ -3559,10 +3567,40 @@
     toasterEl = document.getElementById('toaster');
     sheetEl = document.getElementById('sheet');
     lockEl = document.getElementById('lockScreen');
+    var warnedConflict = false;
     // Membership resolves asynchronously. Update only these controls so a
     // connection change never resets the screen or an unsaved settings field.
     global.addEventListener('sortie:cloud-status', function () {
       $$('[data-instructor-only]').forEach(function (el) { el.hidden = !instructorToolsVisible(); });
+      var sync = $('[data-account-sync]'), state = Cloud.status();
+      var initial = $('[data-initial-sync]');
+      if (initial) {
+        initial.hidden = !['connecting','unlinked','syncing','error','offline'].includes(state.phase);
+        initial.textContent = T.cloudStates[state.phase] || '';
+      }
+      if (sync) {
+        sync.hidden = state.role !== 'cadet';
+        $('.item__s',sync).textContent = T.cloudStates[state.phase] || T.cloudStates.connecting;
+      }
+      if (state.phase === 'conflict' && !warnedConflict && !appEl.hidden && lockEl.hidden && route && route.name !== 'cloud') {
+        warnedConflict = true;
+        toast(T.cloudConflicts,'alert',{label:T.accountSync,run:function () { go('cloud'); }});
+      }
+    });
+    global.accountEditing = function () {
+      return !!(formFlush || logSelect || (route && ['brief','debrief','profile','feedback'].includes(route.name)) ||
+        viewEl.querySelector('.notebook--editor') || (sheetEl.open && !sheetEl.querySelector('[data-release-close]')) ||
+        (global.Tour && Tour.active()));
+    };
+    sheetEl.addEventListener('close', function () { global.dispatchEvent(new CustomEvent('sortie:editor-closed')); });
+    global.addEventListener('sortie:account-restored', function () {
+      applyTheme();
+      if (!route || appEl.hidden || !lockEl.hidden || global.accountEditing() ||
+          !document.getElementById('authGate').hidden || route.name === 'cloud') return;
+      // A delayed download must never clear an input the cadet is using.
+      if (viewEl.querySelector('input:focus,textarea:focus,[contenteditable]:focus') ||
+          ($('#newGoal',viewEl) && $('#newGoal',viewEl).value)) return;
+      render();
     });
     function gateSession(event) {
       if (!Auth.enabled()) return;

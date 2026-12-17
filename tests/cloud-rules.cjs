@@ -21,6 +21,20 @@ async function test(name,p){await p; console.log('PASS '+name);n++;}
  const value=()=>({payload,digest,receivedAt:serverTimestamp()});
  const path=['cadets','a','flights','f1'];
  function write(db){const batch=writeBatch(db);batch.set(doc(db,...path,'revisions',digest),value());batch.set(doc(db,...path),value());return batch.commit();}
+ const priv=['privateCadets','a','items','c'.repeat(64)], rev=[...priv,'revisions',digest];
+ const create=writeBatch(a);create.set(doc(a,...rev),value());create.set(doc(a,...priv),value());
+ await test('owner creates private recovery item with retained version',assertSucceeds(create.commit()));
+ await test('owner can restore private items',assertSucceeds(getDocs(collection(a,...priv.slice(0,3)))));
+ await test('owner can read private revisions',assertSucceeds(getDoc(doc(a,...rev))));
+ await test('no private update without revision',assertFails(setDoc(doc(a,...priv),{...value(),digest:'d'.repeat(64)})));
+ await test('no removal of private history',assertFails(deleteDoc(doc(a,...rev))));
+ await test('no hard delete of private data',assertFails(deleteDoc(doc(a,...priv))));
+ for(const [name,actor] of Object.entries({teacher,other,b,anon,removed,unverified:db('a',{email_verified:false})})){
+  await test(name+' cannot read private item',assertFails(getDoc(doc(actor,...priv))));
+  await test(name+' cannot list private items',assertFails(getDocs(collection(actor,...priv.slice(0,3)))));
+  await test(name+' cannot read private history',assertFails(getDoc(doc(actor,...rev))));
+  await test(name+' cannot edit private item',assertFails(setDoc(doc(actor,...priv),value())));
+ }
  await test('owner atomically writes saved record and immutable revision',assertSucceeds(write(a)));
  await test('owner reads own record',assertSucceeds(getDoc(doc(a,...path))));
  await test('assigned instructor reads record',assertSucceeds(getDoc(doc(teacher,...path))));
@@ -56,6 +70,8 @@ async function test(name,p){await p; console.log('PASS '+name);n++;}
  await test('draft path not permitted',assertFails(setDoc(doc(a,'cadets','a','drafts','private'),{text:'private'})));
  await test('access roster enumeration rejected',assertFails(getDocs(collection(teacher,'access'))));
  await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'access','a'),{authNotBefore:1000}));
+ await test('revoked sign-in cannot read private items',assertFails(getDoc(doc(a,...priv))));
+ await test('revoked sign-in cannot read private versions',assertFails(getDoc(doc(a,...rev))));
  await test('revoked sign-in cannot read old records',assertFails(getDoc(doc(a,...path))));
  await test('revoked sign-in cannot read enrollment to refresh offline receipt',assertFails(getDoc(doc(a,'access','a'))));
  await test('new sign-in after cutoff can read saved records',assertSucceeds(getDoc(doc(db('a',{auth_time:1001}),...path))));

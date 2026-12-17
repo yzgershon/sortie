@@ -1,6 +1,10 @@
-# Instructor sharing
+# Account sync and instructor sharing
 
-v27 / sortie-v27 is live on main, app commit b78f68c, deployed 2026-09-28. All 35 shell hashes and the exact worker matched at 14:55:10Z. The existing owner session upgraded to v27 and read all 34 assigned cadets without signing in again. The live owner pin, rules and IAM audit passed. See SECURITY.md for admission, offline behavior and security limits. This supersedes legacy local-only admission in the historical notes below.
+## v32
+
+Both production origins connect to the same project. The verified cadet UID is the account key. The old app must actually run the update while online for previously local-only data to reach another installation. Data already synced by older builds is available on the first server snapshot. Keep the old site available. The account status and two-version review are under הגדרות → סנכרון החשבון. The instructor-only dashboard remains separate.
+
+### Earlier releases
 
 Previous v26 / sortie-v26, app commit 057eeb9, deployed 2026-09-28. The missing frontend demo is restored separately from silent sharing releases; instructor-only navigation is unchanged. All 35 live shell hashes and the worker matched at 13:55:06Z. Previous v25 app commit ccaf4e0 introduced instructor-only sharing navigation. Pages completed at 19:30:41Z on 2026-09-27; all 35 live file hashes and worker matched, and the signed-in owner retained both Settings entries after the normal update. All 21 local suites and the extra v24 preservation upgrade passed. The prior v24 release e9aa220 introduced sharing, upgrading v23 commit 81f3dfa. Yish explicitly authorized deployment on 2026-09-27. He subsequently required automatic connection at ordinary Google sign-in with no announcement, message, separate link button or confirmation. Sharing consent and saved-record scope are already settled. This supersedes earlier pilot/approval and manual-link instructions.
 
@@ -18,16 +22,16 @@ Saved briefs/debriefs, their answers, course/catalogue identity and relevant his
 
 With v27, legacy local-only sessions require one ordinary Google sign-in. Existing Firebase sessions restore automatically after identity/enrollment verification. Previously verified devices retain offline access; an explicit server denial invalidates that access. Saved work is preserved throughout. v24 deliberately skips the What's New announcement, without consuming a future release acknowledgment. Settings retains accurate privacy and connection status text.
 
-Nothing read from Firebase is written into Store. SCHEMA=4, MIG=5, IndexedDB, mirrors, drafts and notebooks remain unchanged. No reinstall, storage reset, inbound cloud restore or multi-device editing is introduced. Cloud failures do not block local saving. Saved records and per-account acknowledgments form a resumable outbox; offline work retries on reconnection and while the app is open.
+The storage formats stay at SCHEMA=4 and MIG=5. Account sync reads the previous per-UID journal, verifies the binding and waits for server snapshots of both collections before reconciling. A transaction journal covers localStorage changes together with acknowledgments. IndexedDB is refreshed for affected flights. Saved edits work offline. A private field removal uses a tombstone and a missing cloud document never erases a local record. A pending instructor timestamp is retried after interruption. Private-only changes do not advance the instructor completion timestamp.
 
-Notebooks, unfinished forms/Add-field buffers, profile/focus, goal shelf, PIN, feedback drafts and Google session data are excluded. Cloud membership/bindings and offline verification receipts are excluded from portable backups. Continue full JSON exports: instructor sharing is not a complete backup of the device. Immutable revisions are not independent backups against privileged project deletion. Firestore deletion protection is on; PITR/managed backups are not configured and no paid plan change was made.
+Personal notebook pages, folders, milestones, unfinished forms including Add-field buffers, pilot profile, waiting goals, question settings, course, display preferences, hours adjustment, deleted-item recovery and unsent feedback use the account-private collection. No upload includes the device PIN, Google session, verification receipts, push credentials or local recovery snapshots. Keep independent JSON backups. Security rules restrict app users including the instructor. Administrators with privileged project access bypass client rules. Data is not end-to-end encrypted.
 
 The first verified cadet connection creates sortie:cloud-binding {uid,email}. It cannot silently switch owners. Before sign-out or a Google callback replaces a legacy local session, sortie:cloud-local-owner retains its email when saved flights, drafts, goals or notebook pages exist. A different account cannot automatically claim that history. Corrupt metadata/storage errors stop sharing without resetting local records. Instructor accounts never upload their own local records.
 
 ## Architecture and access
 
 - js/auth.js retains the existing Google OpenID full-page redirect, nonce and pinned callback. It passes the returned Google token to Firebase without storing the token. New admission fails closed if verification cannot finish within the bounded request window. Previously verified devices can fall back during a transient outage.
-- js/cloud.js checks the verified identity against the local account and trusted enrollment, then automatically binds/syncs cadets. js/cloud-core.js projects only saved training fields, hashes payloads, resumes acknowledgments and retains conflicts.
+- js/cloud.js verifies account ownership, enrollment and role. js/cloud-core.js defines the saved training projection. js/account-sync.js handles listeners, checksums, per-item reconciliation, conflicts and upload retries. js/store.js limits inbound data to known application fields.
 - tools/firebase-adapter.mjs uses the real Firebase SDK; npm run build:cloud produces the self-hosted js/firebase-adapter.js. The normal app remains static globals on GitHub Pages.
 - js/instructor.js provides read-only roster/record/history/filter/progress/report views. The instructor interface and exports are English/LTR; source answers, names and custom question labels retain their original language. Cadet screens/reports remain Hebrew/RTL.
 
@@ -37,11 +41,14 @@ Firestore paths:
     access/{uid}                         {active,role,authNotBefore?}
     cadets/{uid}                         {instructorId,course,name,email,lastSyncAt}
     cadets/{uid}/flights/{sha256(id)}     {payload,digest,receivedAt}
-    .../revisions/{sha256(payload)}      {payload,digest,receivedAt}
+    privateCadets/{uid}/items/{sha256([kind,id])}  {payload,digest,receivedAt}
+    .../revisions/{sha256(payload)}      {payload,digest,receivedAt} under either item type
 
-Only trusted Admin provisioning can enroll, assign or grant roles. Deployed rules require verified Google identity and active membership. Cadets access their own records; only the exact pinned instructor account reads assigned cadets. A second instructor role alone is insufficient. Clients cannot enumerate access, self-promote, reassign, permanently delete records, change immutable revisions, or write notebook/draft paths. Revocation is access/{uid}.active=false; removing the old client allowlist hash alone is insufficient.
+Only trusted Admin provisioning can enroll, assign or grant roles. Rules require verified Google identity and active membership. The pinned instructor can read assigned training only. No instructor or other cadet can read or write private items or their versions. Revocation uses access/{uid}.active=false. Removing an allowlist hash alone is insufficient.
 
-Each upload transaction retains a revision before advancing the current document. A stale device cannot overwrite another digest; both conflict versions remain. Manual conflict reconciliation and cloud-to-device restore are future work.
+Each upload transaction retains a revision before advancing the current document. When both versions have changed since the last acknowledgment the device keeps its local version and retains it in revision history. The cadet can compare both versions and select one. A decision applies only to that digest pair. If a form is open, inbound changes wait until the editor closes.
+
+Run node tools/test-cloud-emulators.cjs for client-role denials and two isolated browsers against demo-sortie. Run node tests/account-sync.cjs for failure and retry coverage, then node tests/notebook-upgrade.cjs --v31 for installed shell preservation. Release the additive Firestore rules before either web host. Deploy both origins from the same checked revision as described in README.md.
 
 ## Configured backend
 

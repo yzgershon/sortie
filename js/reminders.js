@@ -195,6 +195,7 @@
     if (started) return;
     started = true;
     g.addEventListener('sortie:training-saved',sync);
+    g.addEventListener('sortie:account-restored', function (e) { if (e.detail.training) sync(); });
     g.addEventListener('online',function () {
       var root = document.querySelector('[data-alerts]');
       if (root && root.dataset.ready === 'failed' && !preference().enabled) checkReady(root);

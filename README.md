@@ -2,7 +2,11 @@
 
 Hebrew, right-to-left flight briefing and debriefing PWA for two training courses: ראשוני and מתקדם. Plain HTML, CSS and JavaScript, with on-device storage. Works in Android Chrome and iOS Safari; it can be installed to the home screen.
 
-v24 adds automatic instructor sharing after verified Google sign-in. Saved flights remain on the device; notebooks and unfinished drafts are excluded. The instructor dashboard is English and preserves cadet input in its original language. v25 restricts the sharing settings and shortcut to the verified instructor account. v26 restores the missed redesign demo for existing users and keeps its acknowledgment independent of maintenance releases. See [CLOUD-SETUP.md](CLOUD-SETUP.md) for access, deployment and verification details.
+## v32 account sync
+
+Cadets sign in with the same enrolled Google account on either host. Existing saved training in Firebase restores automatically. On the original device, open the updated app online using the original browser or Home Screen installation. Wait for **הגדרות → סנכרון החשבון** to show **כל הרשומות השמורות סונכרנו**. The new site also receives previously local work once the original instance sends it. Verify the results before retiring the old installation. Keep a JSON backup for independent recovery.
+
+Only saved training and its retained revisions are available in the assigned instructor's dashboard. Personal notes, goals, drafts, profile and preferences use separate owner-only Firestore paths. The PIN, notification enrollment, sign-in state, onboarding and backup dates stay device-local. See [CLOUD-SETUP.md](CLOUD-SETUP.md) for access, conflict handling and verification.
 
 ## v30 reminders
 
@@ -31,7 +35,7 @@ Syllabus coverage counts distinct, identified catalogue entries from completed d
 
 ## Data and privacy
 
-Google sign-in verifies enrollment. The app automatically mirrors saved briefs and debriefs for instructor access. It does not restore cloud records to a new device. Export a full JSON backup to preserve local work. The public static repository and syllabus remain readable; the gate is not a security boundary for those files. The optional PIN is a screen lock, not encryption.
+Google sign-in verifies enrollment. An enrolled cadet can keep working offline on a previously verified device. Reconnect to sync changes. Public app files and the syllabus remain readable. The optional PIN is a local screen lock. The account data is not end-to-end encrypted.
 
 Flights use IndexedDB (`sortie`, `sorties`) and a localStorage mirror, merged by ID and timestamp at startup. Settings, drafts and the notebook use localStorage. Coordinated local writes retain a transaction intent so an interrupted operation can be recovered at launch. A failed durable save keeps the form available and offers recovery export.
 
@@ -104,7 +108,7 @@ Firebase Hosting serves [tachkir.com](https://tachkir.com/) from project `sortie
 
 **Both hosts are production.** For an authorized release, including access changes, deploy the same checked revision to both hosts. Push `main` for Pages and run `firebase deploy --only hosting --project sortie-7900c` from the repository root for Firebase. The Firebase predeploy hook checks the manifest and stages only the public app in `dev/hosting-public`. Verify both live manifests, asset hashes, service workers, access settings and Google callbacks. The two callback URLs in `js/auth-config.js` must stay registered. The notebook and reminders Worker is a separate deployment.
 
-Browsers keep local state per origin. To move an existing installation, export a full JSON backup under הגדרות → ייצוא גיבוי on the original device. Open the new site with the same account and use הגדרות → שחזור מגיבוי to review and restore. Check the flights, notebook and drafts before retiring the old install. Enable reminders on the new installation and turn off duplicate reminders in the old one.
+Browsers keep local storage and push permissions per origin. If the old device cannot connect, export a full JSON backup there under הגדרות → ייצוא גיבוי. Sign in on the new site and use הגדרות → שחזור מגיבוי to review and restore. Enable reminders on the new installation and turn off duplicate reminders in the old one.
 
 Before a behavior-changing release, set matching stable `BUILD` and worker `VERSION`, regenerate the manifest, run the full checks, and complete [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md). A stable release shows its Hebrew announcement once after authentication/PIN at Home. Preview acknowledgments do not consume the real release notice.
 

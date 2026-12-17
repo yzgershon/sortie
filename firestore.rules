@@ -37,6 +37,20 @@ service cloud.firestore {
       allow get: if soleInstructor();
       allow list, write: if false;
     }
+    // Account recovery is outside the instructor's training collection.
+    // No roster relationship grants access, even to a previous version.
+    match /privateCadets/{uid}/items/{itemId} {
+      allow read: if owner(uid);
+      allow create, update: if owner(uid) && envelope()
+        && itemId.matches('^[a-f0-9]{64}$')
+        && getAfter(/databases/$(database)/documents/privateCadets/$(uid)/items/$(itemId)/revisions/$(request.resource.data.digest)).data.payload == request.resource.data.payload;
+      allow delete: if false;
+      match /revisions/{revisionId} {
+        allow read: if owner(uid);
+        allow create: if owner(uid) && envelope() && revisionId == request.resource.data.digest;
+        allow update, delete: if false;
+      }
+    }
     match /cadets/{uid} {
       allow read: if active() && (request.auth.uid == uid
         || (soleInstructor() && resource.data.instructorId == request.auth.uid));

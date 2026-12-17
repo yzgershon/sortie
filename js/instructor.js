@@ -74,6 +74,38 @@
       }).join('') + '<p class="fineprint">' + esc(I.instructorReceived) + ': ' + esc(when(p.receivedAt)) + '</p>' +
       (history ? '<button class="btn btn--quiet" data-history="' + esc(p.cloudId) + '">' + esc(I.instructorHistory) + '</button><div data-versions="' + esc(p.cloudId) + '"></div>' : '') + '</div></details>';
   }
+  function conflictPanel(view) {
+    if (!g.Cloud.conflicts) return;
+    const labels = {notes:'מחברת',folders:'תיקייה',milestones:'אבן דרך',draft:'טיוטה',goal:'יעד',question:'שאלה',pref:'הגדרה',archive:'נמחקו לאחרונה',feedback:'טיוטת משוב'};
+    function preview(p) {
+      if (p.deletedAt || p.value === null || (p.value && p.value.deletedAt)) return 'נמחק';
+      const value = p.record || p.value;
+      if (p.record) return p.questions.map(q => {
+        const text = g.Store.answerToText(q,p.record.answers[q.id]);
+        return text && q.label + ' · ' + text;
+      }).filter(Boolean).join('\n') || p.record.flownAt;
+      const item = value.rec || value.record || value;
+      function lines(v) {
+        if (typeof v !== 'object' || !v) return String(v || '');
+        return Object.keys(v).filter(k => !['id','createdAt','updatedAt','baseUpdatedAt'].includes(k)).map(k => lines(v[k])).filter(Boolean).join('\n');
+      }
+      return lines(item.answers || item) || JSON.stringify(value);
+    }
+    for (const issue of g.Cloud.conflicts()) {
+      const card = document.createElement('section'), p = issue.local.p;
+      card.className = 'group stack';
+      card.style.padding = '1rem';
+      card.innerHTML = '<h2 class="h-sect">' + esc(p.record ? 'טיסה · ' + p.record.flownAt : labels[p.kind]) + '</h2>';
+      for (const [choice,label] of [['local','במכשיר הזה'],['remote','בחשבון']]) {
+        const row = document.createElement('details');
+        row.innerHTML = '<summary>' + label + '</summary><p dir="auto" style="white-space:pre-wrap;overflow-wrap:anywhere">' +
+          esc(preview(issue[choice].p)) + '</p><button class="btn btn--quiet">סנכרון הגרסה ש' + label + '</button>';
+        row.querySelector('button').onclick = () => g.Cloud.resolve(issue,choice);
+        card.appendChild(row);
+      }
+      view.querySelector('.cloud-panel').appendChild(card);
+    }
+  }
   function statusPanel(ctx) {
     var s = g.Cloud.status(), english = isEnglish(g.Instructor.route || { name: 'cloud' }), T = english ? I : g.T;
     if (ctx.language) ctx.language(english);
@@ -87,6 +119,7 @@
         esc(T.cloudConflicts) + '</dt><dd>' + (+s.conflicts || 0) + '</dd><dt>' + esc(T.cloudLastSync) + '</dt><dd>' + esc(when(s.lastSync, english)) + '</dd></dl>' : '') +
       (g.Cloud.enabled() ? '<button class="btn btn--quiet" data-cloud-retry>' + esc(T.cloudRefresh) + '</button>' : '') +
       (english && s.role === 'instructor' ? '<button class="btn btn--quiet" data-cloud-signout>' + esc(T.signOut) + '</button>' : '') + '</section>';
+    if (s.role === 'cadet' && s.phase === 'conflict') conflictPanel(ctx.view);
     var button = ctx.view.querySelector('[data-cloud-signin]'); if (button) button.onclick = function () {
       try { g.Auth.signIn(); } catch (_) { ctx.toast(T.gateFailed, 'alert'); }
     };

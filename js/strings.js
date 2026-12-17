@@ -422,7 +422,7 @@
     themeCalm: 'לילה שקט', themeDarkHint: 'תא טייס בגווני כחול', themeCalmHint: 'פחם ומרווה, ללא זוהר',
     themeLightHint: 'בהיר וקריא באור יום', themeAutoHint: 'לפי הגדרות המכשיר',
     pilotProfile: 'הפרופיל שלי', pilotProfileSub: 'השם, הכינוי והדגש האישי שלך.',
-    pilotProfileHint: 'כל השדות לבחירתך. הפרטים נשמרים במכשיר ובגיבוי, ולא מצורפים אוטומטית למשוב או לשיתוף.',
+    pilotProfileHint: 'כל השדות לבחירתך. הפרטים מסתנכרנים בחשבון הצוער ואינם מצורפים אוטומטית למשוב או לשיתוף.',
     pilotName: 'שם לתצוגה', pilotCallsign: 'כינוי אישי', pilotCallsignHint: 'אם יש כינוי שנוח לך להשתמש בו.',
     pilotFocus: 'הדגש שלי לתקופה הקרובה', pilotFocusPlaceholder: 'משהו אחד שחשוב לך לקדם',
     profileSaved: 'הפרופיל נשמר', personalizeProfile: 'התאמה אישית',
@@ -446,7 +446,7 @@
     folderDeleteBody: 'העמודים יועברו ל״ללא תיקייה״. התוכן שלהם יישמר.',
     priority: 'עדיפות', priorities: ['רגילה', 'חשובה', 'דחופה'], pinNote: 'נעיצה בראש המחברת', unpinNote: 'ביטול נעיצה',
     noteDelete: 'העברה לנמחקו לאחרונה', noteDeleted: 'העמוד הועבר לנמחקו לאחרונה',
-    onDeviceOnly: 'נשמר במכשיר הזה ונכלל בגיבוי JSON. אין סנכרון בין מכשירים.',
+    onDeviceOnly: 'המחברת פרטית. בחשבון צוער היא מסתנכרנת בין המכשירים ואינה גלויה למדריך.',
     courseProgress: 'הדרך שלי בקורס', progressSub: 'כל גיחה מתועדת היא עוד צעד בדרך.',
     progressCount: function (n, total) { return n + ' מתוך ' + total + ' גיחות בסילבוס'; },
     progressBasis: 'לפי גיחות שהושלמו ותועדו בקורס הנבחר. זהו מעקב אישי, לא אישור רשמי לסיום הקורס.',
@@ -520,7 +520,7 @@
     retry: 'ניסיון נוסף', draftAuto: 'שמירה אוטומטית', draftSaving: 'שומר…', draftSaved: 'הטיוטה נשמרה',
     exportJsonSub: 'גיבוי מלא, כולל המחברת והטיוטות',
     confirmDeleteBody: 'הטיסה תועבר לנמחקו לאחרונה ותהיה זמינה לשחזור.',
-    confirmDeleteAllBody: 'הטיסות יועברו לנמחקו לאחרונה ויישמר עותק מקומי לשחזור. מומלץ לייצא גיבוי קודם.',
+    confirmDeleteAllBody: 'הטיסות יועברו לנמחקו לאחרונה בכל המכשירים המסונכרנים ויישמר עותק מקומי לשחזור. מומלץ לייצא גיבוי קודם.',
     greeting: function (hour, name) {
       var part = hour >= 5 && hour < 12 ? 'בוקר טוב' : hour >= 12 && hour < 17 ? 'צהריים טובים' : hour >= 17 && hour < 22 ? 'ערב טוב' : 'לילה טוב';
       return name ? part + ', ' + name : part;
@@ -588,9 +588,10 @@
 
 // Instructor sharing. Saved training records only; notebook and drafts stay local.
 Object.assign(window.T, {
-  cloudTitle: 'שיתוף עם המדריך',
-  cloudScope: 'תדריכים ותחקירים שנשמרו בלבד',
-  cloudPrivacy: 'הטיסות נשמרות במכשיר. לאחר כניסה עם Google, תדריכים ותחקירים שנשמרו מסונכרנים אוטומטית עם המדריך שהוקצה לך. המחברת והטיוטות אינן נשלחות. גיבוי JSON נשאר זמין. קוד הנעילה אינו מצפין את הנתונים.',
+  accountSync: 'סנכרון החשבון',
+  cloudTitle: 'סנכרון החשבון',
+  cloudScope: 'סנכרון בין המכשירים ושיתוף עם המדריך',
+  cloudPrivacy: 'כניסה עם אותו חשבון Google משחזרת את הנתונים שסונכרנו. רק תדריכים ותחקירים שנשמרו והגרסאות שלהם גלויים למדריך שהוקצה לך. המחברת, הטיוטות, היעדים האישיים והפרופיל מסתנכרנים בנפרד בחשבון שלך. גם טיוטות משוב נשמרות בחשבון. קוד הנעילה וההתראות נשארים במכשיר. הסנכרון אינו מוצפן מקצה לקצה. במעבר מהאתר הישן יש לפתוח אותו פעם אחת עם חיבור לרשת ולהמתין לסיום הסנכרון.',
   cloudDisabled: 'השיתוף עם המדריך עדיין לא הופעל. הנתונים ממשיכים להישמר במכשיר.',
   cloudConnect: 'חיבור החשבון לשיתוף',
   cloudLink: 'חיבור הרשומות השמורות לחשבון זה',
@@ -610,8 +611,8 @@ Object.assign(window.T, {
     connecting: 'בדיקת החשבון והרשאות הגישה', unlinked: 'השלמת חיבור החשבון',
     'account-mismatch': 'החשבון המחובר אינו תואם לרשומות שבמכשיר. יש להתחבר לחשבון המקורי.',
     'not-enrolled': 'החשבון עדיין לא נוסף לרשימת הצוערים אצל המדריך',
-    offline: 'אין חיבור לרשת. הרשומות נשמרות במכשיר.', syncing: 'שליחת רשומות שנשמרו',
-    synced: 'כל הרשומות השמורות סונכרנו', conflict: 'נמצאו גרסאות שונות. אף גרסה לא נמחקה. יש לפנות למדריך לבדיקה.',
+    offline: 'אין חיבור לרשת. הרשומות נשמרות במכשיר.', syncing: 'סנכרון עם החשבון…',
+    synced: 'כל הרשומות השמורות סונכרנו', conflict: 'שני מכשירים ערכו את אותו פריט. שתי הגרסאות נשמרו. יש לבחור איזו גרסה לסנכרן.',
     error: 'הסנכרון לא הושלם. הרשומות נשמרות במכשיר, וניתן לנסות שוב.', instructor: 'חשבון מדריך מחובר'
   },
   instructorTitle: 'מרכז המדריך',
@@ -650,10 +651,10 @@ window.T.instructorEnglish = {
   gateDenied: function (email) { return 'This account does not have access: ' + email; },
   gateDeniedNote: 'Use your enrolled instructor account.',
   cloudTitle: 'Account and connection', cloudScope: 'Saved training records only',
-  cloudPrivacy: 'Shared records are stored in Sortie’s Firebase project. Access is checked against your enrolled Google account. Notebooks and unfinished drafts stay on the cadets’ devices.',
+  cloudPrivacy: 'Shared records are stored in Sortie’s Firebase project. Access is checked against your enrolled Google account. Private account data, including notebooks and drafts, is outside instructor access.',
   cloudDisabled: 'Instructor sharing is not enabled in this version.',
   cloudConnect: 'Connect Google account', cloudLink: 'Link saved records to this account',
-  cloudLinkBody: 'Check that this is your account before linking saved records. Notebooks and unfinished drafts stay on this device.',
+  cloudLinkBody: 'Check that this is your account before linking saved records. Notebooks and unfinished drafts sync privately for cadets.',
   cloudRefresh: 'Refresh', cloudLastSync: 'Last complete sync', cloudNever: 'No complete sync yet',
   cloudPending: 'Pending records', cloudConflicts: 'Records with different versions', cloudReadOnly: 'Read-only access',
   cloudLoading: 'Loading saved records…', cloudLoadError: 'Records could not be loaded. Check your connection and try again.',
@@ -663,7 +664,7 @@ window.T.instructorEnglish = {
     connecting: 'Checking your account and access', unlinked: 'Completing account connection',
     'account-mismatch': 'This account does not match the records on this device. Sign in with the original account.',
     'not-enrolled': 'This account has not been enrolled', offline: 'Offline. Saved records remain on this device.',
-    syncing: 'Uploading saved records', synced: 'All saved records are synced',
+    syncing: 'Syncing account data', synced: 'All saved records are synced',
     conflict: 'Different versions were retained. No version was removed.',
     error: 'Sync did not finish. Saved records remain on this device. Try again.', instructor: 'Instructor account connected'
   },

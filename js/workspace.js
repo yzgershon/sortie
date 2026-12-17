@@ -1,4 +1,4 @@
-/* Personal notebook and milestones. Local only; included by Store.toJSON(). */
+/* Personal notebook and milestones. Private to the cadet; included by Store.toJSON(). */
 (function (g) {
   'use strict';
   var KEY = 'sortie:workspace';
@@ -51,6 +51,9 @@
       try { return JSON.parse(localStorage.getItem('sortie:feedback-draft') || 'null'); } catch (e) { return null; }
     },
     saveFeedback: function (draft) { if (!Store.writeLocal('sortie:feedback-draft', JSON.stringify(draft))) throw new Error('STORAGE_FULL'); },
-    clearFeedback: function () { localStorage.removeItem('sortie:feedback-draft'); }
+    clearFeedback: function () {
+      localStorage.removeItem('sortie:feedback-draft');
+      if (g.dispatchEvent) g.dispatchEvent(new CustomEvent('sortie:private-saved'));
+    }
   };
 })(window);

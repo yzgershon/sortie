@@ -10,12 +10,21 @@
   // a Google return replaces it. This private hint never leaves this device.
   function rememberLocalOwner(email) {
     if (!enabled() || !email || !g.Store) return;
-    var hasWork = g.Store.count() || Object.keys(g.Store.drafts()).length || g.Store.nextGoals().length ||
-      (g.Workspace && g.Workspace.all().notes.length);
-    if (!hasWork) return;
     try {
-      if (!localStorage.getItem('sortie:cloud-binding') && !localStorage.getItem(ownerKey))
-        localStorage.setItem(ownerKey, JSON.stringify(String(email).trim().toLowerCase()));
+      if (localStorage.getItem('sortie:cloud-binding') || localStorage.getItem(ownerKey)) return;
+      var hasWork;
+      try {
+        hasWork = g.Store.count() || Object.keys(g.Store.drafts()).length || g.Store.nextGoals().length ||
+          (g.Store.trash && g.Store.trash().length) ||
+          (g.Store.privateItems && g.Store.privateItems(g.Store.accountData()).some(function (row) {
+            return row.kind !== 'pref' || row.id !== 'course';
+          })) || (g.Workspace && g.Workspace.all().notes.length);
+      } catch (_) {
+        // Damaged work still belongs to the previous account. Keep the
+        // verified recovery/export screen reachable for that account.
+        hasWork = true;
+      }
+      if (hasWork) localStorage.setItem(ownerKey, JSON.stringify(String(email).trim().toLowerCase()));
     } catch (_) { ownerIssue = true; }
   }
   function localOwnerMatches(email) {
@@ -134,31 +143,72 @@
       if (run === generation) changed({ phase: err.message === 'ACCOUNT_MISMATCH' ? 'account-mismatch' : navigator.onLine === false ? 'offline' : 'error', error: String(err.code || err.message) });
     }
   }
+  // Renew membership without replacing two live queries on every brief
+  // background/foreground transition. Role and account changes still rebind.
+  async function revalidate() {
+    var prior = user, run = generation;
+    if (connecting || !prior) return;
+    if (!access || access.role !== 'cadet' || !adapter.watchAccount || ['error','offline'].includes(state.phase)) return identify(user);
+    try {
+      var verified = await bounded(membershipFor(prior));
+      if (run !== generation) return;
+      if (verified.role !== access.role || !g.Auth.rawSession() || g.Auth.rawSession().email !== prior.email) return identify(user);
+      requireLocalAccount(prior);
+      lastCheck = Date.now(); rememberVerified(prior); schedule();
+    } catch (err) {
+      if (run !== generation) return;
+      if (denied(err)) invalidate(err);
+      else identify(user);
+    }
+  }
   function schedule() {
     if (!engine || !access || access.role !== 'cadet') return;
     clearTimeout(timer); timer = setTimeout(function () { engine.sync(); }, 400);
   }
+  function schedulePrivate() {
+    if (!engine || !access || access.role !== 'cadet') return;
+    clearTimeout(timer); timer = setTimeout(function () { engine.sync(); }, 1400);
+  }
   function start() {
     if (started || !enabled()) return; started = true;
-    engine = g.CloudCore.create({ storage: localStorage, snapshot: g.Store.trainingSnapshot, hash: hash,
+    var syncEngine = api().watchAccount ? g.AccountSync : g.CloudCore;
+    engine = syncEngine.create({ storage: localStorage, snapshot: g.Store.trainingSnapshot, hash: hash,
+      authorized: function (identity) {
+        var session = g.Auth.rawSession();
+        return access && access.role === 'cadet' && user && user.uid === identity.uid &&
+          session && identity.email === session.email && localOwnerMatches(identity.email);
+      },
+      editing: function () { return !!(g.accountEditing && g.accountEditing()); },
       adapter: api(), changed: changed, online: function () { return navigator.onLine !== false; },
       lock: navigator.locks ? function (fn) { return navigator.locks.request('sortie-training-sync', fn); } : null });
     changed({ phase: 'connecting' });
     api().onUser(identify);
     g.addEventListener('sortie:training-saved', schedule);
+    g.addEventListener('sortie:private-saved', schedulePrivate);
+    g.addEventListener('hashchange', schedule);
+    g.addEventListener('sortie:editor-closed', schedule);
     g.addEventListener('online', function () { identify(user); });
     g.addEventListener('offline', function () { if (access && access.role === 'cadet') engine.sync(); });
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState !== 'hidden' && navigator.onLine !== false && Date.now() - lastCheck > 60000) identify(user);
+      if (document.visibilityState === 'hidden') {
+        if (access && access.role === 'cadet') engine.sync();
+      } else if (navigator.onLine !== false && Date.now() - lastCheck > 60000) revalidate();
+      else schedule();
     });
     g.addEventListener('storage', function (e) {
-      if (e.key === 'sortie:auth') identify(user);
-      else if (['sortie:mirror', 'sortie:trash', 'sortie:settings'].indexOf(e.key) !== -1) schedule();
+      if (e.key === 'sortie:auth' || !e.key) identify(user);
+      else if (/^sortie:(mirror|trash|settings$|workspace|draft|feedback-draft)/.test(e.key)) {
+        if (access && access.role === 'cadet' && g.Store.refreshAccount && !localStorage.getItem('sortie:transaction')) {
+          g.Store.refreshAccount();
+          g.dispatchEvent(new CustomEvent('sortie:account-restored', {detail:{training:e.key === 'sortie:mirror'}}));
+        }
+        schedule();
+      }
     });
     // Retry failed/interrupted uploads while the app is in use, with bounded traffic.
     setInterval(function () {
       if (document.visibilityState !== 'hidden' && navigator.onLine !== false) {
-        if (Date.now() - lastCheck > 5 * 60000) identify(user);
+        if (Date.now() - lastCheck > 5 * 60000) revalidate();
         else if (access && access.role === 'cadet') schedule();
       }
     }, 60000);
@@ -193,6 +243,8 @@
       return engine.link();
     },
     retry: function () { return identify(user); },
+    conflicts: function () { return engine && engine.conflicts ? engine.conflicts() : []; },
+    resolve: function (issue,choice) { if (engine && engine.resolve) return engine.resolve(issue,choice); },
     notebookToken: async function () {
       // Returning from the camera can trigger membership revalidation. Wait
       // for that lookup instead of mistaking its temporary state for sign-out.

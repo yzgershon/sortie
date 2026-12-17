@@ -27,8 +27,16 @@
   var LS_RECOVERY = 'sortie:recovery', LS_TRASH = 'sortie:trash';
   var storageIssue = false;
 
+  var applyingRemote = false, accountRecoveryRequired = false;
+  function notifyAccount() {
+    if (!applyingRemote && global.dispatchEvent && global.CustomEvent) global.dispatchEvent(new CustomEvent('sortie:private-saved'));
+  }
   function writeLocal(key, value) {
-    try { localStorage.setItem(key, value); return true; }
+    try {
+      localStorage.setItem(key, value);
+      if (key === LS_SETTINGS || key === 'sortie:workspace' || key === 'sortie:feedback-draft' || key.indexOf(DRAFT_PREFIX) === 0) notifyAccount();
+      return true;
+    }
     catch (e) {
       storageIssue = true;
       if (global.dispatchEvent && global.CustomEvent) global.dispatchEvent(new CustomEvent('sortie:storage-error'));
@@ -860,7 +868,154 @@
 
   /* ------------------------------------------------------------------ api */
 
+  // Read the durable values together. Sync compares this snapshot again after
+  // hashing and before committing, so a keystroke or a second tab wins the race.
+  function accountData() {
+    if (accountRecoveryRequired) throw failure('RECOVERY_REQUIRED');
+    function read(key, fallback) {
+      var raw = localStorage.getItem(key);
+      if (raw == null) return fallback;
+      return JSON.parse(raw);
+    }
+    var s = read(LS_SETTINGS), flights = read(LS_MIRROR), trash = read(LS_TRASH, []);
+    if (!s || !Array.isArray(s.questions) || !Array.isArray(s.nextGoals) ||
+        !Array.isArray(flights) || !Array.isArray(trash) || localStorage.getItem(LS_TRANSACTION)) throw failure('RECOVERY_REQUIRED');
+    return { settings:s, flights:flights, trash:trash, drafts:draftEntries(),
+      workspace:global.Workspace.all(), feedback:read('sortie:feedback-draft', null) };
+  }
+
+  // Explicit allowlist. Never accept an arbitrary storage key, PIN, push
+  // permission, sign-in receipt or account binding from a remote document.
+  var accountPrefs = ['course','pilotProfile','hoursAdjust','theme','motion','haptics','homeHide'];
+  function privateItems(data) {
+    var items = [], s = data.settings, defaults = defaultSettings();
+    function add(kind, id, value) {
+      items.push({ schema:1, kind:kind, id:id, value:value });
+    }
+    ['notes','folders','milestones'].forEach(function (kind) {
+      data.workspace[kind].forEach(function (row) { add(kind,row.id,row); });
+    });
+    s.nextGoals.forEach(function (row) { add('goal',row.id,row); });
+    Object.keys(data.drafts).forEach(function (key) { add('draft',key,JSON.parse(data.drafts[key])); });
+    if (data.feedback) add('feedback','feedback',data.feedback);
+    data.trash.forEach(function (row) {
+      if (row.kind === 'flight' && row.record) add('archive',row.id,row);
+    });
+    var native = defaults.questions.map(normalizeQuestion);
+    s.questions.forEach(function (q, i) {
+      var base = native.find(function (def) { return def.id === q.id; });
+      if (!base || global.CloudCore.canonical(normalizeQuestion(q,i)) !== global.CloudCore.canonical(base)) add('question',q.id,normalizeQuestion(q,i));
+    });
+    accountPrefs.forEach(function (key) {
+      var value = s[key];
+      if (value != null && global.CloudCore.canonical(value) !== global.CloudCore.canonical(defaults[key])) add('pref',key,value);
+    });
+    return items;
+  }
+  function validPrivate(p) {
+    var id = p.id, v = p.value;
+    if (typeof id !== 'string' || !id || v === undefined) return false;
+    if (p.kind === 'pref') {
+      if (accountPrefs.indexOf(id) < 0) return false;
+      if (v === null) return true;
+      if (id === 'course') return global.Courses.resolve(v).id === v;
+      if (id === 'theme') return ['dark','light','auto','calm'].includes(v);
+      if (id === 'pilotProfile') {
+        inspectImport(JSON.stringify({ flights:[], preferences:{pilotProfile:v} }));
+        return true;
+      }
+      return PREFS[id](v);
+    }
+    if (v !== null && (typeof v !== 'object' || Array.isArray(v))) return false;
+    if (p.kind === 'draft') return id === LS_DRAFT_OLD || id.indexOf(DRAFT_PREFIX) === 0;
+    if (p.kind === 'feedback') return id === 'feedback';
+    if (!['notes','folders','milestones','goal','question','archive'].includes(p.kind)) return false;
+    if (v === null) return true;
+    if (v.id !== id) return false;
+    if (p.kind === 'archive') {
+      if (v.kind !== 'flight' || !v.record || v.record.id !== id || !Number.isFinite(v.updatedAt)) return false;
+      inspectImport(JSON.stringify({ flights:[v.record] }));
+    }
+    if (p.kind === 'question') inspectImport(JSON.stringify({ flights:[], questions:[v] }));
+    return true;
+  }
+
+  function refreshAccount() {
+    settings = loadSettings();
+    cache = readMirror().map(normalize);
+    resort(); Store.applyCourse();
+  }
+
+  function applyAccount(data, incoming, journalKey, journal) {
+    var values = {}, s = data.settings, changed = new Set(), flights = new Map(data.flights.map(function (r) { return [r.id,r]; }));
+    function replace(list, id, row) {
+      var i = list.findIndex(function (r) { return r.id === id; });
+      if (i >= 0) { if (row) list[i] = row; else list.splice(i,1); }
+      else if (row) list.push(row);
+    }
+    // Apply private changes first. A public deletion never contains drafts.
+    incoming.forEach(function (p) {
+      if (p.record) return;
+      if (!validPrivate(p)) throw failure('INVALID_PRIVATE_ITEM');
+      var id = p.id, v = p.value;
+      switch (p.kind) {
+        case 'draft': values[id] = v === null ? null : JSON.stringify(v); break;
+        case 'feedback': values['sortie:feedback-draft'] = v === null ? null : JSON.stringify(v); break;
+        case 'pref':
+          if (v === null) {
+            var original = defaultSettings()[id];
+            if (original === undefined) delete s[id]; else s[id] = original;
+          } else s[id] = v;
+          break;
+        case 'question':
+          replace(s.questions,id,v || defaultQuestions().map(normalizeQuestion).find(function (q) { return q.id === id; }));
+          break;
+        case 'goal': replace(s.nextGoals,id,v); break;
+        case 'archive':
+          // An archive grants recovery, never authority to remove a live flight.
+          if (!flights.has(id) || incoming.some(function (p) { return p.record && p.record.id === id && p.deletedAt; })) replace(data.trash,id,v);
+          break;
+        default: replace(data.workspace[p.kind],id,v);
+      }
+    });
+    incoming.forEach(function (p) {
+      if (!p.record) return;
+      var r = p.record, id = r.id;
+      changed.add(id);
+      p.questions.forEach(function (q) {
+        if (!s.questions.some(function (def) { return def.id === q.id; })) s.questions.push(normalizeQuestion(q,s.questions.length));
+      });
+      if (p.deletedAt) {
+        var old = data.trash.find(function (t) { return t.id === id; });
+        replace(data.trash,id,Object.assign({},old,{kind:'flight',id:id,record:r,updatedAt:p.deletedAt}));
+        flights.delete(id);
+      } else {
+        flights.set(id,Object.assign({},flights.get(id),r));
+        replace(data.trash,id,null);
+      }
+    });
+    if (changed.size) values[LS_MIRROR] = JSON.stringify(Array.from(flights.values()).sort(sortRecords));
+    function stage(key, next) {
+      var raw = localStorage.getItem(key), serialized = JSON.stringify(next);
+      if (serialized !== raw && (raw || next.length || key === LS_SETTINGS || (key === 'sortie:workspace' && (next.notes.length || next.milestones.length || next.folders.length)))) values[key] = serialized;
+    }
+    stage(LS_SETTINGS,s); stage(LS_TRASH,data.trash); stage('sortie:workspace',data.workspace);
+    values[journalKey] = JSON.stringify(journal);
+    applyingRemote = true;
+    try {
+      if (!commitLocal(values)) throw failure('STORAGE_FULL');
+      refreshAccount();
+      // The mirror and acknowledgments are durable before the secondary index.
+      if (changed.size) idbWrite(function (os) {
+        changed.forEach(function (id) { if (flights.has(id)) os.put(flights.get(id)); else os.delete(id); });
+      });
+    } finally { applyingRemote = false; }
+    if (global.dispatchEvent) global.dispatchEvent(new CustomEvent('sortie:account-restored',{detail:{training:changed.size > 0}}));
+  }
+
   var Store = {
+    accountData: accountData, privateItems: privateItems, validPrivate: validPrivate,
+    applyAccount: applyAccount, refreshAccount: refreshAccount,
     TYPES: TYPES, STAGES: STAGES,
     todayISO: todayISO, uid: uid,
     normalizeGoal: normalizeGoal, normalizeEx: normalizeEx, normalizeItem: normalizeItem,
@@ -886,6 +1041,7 @@
         deleted.forEach(function (r) { if (byId[r.id] && (+r.updatedAt || 0) >= (+byId[r.id].updatedAt || 0)) delete byId[r.id]; });
         cache = Object.keys(byId).map(function (k) { return byId[k]; });
         resort(); mirror(); saveSettings();
+        accountRecoveryRequired = storageIssue;
         if (db && dbHealthy) {
           var inDb = {};
           (rows || []).forEach(function (r) { inDb[r.id] = 1; });
@@ -1372,6 +1528,7 @@
       try {
         localStorage.removeItem(draftKey(id, stage));
         if (!id) localStorage.removeItem(LS_DRAFT_OLD);
+        notifyAccount();
       } catch (e) {}
     },
     pruneDrafts: pruneDrafts

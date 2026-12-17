@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, GoogleAuthProvider, signInWithCredential, signOut, onAuthStateChanged } from 'firebase/auth';
 import { getFirestore, doc, collection, query, where, getDocFromServer, getDocsFromServer,
-  runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+  onSnapshot, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 
 // The SDK is vendored. Disabled builds never initialize it or contact Firebase.
 window.FirebaseAdapter = function(config) {
@@ -32,17 +32,31 @@ window.FirebaseAdapter = function(config) {
       if (!auth.currentUser || !auth.currentUser.emailVerified) throw Error('SIGN_IN');
       return auth.currentUser.getIdToken();
     },
-    async put(uid, item, base) {
+    watchAccount(uid, receive, fail) {
+      if (auth.currentUser?.uid !== uid) throw Error('ACCOUNT_MISMATCH');
+      const unsubs = [false, true].map(isPrivate => {
+        const ref = isPrivate ? collection(db, 'privateCadets', uid, 'items') : collection(db, 'cadets', uid, 'flights');
+        return onSnapshot(ref, {includeMetadataChanges:true}, snap => {
+          // Only a server-confirmed query can establish an empty account.
+          if (auth.currentUser?.uid !== uid || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+          receive(isPrivate, snap.docs.map(d => ({payload:d.get('payload'), digest:d.get('digest'), id:d.id})));
+        }, fail);
+      });
+      return () => unsubs.forEach(stop => stop());
+    },
+    async put(uid, item, base, isPrivate = false, retainOnly = false) {
       if (auth.currentUser?.uid !== uid) throw Error('ACCOUNT_MISMATCH');
       // Hash IDs support old imported record IDs, including slashes and Unicode.
       const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(item.id));
       const id = [...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('');
-      const current = doc(db, 'cadets', uid, 'flights', id);
+      const current = isPrivate ? doc(db, 'privateCadets', uid, 'items', id) : doc(db, 'cadets', uid, 'flights', id);
       const revision = doc(current, 'revisions', item.digest);
       return runTransaction(db, async tx => {
         const [old, saved] = await Promise.all([tx.get(current), tx.get(revision)]);
+        if (auth.currentUser?.uid !== uid) throw Error('ACCOUNT_MISMATCH');
         const value = { payload: item.payload, digest: item.digest, receivedAt: serverTimestamp() };
         if (!saved.exists()) tx.set(revision, value);
+        if (retainOnly) return { conflict: true };
         if (old.exists() && old.data().digest === item.digest) return { conflict: false };
         if (old.exists() && old.data().digest !== base) return { conflict: true };
         if (!old.exists() && base) return { conflict: true };

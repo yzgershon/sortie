@@ -1,4 +1,5 @@
-/* Saved-record mirror only. No cloud result is ever written into Store.
+/* Shared training projection and the upload-only adapter compatibility path.
+ * Current Firebase sessions reconcile through account-sync.js.
  * Durable source records + per-account acknowledgments form a resumable outbox.
  * This module has no Firebase, UI, draft, notebook or settings dependencies. */
 (function (g) {

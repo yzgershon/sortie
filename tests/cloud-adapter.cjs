@@ -31,6 +31,20 @@ const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
  assert.equal((await adapter.put(user.uid,three,one.digest)).conflict,true);pass('stale device cannot overwrite the newer cloud version');
  const items=await adapter.flights(user.uid);assert.equal(items.length,1);assert.equal(items[0].digest,two.digest);
  assert.equal((await adapter.revisions(user.uid,items[0].id)).length,3);pass('both sides of conflict remain available in version history');
+ const received=[null,null], errors=[];
+ const stop=adapter.watchAccount(user.uid,(privateData,list)=>{received[+privateData]=list;},err=>errors.push(err));
+ async function until(check){
+  for(let i=0;i<120&&!check()&&!errors.length;i++)await new Promise(r=>setTimeout(r,60));
+  if(errors.length)throw errors[0];assert.ok(check());
+ }
+ await until(()=>received[0]?.[0]?.digest===two.digest&&received[1]?.length===0);
+ pass('server snapshot restores a legacy flight with no private collection');
+ const note=JSON.stringify({schema:1,kind:'notes',id:'mine',value:{id:'mine',body:'only owner'}});
+ const item={id:JSON.stringify(['notes','mine']),payload:note,digest:digest(note)};
+ assert.equal((await adapter.put(user.uid,item,null,true)).conflict,false);
+ await until(()=>received[1]?.[0]?.digest===item.digest);
+ assert.equal(received[1][0].id,digest(item.id));assert.equal((await adapter.flights(user.uid)).length,1);
+ stop();pass('private transaction appears in owner stream only');
  await adapter.complete(user.uid);assert.ok((await db.doc('cadets/'+user.uid).get()).data().lastSyncAt);pass('completion timestamp comes from Firestore');
  await assert.rejects(()=>adapter.put('someone-else',one,null),/ACCOUNT_MISMATCH/);pass('adapter refuses an in-flight account mismatch');
  await db.doc('access/'+user.uid).update({active:false});await assert.rejects(()=>adapter.flights(user.uid));pass('server revocation applies to existing authenticated sessions');
