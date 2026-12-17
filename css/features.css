@@ -359,5 +359,15 @@ a.report-context { min-height: 44px; display: flex; align-items: center; color: 
 [data-alerts] label { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 [data-alerts] input { flex: none; width: 22px; height: 22px; }
 [data-alerts] p { margin: 0; }
+.alert-preview {
+  display: grid; grid-template-columns: auto minmax(0,1fr); gap: 12px;
+  align-items: center; padding: 14px; border-radius: 16px;
+  background: var(--face-2); border: 1px solid var(--rule-2);
+}
+.alert-preview img { border-radius: 10px; }
+.alert-preview small { color: var(--fg-mid); font-size: var(--t-10); }
+.alert-preview strong { display: block; font-size: var(--t-17); line-height: 1.4; margin: 2px 0; }
+.alert-preview p { font-size: var(--t-14); color: var(--fg-mid); white-space: pre-line; line-height: 1.5; }
+[data-alerts] [data-alert-status]:empty { display: none; }
 [data-alerts] [hidden] { display: none; }
 [data-self-grade][aria-invalid=true] { border-color: var(--red); }

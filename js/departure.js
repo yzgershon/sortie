@@ -31,16 +31,27 @@
     });
     return flights.sort(function (a, b) { return a.when - b.when; });
   }
+  // Only send the two selected labels to the device cache. Keep RTL text and
+  // mixed Hebrew/Latin flight names separate from the clock and separators.
+  function shortLabel(value, limit) {
+    var text = String(value || '').replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g, ' ').trim();
+    var chars = Array.from(text);
+    if (chars.length > limit) text = chars.slice(0, limit - 1).join('').trimEnd() + '…';
+    return text ? '\u2068' + text + '\u2069' : '';
+  }
   function events(flights, now, details, strings) {
     var alerts = [];
     flights.forEach(function (f) {
       [90, 60].forEach(function (minutes) {
         var due = f.when - minutes * 60000;
         if (due <= now) return;
-        var body = [strings.departure + ' ' + f.time];
-        if (details && f.instructor) body.push(strings.agendaInstructor + ' ' + f.instructor);
-        if (details && f.goals.length) body.push(strings.agendaGoals + ' · ' + f.goals.join(' • '));
-        alerts.push({ at: due, title: minutes === 90 ? strings.readyNow : strings.dressedNow, body: body.join('\n').slice(0, 500) });
+        var subject = details && shortLabel(f.subject, 36);
+        var instructor = details && shortLabel(f.instructor, 30);
+        var body = strings.alertDeparture + '\u2066' + f.time + '\u2069';
+        if (subject) body += ' · ' + subject;
+        if (instructor) body += '\n' + strings.agendaInstructor + ' · ' + instructor;
+        alerts.push({ format: 2, at: due,
+          title: minutes === 90 ? strings.readyNow : strings.dressedNow, body: body });
       });
     });
     return alerts.sort(function (a, b) { return a.at - b.at; });

@@ -1,8 +1,8 @@
-// Actual v27 service-worker update, disposable IndexedDB and synthetic records.
+// Actual v27, v28 or v29 service-worker update, disposable IndexedDB and synthetic records.
 // No production origin, real account, image upload or API charge.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const {browser,root}=require('./support.cjs');
-const baseline=process.argv.includes('--v28')?'c3c8c82':'5f86b85', current=JSON.parse(fs.readFileSync(path.join(root,'release-manifest.json'),'utf8')).version;
+const baseline=process.argv.includes('--v29')?'1364871':process.argv.includes('--v28')?'c3c8c82':'5f86b85', current=JSON.parse(fs.readFileSync(path.join(root,'release-manifest.json'),'utf8')).version;
 const old={};
 for(const name of cp.execFileSync('git',['ls-tree','-r','--name-only',baseline],{cwd:root,encoding:'utf8'}).trim().split('\n')){
  if(/^(js\/|css\/|index\.html$|sw\.js$|manifest\.webmanifest$|release-manifest\.json$)/.test(name))old[name]=cp.execFileSync('git',['show',baseline+':'+name],{cwd:root,maxBuffer:10*1024*1024});

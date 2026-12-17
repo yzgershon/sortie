@@ -14,14 +14,18 @@ function check(condition,label) { assert.ok(condition,label); console.log('PASS 
  }
  await assert.rejects(S.save({stage:'brief',answers:{q_departure:'24:00'}}),/INVALID_TIME/);
  const date='2026-12-18',time='00:15',when=D.at(date,time),now=when-91*60000;
- const r=await S.save({id:'new',stage:'brief',flownAt:date,answers:{q_departure:time,q_instructor:'שם לדוגמה',q_goals:[{text:'כתיבה'}]}});
+ const r=await S.save({id:'new',stage:'brief',flownAt:date,answers:{q_departure:time,q_subject:'ניווט 2',q_instructor:'שם לדוגמה',q_goals:[{text:'כתיבה'}]}});
  const flights=D.plan([r,{...r,stage:'done'},{...r,flownAt:'2026-12-16'}, {...r,answers:{}}],S,now);
  check(flights.length===1 && flights[0].when===when,'only a future scheduled brief creates alerts');
- const T={departure:'המראה',agendaGoals:'יעדים',agendaInstructor:'מדריך',readyNow:'להתארגן',dressedNow:'להתלבש'};
+ const T={alertDeparture:'המראה ב־',agendaInstructor:'מדריך',readyNow:'להתארגן',dressedNow:'להתלבש'};
  const events=D.events(flights,now,true,T);
  check(events.length===2 && D.format(events[0].at)==='22:45' && D.format(events[1].at)==='23:15','90/60 minute reminders cross midnight');
- check(events[0].body.includes('כתיבה')&&events[0].body.includes('שם לדוגמה'),'goals and instructor visible by default');
- check(D.events(flights,now,false,T).every(e=>e.body==='המראה 00:15'),'private option hides instructor and goals');
+ check(events.every(e=>e.body.includes('ניווט 2')&&e.body.includes('שם לדוגמה')&&!JSON.stringify(e).includes('כתיבה')),'flight subject and instructor replace goals in both reminder bodies and cached metadata');
+ check(D.events(flights,now,false,T).every(e=>e.body==='המראה ב־\u206600:15\u2069'),'private option shows only departure time and milestone');
+ const tricky=D.events([{...flights[0],subject:'A-2 \n \u202e'+'נ'.repeat(70),instructor:' שם\nמדריך '}],now,true,T)[0];
+ check(tricky.body.split('\n').length===2&&tricky.body.includes('A-2')&&tricky.body.includes('…')&&!tricky.body.includes('\u202e')&&tricky.body.includes('שם מדריך'),'clean bounded mixed Hebrew and Latin labels');
+ const bare=D.events([{...flights[0],subject:' ',instructor:''}],now,true,T)[0];
+ check(!bare.body.includes('·')&&!bare.body.includes('כתיבה'),'missing subject and instructor leave no stray labels or goals');
  check(D.events(flights,when-70*60000,true,T).length===1 && D.events(flights,when-30*60000,true,T).length===0,'no late reminders scheduled');
  check(D.countdown(60001)==='00:01:01' && D.countdown(0)==='00:00:00','absolute countdown rounds up');
  const parsed=core.parseText('יעדים: 1. ראשון\n2. שני\n3. שלישי\nנוסף:\nטקסט אחר');

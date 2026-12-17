@@ -3,6 +3,8 @@ const assert=require('node:assert/strict'),path=require('node:path');
 const {Miniflare}=require('../worker/node_modules/miniflare');
 const esbuild=require('../worker/node_modules/esbuild');
 const core=require('../worker/notebook.mjs');
+const config=JSON.parse(require('node:fs').readFileSync(path.join(__dirname,'../worker/wrangler.jsonc'),'utf8'));
+let pushCalls=0;
 let mf,checks=0,mode='',modelCalls=0,authCalls=0,releaseModel;
 const now=Math.floor(Date.now()/1000),uid='cadet-runtime';
 const token=[{alg:'RS256',kid:'test'},{sub:uid,aud:'sortie-7900c',iss:'https://securetoken.google.com/sortie-7900c',exp:now+3600,iat:now-100,auth_time:now-200,email_verified:true,firebase:{sign_in_provider:'google.com'}},'signature'].map(v=>Buffer.from(typeof v==='string'?v:JSON.stringify(v)).toString('base64url')).join('.');
@@ -18,6 +20,13 @@ async function test(name,fn){await fn();checks++;console.log('PASS '+name);}
  export class TestReminders extends FlightReminders {
    async fetch(request) {
      if(new URL(request.url).pathname==='/inspect') return Response.json({rows:await this.storage.get('schedules'),alarm:await this.storage.getAlarm()});
+     if(new URL(request.url).pathname==='/trigger') {
+       const rows=await this.storage.get('schedules');
+       rows[0].times.unshift(Date.now()-100);
+       await this.storage.put('schedules',rows);
+       await this.storage.setAlarm(Date.now()+75);
+       return new Response('armed');
+     }
      return super.fetch(request);
    }
  }
@@ -34,11 +43,19 @@ async function test(name,fn){await fn();checks++;console.log('PASS '+name);}
    return super.fetch(req);
  }};`;
  const built=await esbuild.build({stdin:{contents:testEntry,resolveDir:path.resolve(__dirname,'../worker')},bundle:true,write:false,format:'esm',platform:'browser',external:['node:buffer']});
- mf=new Miniflare({modules:true,script:built.outputFiles[0].text,compatibilityDate:'2026-07-30',compatibilityFlags:['nodejs_compat'],
+ mf=new Miniflare({modules:true,script:built.outputFiles[0].text,compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,
   bindings:{REMINDERS_ENABLED:'true',REMINDER_VAPID_JWK:JSON.stringify(vapid),NOTEBOOK_ENABLED:'true',FIREBASE_API_KEY:'test-web-key',SORTIE_OPENAI_API_KEY:'test-provider-key'},
   durableObjects:{REMINDERS:{className:'TestReminders',useSQLite:true},READER:{className:'TestReader',useSQLite:true}},
   outboundService:async request=>{
    const url=new URL(request.url);
+   if(url.hostname==='web.push.apple.com'){
+    assert.equal(url.pathname,'/example-test-subscription');
+    assert.equal(request.method,'POST'); assert.equal(await request.text(),'');
+    assert.match(request.headers.get('Authorization'),/^vapid t=[\w.-]+, k=[\w-]{87}$/);
+    assert.equal(request.headers.get('Urgency'),'high');
+    assert(+request.headers.get('TTL')>0 && +request.headers.get('TTL')<=300);
+    pushCalls++;return new Response(null,{status:201});
+   }
    if(url.hostname==='identitytoolkit.googleapis.com'){
     authCalls++;assert.equal(JSON.parse(await request.text()).idToken,token);
     if(mode==='invalid-token')return json({error:{}},400);
@@ -145,6 +162,18 @@ async function test(name,fn){await fn();checks++;console.log('PASS '+name);}
    state=await inspect();assert.equal(state.alarm,at+60000);assert.equal(state.rows.length,1);
    assert.equal((await rem({endpoint,times:[]})).status,200);
    state=await inspect();assert.equal(state.alarm,null);assert(!state.rows);assert.equal(modelCalls,calls);
+ });
+ await test('a real workerd alarm reaches the push transport once and keeps the later reminder',async()=>{
+   await rem({endpoint,times:[at]});
+   assert.equal((await station.fetch('https://internal/trigger')).status,200);
+   const end=Date.now()+5000;
+   let state;
+   do {await new Promise(r=>setTimeout(r,100));state=await inspect();}
+   while(Date.now()<end && (!pushCalls || state.alarm!==at));
+   assert.equal(pushCalls,1,'alarm must reach the provider stub in the deployed compatibility mode');
+   assert.equal(state.alarm,at);
+   assert.deepEqual(state.rows[0].times,[at]);
+   await rem({endpoint,times:[]});
  });
  console.log(checks+' actual Worker runtime checks passed (mocked Google/OpenAI)');
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{if(mf)await mf.dispose();});

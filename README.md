@@ -4,6 +4,10 @@ Hebrew, right-to-left flight briefing and debriefing PWA for two training course
 
 v24 adds automatic instructor sharing after verified Google sign-in. Saved flights remain on the device; notebooks and unfinished drafts are excluded. The instructor dashboard is English and preserves cadet input in its original language. v25 restricts the sharing settings and shortcut to the verified instructor account. v26 restores the missed redesign demo for existing users and keeps its acknowledgment independent of maintenance releases. See [CLOUD-SETUP.md](CLOUD-SETUP.md) for access, deployment and verification details.
 
+## v30 reminders
+
+Sortie stays browser-only on Android and iPhone. A timed Web Push wakes the installed web app at 90 and 60 minutes before a scheduled departure. The continuously ticking clock stays inside Sortie. Open the app online once to get the current notification format. Settings previews the next eligible reminder and lets you hide the flight subject and instructor on the Lock Screen. Goals remain on the in-app flight card. Saving a future brief with just the date and time is enough.
+
 ## v29
 
 Open photo import from Home or הטיסה הבאה. The new tab replaces the notebook shortcut and keeps a link to all existing pages. A single יעדים heading groups a list in a brief. Check the transcription and correct or skip any unreadable spans before applying. Photos are sent only after a deliberate read. See [the v29 review](V29-REVIEW.md) for test evidence and release prerequisites.

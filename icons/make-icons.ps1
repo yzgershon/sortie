@@ -5,7 +5,7 @@ Add-Type -AssemblyName System.Drawing
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 function New-SortieIcon {
-    param([int]$Size, [string]$Path, [double]$Content = 0.64)
+    param([int]$Size, [string]$Path, [double]$Content = 0.64, [switch]$Badge)
 
     $bmp = New-Object System.Drawing.Bitmap($Size, $Size)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -17,10 +17,13 @@ function New-SortieIcon {
     $top = [System.Drawing.Color]::FromArgb(255, 16, 26, 43)
     $bot = [System.Drawing.Color]::FromArgb(255, 7, 10, 16)
     $bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, $top, $bot, 90.0)
-    $g.FillRectangle($bg, $rect)
+    if (-not $Badge) { $g.FillRectangle($bg, $rect) }
 
     $teal = [System.Drawing.Color]::FromArgb(255, 53, 214, 187)
     $tealDim = [System.Drawing.Color]::FromArgb(115, 53, 214, 187)
+
+    # Android masks the notification badge. Leave the background transparent.
+    if ($Badge) { $teal = $tealDim = [System.Drawing.Color]::White }
 
     $k = $Size / 512.0 * ($Content / 0.64)
     $cx = $Size / 2.0
@@ -28,6 +31,7 @@ function New-SortieIcon {
 
     # horizon
     $penH = New-Object System.Drawing.Pen($tealDim, [single](14 * $k))
+    if ($Badge) { $penH.Width = 7 }
     $penH.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
     $penH.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
     $hy = $cy + 66 * $k
@@ -45,12 +49,16 @@ function New-SortieIcon {
     )
     $g.DrawLines($penC, $pts)
 
+    $penH.Dispose()
+    $penC.Dispose()
+    $bg.Dispose()
     $g.Dispose()
     $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
     Write-Output "wrote $Path"
 }
 
+New-SortieIcon -Size 96 -Path (Join-Path $here 'notification-badge.png') -Content 0.9 -Badge
 New-SortieIcon -Size 512 -Path (Join-Path $here 'icon-512.png') -Content 0.64
 New-SortieIcon -Size 192 -Path (Join-Path $here 'icon-192.png') -Content 0.64
 New-SortieIcon -Size 180 -Path (Join-Path $here 'apple-touch-icon.png') -Content 0.64

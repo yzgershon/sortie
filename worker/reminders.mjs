@@ -67,14 +67,21 @@ export class FlightReminders {
       const due = row.times.filter(t => t <= now && t + expiry > now);
       let retry = false, gone = false;
       if (due.length && this.env.REMINDERS_ENABLED === 'true') {
+        let deadline;
         try {
           const auth = await authorization(this.env, new URL(row.endpoint).origin, now, this.storage);
-          const res = await fetch(row.endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
-            headers:{Authorization:auth,TTL:String(Math.ceil((due.at(-1)+expiry-now)/1000)),Urgency:'high'}});
+          // The pinned Workers runtime rejects redirect:'error' before sending.
+          // Never follow a redirect with the VAPID authorization header.
+          const controller = new AbortController();
+          deadline = setTimeout(() => controller.abort(), 12000);
+          const res = await fetch(row.endpoint,{method:'POST',redirect:'manual',signal:controller.signal,
+            headers:{Authorization:auth,TTL:String(Math.max(1,Math.ceil((due.at(-1)+expiry-Date.now())/1000))),Urgency:'high'}});
           gone = res.status === 404 || res.status === 410;
-          retry = res.status === 429 || res.status >= 500;
-          if (res.body) await res.body.cancel();
+          retry = res.status === 408 || res.status === 429 || res.status >= 500;
+          // A failure while dropping the response must not repeat an accepted push.
+          if (res.body) await res.body.cancel().catch(() => {});
         } catch { retry = true; }
+        finally { clearTimeout(deadline); }
       }
       const times = gone ? [] : row.times.filter(t => t > now || (retry && t + expiry > now + minute));
       changes.set(row.version, {...row,times,retry:retry ? now + minute : 0});

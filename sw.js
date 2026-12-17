@@ -1,5 +1,5 @@
 /* Verified offline shell. A partial release never replaces a working cache. */
-var VERSION = 'sortie-v29';
+var VERSION = 'sortie-v30';
 var SHELL = VERSION + '-shell';
 var FONTS = 'sortie-fonts';
 var manifestPromise;
@@ -98,13 +98,21 @@ async function notifyDue() {
   try {
     var cache = await caches.open(name), response = await cache.match(key);
     var events = response ? await response.json() : [];
-    due = events.filter(function (item) { return item.at <= now + 15000 && item.at > now - 300000; });
+    due = events.filter(function (item) { return item.at <= now + 15000 && item.at > now - 300000; }).map(function (item) {
+      if (item.format === 2) return item;
+      // While offline or upgrading, v29 caches can still contain goals. Use
+      // only the previously generated time until the app rebuilds the cache.
+      var time = /^המראה ([0-2]\d:[0-5]\d)(?:\n|$)/.exec(item.body || '');
+      return { at:item.at, title:item.title === 'זמן ללבוש בגדי טיסה' ? 'זמן ללבוש בגדי טיסה' : 'זמן להתארגן',
+        body:time ? 'המראה ב־' + time[1] : '' };
+    });
   } catch (_) {}
-  var title = due.length === 1 ? due[0].title : 'Sortie · תזכורות לטיסה';
+  var title = due.length === 1 ? due[0].title : 'תזכורות לטיסה';
   var body = due.length ? due.map(function (item) { return (due.length > 1 ? item.title + ' · ' : '') + item.body; }).join('\n') :
-    'יש לפתוח את האפליקציה לבדיקת לוח הזמנים המעודכן.';
+    'לוח הזמנים המעודכן זמין ב־Sortie.';
   await self.registration.showNotification(title, {
     body: body, dir:'rtl', lang:'he', tag: 'sortie-' + (due.length ? due[0].at : 'schedule'),
+    badge: new URL('./icons/notification-badge.png', self.registration.scope).href,
     icon: new URL('./icons/icon-192.png', self.registration.scope).href
   });
 }

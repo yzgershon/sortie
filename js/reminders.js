@@ -90,6 +90,8 @@
     if (!preference().enabled || !configured() || !available()) return;
     var run = ++revision;
     busy = true; message = T.alertWaiting; paint();
+    var root = document.querySelector('[data-alerts]');
+    if (root && root.offsetWidth) preview(root, root.querySelector('[data-details]').checked);
     queued = queued.catch(function () {}).then(async function () {
       if (run !== revision) return;
       try {
@@ -137,8 +139,19 @@
       if (root && !signedOut) checkReady(root);
     }
   }
+  function preview(root, details) {
+    var card = root.querySelector('[data-alert-preview]');
+    var now = Date.now();
+    var next = Departure.events(Departure.plan(Store.openBriefs(), Store, now), now, details, T)[0];
+    card.hidden = !next;
+    card.querySelector('small').textContent = T.alertPreview;
+    card.querySelector('strong').textContent = next ? next.title : '';
+    card.querySelector('p').textContent = next ? next.body : '';
+  }
   function mount(root) {
     root.innerHTML = '<p class="field__hint"></p><label><input type="checkbox" data-details><span></span></label>' +
+      '<div class="alert-preview" data-alert-preview hidden><img src="icons/icon-192.png" width="38" height="38" alt="">' +
+        '<div><small></small><strong></strong><p></p></div></div>' +
       '<button type="button" class="btn"></button><p role="status" data-alert-status></p>' +
       '<button type="button" class="btn" hidden data-retry-alerts></button>';
     root.querySelector('p').textContent = T.alertCopy;
@@ -146,6 +159,7 @@
     var details = root.querySelector('input');
     details.checked = preference().details !== false;
     details.onchange = function () {
+      preview(root, details.checked);
       if (!preference().enabled) return;
       try { localStorage.setItem(pref, JSON.stringify({enabled:true, details:details.checked})); sync(); }
       catch (_) { disable(true); }
@@ -170,8 +184,12 @@
     paint();
     // No request on Home until the user actually opens the reminder controls.
     var panel = root.closest('details');
-    if (panel) panel.addEventListener('toggle', function () { if (panel.open) checkReady(root); });
-    else checkReady(root);
+    function refresh() {
+      preview(root, details.checked);
+      checkReady(root);
+    }
+    if (panel) panel.addEventListener('toggle', function () { if (panel.open) refresh(); });
+    else refresh();
   }
   function start() {
     if (started) return;
@@ -189,9 +207,22 @@
     g.addEventListener('sortie:cloud-status', onIdentity);
     g.addEventListener('sortie:session-ended',function () { disable(true); });
     g.addEventListener('sortie:access-denied',function () { disable(true); });
-    g.addEventListener('storage', function (e) { if (e.key === pref) { revision++; busy = false; message = ''; paint(); } });
+    g.addEventListener('storage', function (e) {
+      if (e.key !== pref) return;
+      revision++; busy = false; message = '';
+      var root = document.querySelector('[data-alerts]');
+      if (root) {
+        var details = root.querySelector('[data-details]');
+        details.checked = preference().details !== false;
+        preview(root, details.checked);
+      }
+      paint();
+    });
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && message === T.alertError) sync();
+      if (document.hidden) return;
+      var root = document.querySelector('[data-alerts]');
+      if (root && root.offsetWidth) preview(root, root.querySelector('[data-details]').checked);
+      if (message === T.alertError) sync();
     });
     if (preference().enabled && configured() && !Cloud.status().role) awaitingUser = true;
     else sync();

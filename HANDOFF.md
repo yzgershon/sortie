@@ -1,6 +1,15 @@
 # Sortie handoff
 
-Updated 2026-12-16. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
+Updated 2026-12-17. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
+
+## v30 browser notification release, December 17
+
+The owner chose browser-only timed Web Push on both platforms. No native download or constant Lock Screen notification. At 90 and 60 minutes to departure, use a brief action headline, time, נושא טיסה and instructor. Hide missing fields, never include goals and preserve the device privacy choice. Goals remain in the brief and Next flight. Settings shows the next eligible alert. Open the installed app online once after publication. Older unupdated workers still have the old behavior. The maintenance announcement stays at v29. No enrollment, financial limits, credentials or record formats changed in this patch.
+
+- On top of 1364871, branch fix/notification-delivery. The previous failed alert showed five alarm callbacks roughly eight seconds long. In a real Cloudflare preview the configured runtime rejected the old redirect mode immediately, before making any provider request. The time matched the outstanding abort timer. The new code handles redirects manually without following them, clears the deadline and retains bounded retries. Never rotate the push signing key as part of this deployment.
+- A new workerd/SQLite test failed against the old code and passed against the fix. The mock provider now checks a real alarm callback under the production compatibility flags. The browser suite covers the original 93-minute case with no goals, both alerts, privacy and ignoring v29 cached goals.
+- A separate Cloudflare remote preview using the patched alarm with temporary storage and an ephemeral key received HTTP 201 from Google. A fresh isolated desktop Chrome subscription received the push. The instrumented Sortie service worker resolved showNotification with the expected Hebrew subject, instructor, time and badge. Headless Chrome does not show a physical notification UI. The Apple endpoint responded to an intentionally invalid token. No iPhone or Android hardware was available. No real user received a test push.
+- Local evidence in ignored dev/ includes v30-fcm.log, v30-release.log, v30-upgrade.log, v30-upgrade-28.log, reminder-release-runtime.log, v30-live-verification.json, v30-worker-deployment.log and v30-worker-verification.json. Run node tests/notebook-upgrade.cjs --v29 to check an upgrade from the previous production app. The new manifest covers 42 assets. Check the actual Pages commit and Worker version before future changes. No need to repeat a paid model call for reminder testing.
 
 ## v29 release, December 16
 
