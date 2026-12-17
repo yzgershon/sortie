@@ -2,6 +2,14 @@
 
 Hebrew, right-to-left flight briefing and debriefing PWA for two training courses: ראשוני and מתקדם. Plain HTML, CSS and JavaScript, with on-device storage. Works in Android Chrome and iOS Safari; it can be installed to the home screen.
 
+## v35 Weekly summary
+
+Open **סיכום שבוע** from Home or the flight log. The arrows step through Sunday–Saturday weeks. Tap the dates to choose a course, a custom period or individual debriefs. Tap a day with a flight to open its entries. For a week in progress, the comparison uses the same weekdays of the prior week. Manually chosen flights and custom periods keep their own scope.
+
+Flight time uses hours and minutes. The advanced-course average uses valid saved self-scores. Goals without an assessment stay outside the success rate. **להמשך** groups goals set for later and repeated misses, with links to the original flights. Later achievements are shown separately within the selected course and category context.
+
+**תקציר להעתקה** creates an editable message on the device. Edits are temporary. **דוח למדריך** opens the short and full report options, preview, rich copy, Word download and PDF printing. Check free text before sharing. Adding a profile name and callsign is optional. Reports use saved debriefs only and require no model call.
+
 ## v35 Home, camera, Settings and app icon
 
 **צילום תדריך** in the bottom bar opens a live viewfinder with a preference for the rear camera. Use the shutter, choose a picture from **גלריה**, or paste text with **הדבקה**. If the browser cannot use live video, the device camera and gallery remain available. Leaving the tab or backgrounding Sortie stops capture.

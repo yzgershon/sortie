@@ -5,7 +5,7 @@ function pass(label){checks++;console.log('PASS '+label);}
 function equal(label,actual,expected){assert.deepEqual(actual,expected,label);pass(label);}
 (async()=>{
  const env=store();await env.S.init();
- for(const file of ['strings','summary'])vm.runInContext(fs.readFileSync(path.join(root,'js',file+'.js'),'utf8'),env.g);
+ for(const file of ['strings','icons','summary','weekly'])vm.runInContext(fs.readFileSync(path.join(root,'js',file+'.js'),'utf8'),env.g);
  const fixtures=[
   {id:'one',flownAt:'2026-09-20',course:'rishoni',stage:'done',answers:{q_subject:'AW 1',q_minutes:55,q_goals:[{text:'שמירת גובה',status:'missed'},{text:'שמירת גובה',status:'missed'}],q_goals_next:[{text:'שמירת גובה'}],q_safety_d:'תיעוד בטיחות לבדיקה',q_points:[{text:'<script>example</script>'}],q_syllabus:[{text:'תרגיל מתועד',focus:'דגש חוזר',notes:'הערת תחקיר'}],q_instructor:'מדריך לדוגמה'}},
   {id:'two',flownAt:'2026-09-21',course:'rishoni',stage:'done',answers:{q_subject:'AW 2',q_minutes:120,q_goals:[{text:'שמירת גובה',status:'missed'}],q_goals_next:[{text:'יעד להמשך'}],q_syllabus:[{text:'תרגיל מתוכנן',focus:'דגש חוזר',notes:''}]}},
@@ -24,6 +24,25 @@ function equal(label,actual,expected){assert.deepEqual(actual,expected,label);pa
  equal('only annotated exercises count as documented',Array.from(s.exercises,x=>x.t),['תרגיל מתועד']);
  equal('unknown historical course is labeled without guessing',s.courses.includes(env.g.T.reportUnassigned),true);
  equal('report model never mutates records or persistent settings',[JSON.stringify(fixtures),JSON.stringify(env.mem)],[before,settings]);
+ equal('exact time is derived from recorded minutes only',s.clock,'3:45');
+ equal('recovered goals leave the follow-up queue, ungraded work stays visible',
+  [s.wins.length,s.wins[0].t,s.pending.length,s.pending[0].t,s.open.length],[1,'שמירת גובה',1,'יעד להמשך',1]);
+ const reportWeek={from:'2026-09-20',to:'2026-09-26'};
+ const advanced=[['2026-09-20','7,4','missed'],['2026-09-21','8.1','missed'],['2026-09-24','9.5','open']].map(([date,grade,status],i)=>({
+  id:'weekly'+i,flownAt:date,stage:'done',course:'mitkadem',answers:{q_subject:'ניווט 2',q_self_grade:grade,q_instructor:'PRIVATE',q_points:['NOTES'],q_goals:[{text:'אחד',status}],q_goals_next:[{text:'אחד'}]}
+ }));
+ const a=env.g.Summary.build(advanced,null,reportWeek);
+ equal('advanced average validates decimals, no hours guessed, empty weekend included',[a.average,a.scoreCount,a.clock,a.dateRange],['7.8',2,'—','20.09.2026 – 26.09.2026']);
+ equal('combined recurring and assigned follow-up links each flight once',[a.pending.length,a.pending[0].sources.length,a.pending[0].repeat,a.pending[0].assigned],[1,3,true,true]);
+ const msg=env.g.Weekly.message(a,reportWeek);
+ equal('message contains dates and follow-up, excludes score, names and notes',[msg.includes('26.09.2026'),msg.includes('אחד'),/7\.8|PRIVATE|NOTES/.test(msg)],[true,true,false]);
+ equal('full report shows the score, compact copy excludes individual scores and names',
+  [env.g.Summary.documentHTML(a).includes('7.8 / 9'),/PRIVATE|7\.8|8\.1/.test(env.g.Summary.documentHTML(a,{compact:true}))],[true,false]);
+ const compare=env.g.Weekly.overview(a,reportWeek,advanced.concat([{...advanced[0],flownAt:'2026-09-13'},{...advanced[0],flownAt:'2026-09-18'}]),'2026-09-24',String);
+ equal('partial current week uses the same weekdays in the prior week',
+  [compare.includes(env.g.T.weekComparePart),compare.includes('<td dir="ltr">1</td><td dir="ltr">3</td>')],[true,true]);
+ equal('calendar shifts across years and manual selections stay manual',
+  [env.g.Weekly.shift('2027-01-03',-7),env.g.Weekly.isWeek({...reportWeek,manual:true})],['2026-12-27',false]);
  const full=env.g.Summary.documentHTML(s,{compact:false}),short=env.g.Summary.documentHTML(s,{compact:true});
  equal('export uses fixed dates and retains safety, future goals and exercise notes',[full.includes('20.09.2026'),full.includes('תיעוד בטיחות לבדיקה'),full.includes('יעד להמשך'),full.includes('הערת תחקיר')],[true,true,true,true]);
  equal('user HTML is escaped in exported document',[full.includes('<script>example'),full.includes('&lt;script&gt;example')],[false,true]);
@@ -43,6 +62,9 @@ function equal(label,actual,expected){assert.deepEqual(actual,expected,label);pa
  await b.route('summary','[data-previewdoc]');
  const preserved='JSON.stringify({flights:Store.all(),workspace:Workspace.all(),settings:{...Store.settings(),lastExport:0}})';const snapshot=await b.ev(preserved);
  await b.shot('report-overview-calm');
+ equal('manual selections have no misleading comparison or chart',await b.ev("!document.querySelector('.week-chart,.week-compare') && document.querySelector('#reportTools').hidden"),true);
+ await b.click('[data-prepare]');
+ equal('report tools open independently of the review',await b.ev("document.querySelector('[data-previewdoc]').checkVisibility()"),true);
  await b.click('[data-previewdoc]');await b.until('!!document.querySelector(".report-preview")');
  const preview=await b.ev('document.querySelector(".report-preview").srcdoc');
  equal('preview is sandboxed and shows the exact full report',[await b.ev('document.querySelector(".report-preview").getAttribute("sandbox")'),preview.includes('class="flight"'),preview.includes('תיעוד בטיחות לבדיקה')],['',true,true]);
@@ -65,15 +87,32 @@ function equal(label,actual,expected){assert.deepEqual(actual,expected,label);pa
  await b.type('#reportFrom','2020-01-01');await b.type('#reportTo','2020-01-02');await b.click('[data-applyreport]');equal('empty periods keep date controls available',await b.ev('document.body.textContent.includes(T.reportEmpty)&&!!document.querySelector("[data-lastweek]")'),true);
  await b.type('#reportCourse','');await b.click('[data-lastweek]');equal('previous week uses Sunday through Saturday',await b.ev('(()=>{const from=new Date(document.querySelector("#reportFrom").value+"T12:00:00"),to=new Date(document.querySelector("#reportTo").value+"T12:00:00");return [from.getDay(),to.getDay(),Math.round((to-from)/86400000)];})()'),[0,6,6]);
  equal('review/export preserves flights, notes, questions, goals and backup reminder',await b.ev(preserved),snapshot);
- await b.type('#reportFrom','2026-09-20');await b.type('#reportTo','2026-09-24');await b.click('[data-applyreport]');await b.click('[data-summarymode=full]');
+ await b.type('#reportFrom','2026-09-20');await b.type('#reportTo','2026-09-24');await b.click('[data-applyreport]');await b.click('[data-prepare]');await b.click('[data-summarymode=full]');
+ await b.type('#reportTo','2026-09-26');await b.click('[data-applyreport]');
+ equal('Sunday to Saturday chart ignores uncompleted flights',await b.ev("document.querySelectorAll('.week-chart [data-weekday]').length"),5);
+ await b.click('[data-weekday="2026-09-23"]');
+ equal('day opens its matching flight without modifying scope',await b.ev("document.querySelector('#weekDayDetails a').hash"),'#/flight/four');
+ await b.click('[data-message]');
+ await b.type('.week-message','תקציר ערוך');await b.click('#sheet [data-act="0"]');await b.until("copiedReport==='תקציר ערוך'");
+ await b.ev("document.querySelector('#sheet').close()");
+ equal('editing the message changes no flight or setting',await b.ev(preserved),snapshot);
+ await b.click('[data-shift="-7"]');
+ equal('one-tap earlier week handles empty data',await b.ev("document.querySelector('#reportFrom').value==='2026-09-13'&&!document.querySelector('[data-prepare]')"),true);
+ await b.click('[data-shift="7"]');
+ await b.ev('window.reloadingWeek=true');await b.send('Page.reload');
+ await b.until("typeof reloadingWeek==='undefined'&&!!document.querySelector('.week-chart')");
+ equal('report range survives reload including empty Saturday',await b.ev("document.querySelector('#reportTo').value"),'2026-09-26');
  for(const theme of ['dark','calm','light']){
   await b.route('settings','[data-theme-set='+theme+']');await b.click('[data-theme-set='+theme+']');await b.route('summary','[data-copydoc]');
+  await b.click('[data-prepare]');
   await b.ev('document.querySelectorAll(".report-section,.report-flight,.report-scope,.report-sources").forEach(x=>x.open=true)');
   for(const size of [{w:320,f:16},{w:390,f:16},{w:360,f:24}]){await b.send('Emulation.setDeviceMetricsOverride',{width:size.w,height:844,deviceScaleFactor:1,mobile:true});await b.ev('document.documentElement.style.fontSize="'+size.f+'px"');equal(theme+' expanded report fits '+size.w+'/'+size.f,await b.ev('document.documentElement.scrollWidth<=innerWidth'),true);}
  }
  equal('new artwork is served locally and fits the mobile payload budget',fs.readdirSync(path.join(root,'assets')).filter(x=>/^sortie-.*\.jpg$/.test(x)).reduce((n,x)=>n+fs.statSync(path.join(root,'assets',x)).size,0)<350000,true);
  // Render the exported document independently and make a PDF for visual inspection.
- await b.send('Page.setDocumentContent',{frameId:(await b.send('Page.getFrameTree')).frameTree.frame.id,html:preview});await b.send('Emulation.setDeviceMetricsOverride',{width:794,height:1123,deviceScaleFactor:1,mobile:false});await b.shot('report-document-a4');
+ await b.send('Page.setDocumentContent',{frameId:(await b.send('Page.getFrameTree')).frameTree.frame.id,html:preview});await b.send('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:false});
+ equal('export fits narrow previews without horizontal scrolling',await b.ev("document.documentElement.scrollWidth<=document.documentElement.clientWidth"),true);
+ await b.send('Emulation.setDeviceMetricsOverride',{width:794,height:1123,deviceScaleFactor:1,mobile:false});await b.shot('report-document-a4');
  const pdf=await b.send('Page.printToPDF',{printBackground:true,preferCSSPageSize:true});fs.writeFileSync(path.resolve(root,'../artifacts/sortie-v23/instructor-report-example.pdf'),Buffer.from(pdf.data,'base64'));
  equal('no uncaught runtime errors',b.errors.length,0);console.log(checks+' summary checks passed');b.close();
 })().catch(e=>{console.error(e);if(b){console.error(b.errors);b.close();}process.exitCode=1});

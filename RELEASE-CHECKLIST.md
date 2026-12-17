@@ -1,3 +1,10 @@
+# v35 release checks
+
+- [x] Explicit approval covers both production sites and the complete Home, countdown, Settings, icon, capture and weekly report changes.
+- [x] BUILD v35 and worker sortie-v35 match the 46 verified manifest assets. Hosting stages 48 public files. Only the frontend changes. The existing v31 announcement acknowledgment remains intact.
+- [x] All 33 local suites passed. Upgrading the v34 shell preserves synthetic records, notes, preferences and drafts, including unfinished inputs and offline camera-tab text review.
+- [x] Verified phone-width layouts, Hebrew and English report behavior, message editing, rich copy fallback, export and PDF printing. A simulated Chrome camera and stubbed reader cover capture and review. No physical hardware or paid model result is implied.
+
 # v26 missed-demo correction
 
 - [x] Reproduced the missing redesign demo on v25 for an already-signed-in existing user.

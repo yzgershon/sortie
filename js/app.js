@@ -2246,14 +2246,20 @@
     return { start: start, stop: stop };
   }
 
+  function selectionKey() { return JSON.stringify(Object.keys(selected).filter(function (id) { return selected[id]; }).sort()); }
+  function reportRange(from, to, course) {
+    var range = {from:from, to:to, course:course};
+    selected = {};
+    Weekly.filter(Store.done(), range).forEach(function (r) { selected[r.id] = true; });
+    writeSel();
+    range.selection = selectionKey();
+    summaryScope = range;
+    summaryIdentity = false;
+    try { sessionStorage.setItem('sortie:period', JSON.stringify(range)); } catch (e) {}
+  }
   function selectThisWeek() {
     var w = thisWeekRange();
-    selected = {};
-    Store.done().forEach(function (r) {
-      var t = parseISO(r.flownAt).getTime();
-      if (t >= w.start.getTime() && t <= w.stop.getTime()) selected[r.id] = true;
-    });
-    writeSel();
+    reportRange(Store.todayISO(w.start), Store.todayISO(w.stop), '');
   }
 
   function screenLog() {
@@ -2420,6 +2426,8 @@
 
     on(viewEl, '[data-summary]', 'click', function () {
       if (!selCount()) { toast(T.noneSelected, 'alert'); return; }
+      summaryScope = null; summaryIdentity = false;
+      try { sessionStorage.removeItem('sortie:period'); } catch (e) {}
       go('summary');
     });
 
@@ -3222,37 +3230,62 @@
   var summaryScope = null;
   var summaryIdentity = false;
   function screenSummary() {
-    renderTopbar({ title: T.summary, back: true, backTo: 'log' });
-    var recs = Store.done().filter(function (r) { return selected[r.id]; });
-    function selectionKey() { return Object.keys(selected).filter(function (id) { return selected[id]; }).sort().join('|'); }
-    var wk = thisWeekRange();
-    if (!summaryScope || summaryScope.selection !== selectionKey()) {
-      var dates = recs.map(function (r) { return r.flownAt; }).sort();
-      summaryScope = { from: dates[0] || Store.todayISO(wk.start), to: dates[dates.length - 1] || Store.todayISO(wk.stop), course: '', selection: selectionKey() };
+    var wk = thisWeekRange(), start = Store.todayISO(wk.start), end = Store.todayISO(wk.stop);
+    var done = Store.done(), key = selectionKey();
+    if (!summaryScope) {
+      try {
+        var stored = JSON.parse(sessionStorage.getItem('sortie:period'));
+        if (stored && stored.selection === key && valid(stored.from) && valid(stored.to) && stored.from <= stored.to &&
+            typeof stored.course === 'string') summaryScope = stored;
+      } catch (e) {}
     }
-    var s = Summary.build(recs);
+    if (!summaryScope || summaryScope.selection !== key) {
+      var dates = done.filter(function (r) { return selected[r.id]; }).map(function (r) { return r.flownAt; }).sort();
+      if (!selCount()) selectThisWeek();
+      else summaryScope = { from: dates[0] || start, to: dates[dates.length - 1] || end, course: '', selection: key, manual: true };
+    }
+    var range = summaryScope, week = Weekly.isWeek(range);
+    var recs = range.manual ? done.filter(function (r) { return selected[r.id]; }) : Weekly.filter(done, range);
+    if (!range.manual) {
+      // Include newly completed debriefs when returning to a date-based report.
+      selected = {};
+      recs.forEach(function (r) { selected[r.id] = true; });
+      if (selectionKey() !== range.selection) reportRange(range.from, range.to, range.course);
+    }
+    renderTopbar({ title: week ? T.summaryTitle : T.summaryCustom, back: true, backTo: 'log' });
+    var s = Summary.build(recs, null, range.manual ? {} : range);
     var profile = Store.settings().pilotProfile || {};
     var identity = [profile.name, profile.callsign].filter(Boolean).join(' · ');
     function sourceLinks(row) {
+      if (row.sources.length === 1) {
+        var x = row.sources[0];
+        return '<a class="report-one" href="#/flight/' + encodeURIComponent(x.id) + '">' + esc([fmtNum(x.date), x.subject || T.reportOpenFlight].join(' · ')) + icon('chevLeft') + '</a>';
+      }
       return '<details class="report-sources"><summary>' + esc(T.reportSources) + ' (' + row.sources.length + ')</summary>' +
         row.sources.map(function (x) { return '<a href="#/flight/' + encodeURIComponent(x.id) + '">' + esc(Summary.sourceLabel(x)) + '</a>'; }).join('') + '</details>';
     }
     function rows(items, kind) {
       return '<div class="report-rows">' + items.map(function (x) {
         return '<article class="report-row"><div class="report-row__head"><b dir="auto">' + esc(x.t) + '</b>' +
-          '<span class="report-count">' + x.n + '</span></div><p class="report-context">' + esc([Summary.course(x.course)].concat(x.cats || []).join(' · ')) + '</p>' +
+          '</div><p class="report-context">' + esc([x.repeat ? T.weekRepeat : x.assigned ? T.weekAssigned : '', Summary.course(x.course)].concat(x.cats || []).filter(Boolean).join(' · ')) + '</p>' +
           ((kind === 'missed' && x.latest === 'met') || (kind === 'next' && x.resolved) ? '<p class="report-resolved">' + icon('checkCircle') + esc(T.reportLaterMet) + '</p>' : '') + sourceLinks(x) + '</article>';
       }).join('') + '</div>';
     }
-    function section(title, body, count, tone, open) {
-      return '<details class="report-section' + (tone ? ' report-section--' + tone : '') + '"' + (open ? ' open' : '') + '><summary><span>' + esc(title) + '</span>' +
+    function section(title, body, count, tone, open, glyph) {
+      return '<details class="report-section' + (tone ? ' report-section--' + tone : '') + '"' + (open ? ' open' : '') + '><summary>' + icon(glyph) + '<span>' + esc(title) + '</span>' +
         (count == null ? '' : '<small>' + count + '</small>') + icon('chevDown') + '</summary><div class="report-section__body">' + body + '</div></details>';
     }
     function timeline(entries) {
       return entries.map(function (x) { return '<article class="report-note"><a class="report-context" href="#/flight/' + encodeURIComponent(x.source.id) + '">' +
         esc(Summary.sourceLabel(x.source)) + '</a>' + x.lines.map(function (t) { return '<p dir="auto">' + esc(t) + '</p>'; }).join('') + '</article>'; }).join('');
     }
-    var scope = '<details class="report-scope"' + (!recs.length ? ' open' : '') + '><summary>' + icon('calendar') + '<span>' + esc(T.reportPeriod) + '</span>' + icon('chevDown') + '</summary><div class="report-scope__body">' +
+    var period = range.manual ? T.weekPicked : !week ? T.weekCustom : range.from === start ? T.reportThisWeek :
+      range.from === Weekly.shift(start, -7) ? T.reportLastWeek : T.summaryTitle;
+    var scope = '<div class="week-nav">' +
+      '<button class="iconbtn" data-shift="-7" aria-label="' + esc(T.weekPrev) + '">' + icon('chevRight') + '</button>' +
+      '<details class="report-scope"><summary aria-label="' + esc(T.reportPeriod + ' · ' + period + ' · ' + Weekly.label(range.from, range.to)) + '">' +
+        '<span>' + esc(period + (range.course ? ' · ' + Summary.course(range.course) : '')) + '<b>' +
+        esc(Weekly.label(range.from, range.to)) + '</b></span>' + icon('chevDown') + '</summary><div class="report-scope__body">' +
       '<div class="report-presets"><button class="btn" data-pickweek>' + esc(T.reportThisWeek) + '</button><button class="btn" data-lastweek>' + esc(T.reportLastWeek) + '</button></div>' +
       '<div class="report-dates"><label>' + esc(T.fromDate) + '<input class="input" id="reportFrom" type="date" value="' + esc(summaryScope.from) + '"></label>' +
       '<label>' + esc(T.toDate) + '<input class="input" id="reportTo" type="date" value="' + esc(summaryScope.to) + '"></label></div>' +
@@ -3261,56 +3294,94 @@
       '<option value="unassigned"' + (summaryScope.course === 'unassigned' ? ' selected' : '') + '>' + esc(T.reportUnassigned) + '</option></select></label>' +
       '<p id="reportRangeError" role="alert" hidden></p><button class="btn btn--lit btn--block" data-applyreport>' + esc(T.reportApply) + '</button>' +
       '<a class="report-manual" data-pickmanual href="#/log">' + esc(T.reportManual) + '</a></div></details>';
-    var h = '<div class="report stack-4"><header class="report-hero"><div class="report-hero__image" aria-hidden="true"></div><div class="report-hero__copy">' +
-      '<span class="page-heading__context">' + esc(T.reportEyebrow) + '</span><h1>' + esc(T.reportTitle) + '</h1><p>' + esc(s.dateRange || T.reportIntro) + '</p>' +
-      (s.flights ? '<small>' + esc(s.courses.join(' · ')) + '</small>' : '') + '</div></header>' + scope;
+    scope += '<button class="iconbtn" data-shift="7" aria-label="' + esc(T.weekAfter) + '"' +
+      ((week ? range.from : sunday(range.from)) >= start ? ' disabled' : '') + '>' + icon('chevLeft') + '</button></div>';
+    var h = '<div class="report">' + scope;
     if (!s.flights) {
-      h += empty('list3', T.reportEmpty, T.reportEmptyHint);
+      h += empty('calendar', T.reportEmpty, T.reportEmptyHint) +
+        '<div class="report-presets"><button class="btn" data-pickweek>' + esc(T.reportThisWeek) +
+        '</button><button class="btn" data-lastweek>' + esc(T.reportLastWeek) + '</button></div>' +
+        '<a class="report-manual" data-pickmanual href="#/log">' + esc(T.reportManual) + '</a>';
     } else {
-      h += '<div class="report-stats"><div><span>' + esc(T.rFlights) + '</span><strong>' + s.flights + '</strong></div>' +
-        '<div><span>' + esc(T.rHours) + '</span><strong>' + s.hours + '</strong></div><div><span>' + esc(T.reportGoalsRate) + '</span><strong>' +
-        (s.graded ? Math.round(s.metCount / s.graded * 100) + '<small>%</small>' : '<small>' + esc(T.reportNoGrade) + '</small>') + '</strong></div></div>' +
-        '<p class="report-statnote">' + esc(T.reportGraded(s.metCount, s.graded, s.openCount)) + '</p>' +
-        (s.durationMissing ? '<p class="field__hint">' + esc(T.reportMissingMinutes(s.durationMissing)) + '</p>' : '') +
-        (s.solo.total ? '<p class="report-solo">' + icon('checkCircle') + esc(T.docSolo(s.solo.yes, s.solo.total)) + '</p>' : '') +
-        '<div class="report-export"><div class="seg"><button data-summarymode="short" aria-pressed="' + summaryCompact + '">' + esc(T.summaryShort) + '</button>' +
-        '<button data-summarymode="full" aria-pressed="' + !summaryCompact + '">' + esc(T.summaryFull) + '</button></div><p class="field__hint">' + esc(summaryCompact ? T.reportShortHint : T.reportFullHint) + '</p>' +
+      h += Weekly.overview(s, range, done, Store.todayISO(), esc) +
+        '<div class="week-actions"><button class="btn btn--lit" data-prepare aria-controls="reportTools" aria-expanded="false">' + icon('clipboard') + esc(T.weekPrepare) +
+        '</button><button class="btn" data-message>' + icon('copy') + esc(T.weekMessage) + '</button></div>' +
+        '<div class="report-export" id="reportTools" hidden><div class="seg"><button data-summarymode="short" aria-pressed="' + summaryCompact + '">' + esc(T.summaryShort) + '</button>' +
+        '<button data-summarymode="full" aria-pressed="' + !summaryCompact + '">' + esc(T.summaryFull) + '</button></div>' +
         (identity ? '<label class="report-identity"><input type="checkbox" id="reportIdentity"' + (summaryIdentity ? ' checked' : '') + '><span>' + esc(T.reportIncludeIdentity) + '<small dir="auto">' + esc(identity) + '</small></span></label>' : '') +
-        '<button class="btn btn--lit btn--block" data-previewdoc>' + icon('list3') + esc(T.reportPreview) + '</button><button class="btn btn--block" data-exportdoc>' + icon('download') + esc(T.exportDoc) + '</button><div class="report-export__secondary">' +
-        '<button class="btn" data-copydoc>' + icon('copy') + esc(T.copyDoc) + '</button><button class="btn" data-printdoc>' + icon('share') + esc(T.reportPrint) + '</button></div>' +
-        '<p class="field__hint">' + esc(T.reportExportHint) + '</p></div>';
-      if (s.recurring.length) h += section(T.secRepeatGoals, rows(s.recurring, 'missed'), s.recurring.length, 'amber', true);
-      if (s.next.length) h += section(T.reportNext, '<p class="field__hint">' + esc(T.reportNextHint) + '</p>' + rows(s.next, 'next'), s.next.length, '', true);
-      if (s.met.length) h += section(T.goalsMet, rows(s.met), s.met.length, 'green', true);
-      if (s.missed.length) h += section(T.goalsMissed, rows(s.missed, 'missed'), s.missed.length, '', false);
-      if (!s.graded) h += '<p class="field__hint">' + esc(T.reportNoGoals) + '</p>';
-      if (s.focus.length) h += section(T.secFocus, rows(s.focus), s.focus.length, '', false);
-      if (s.points.length) h += section(T.secPoints, timeline(s.points), s.points.length, '', true);
-      h += section(T.secSafety, s.safety.length ? timeline(s.safety) : '<p class="field__hint">' + esc(T.reportNoSafety) + '</p>', s.safety.length, 'amber', !!s.safety.length);
-      if (!summaryCompact) {
+        '<p class="field__hint" data-privacy>' + esc(summaryCompact ? T.weekBriefPrivacy : T.weekPrivacy) + '</p>' +
+        '<button class="btn btn--lit btn--block" data-previewdoc>' + icon('list3') + esc(T.reportPreview) + '</button>' +
+        '<div class="report-export__secondary"><button class="btn" data-exportdoc>' + icon('download') + esc(T.weekWord) + '</button>' +
+        '<button class="btn" data-printdoc>' + icon('share') + esc(T.weekPDF) + '</button></div>' +
+        '<button class="btn btn--block" data-copydoc>' + icon('copy') + esc(T.copyDoc) + '</button></div>';
+      if (s.pending.length) h += section(T.weekAction, rows(s.pending, 'pending'), s.pending.length, 'amber', true, 'target');
+      if (s.wins.length) h += section(T.weekWins, rows(s.wins), s.wins.length, 'green', !s.pending.length, 'checkCircle');
+      h += '<section class="week-group"><h2>' + esc(T.weekMore) + '</h2>';
+      if (s.points.length) h += section(T.secPoints, timeline(s.points), s.points.length, '', false, 'list3');
+      h += section(T.secSafety, s.safety.length ? timeline(s.safety) : '<p class="field__hint">' + esc(T.reportNoSafety) + '</p>', s.safety.length, 'amber', false, 'shield');
+      if (s.met.length) h += section(T.goalsMet, rows(s.met), s.met.length, 'green', false, 'checkCircle');
+      if (s.missed.length) h += section(T.goalsMissed, rows(s.missed, 'missed'), s.missed.length, '', false, 'target');
+      if (s.open.length) h += section(T.weekOpen, rows(s.open), s.open.length, '', false, 'clock');
+      if (s.next.length) h += section(T.reportNext, rows(s.next, 'next'), s.next.length, '', false, 'flag');
+      if (s.focus.length) h += section(T.secFocus, rows(s.focus), s.focus.length, '', false, 'crosshair');
+      if (s.exercises.length) h += section(T.documentedExercises, rows(s.exercises), s.exercises.length, '', false, 'layers');
+      h += '</section>';
         h += '<section class="report-flights"><h2>' + esc(T.reportDetails) + '</h2>' + s.details.map(function (d, i) {
-          return '<details class="report-flight"><summary><span class="report-flight__index">' + String(i + 1).padStart(2, '0') + '</span><span><b dir="auto">' + esc(d.subject || T.flightLogTitle) + '</b><small>' + esc(Summary.date(d.source.date) + ' · ' + Summary.course(d.source.course)) + '</small></span>' + icon('chevDown') + '</summary><div>' +
-            '<p class="report-context">' + esc([d.instructor, d.minutes !== null ? d.minutes + ' ' + T.rMinutes : ''].filter(Boolean).join(' · ')) + '</p>' +
+          return '<details class="report-flight"><summary><span class="report-flight__index">' + String(i + 1).padStart(2, '0') + '</span><span><b dir="auto">' + esc(d.subject || T.flightLogTitle) + '</b><small>' + esc([fmtNum(d.source.date), Summary.course(d.source.course), d.minutes !== null ? d.minutes + ' ' + T.rMinutes : T.weekNoTime].join(' · ')) + '</small></span>' + (d.score !== null ? '<b class="week-score" dir="ltr">' + d.score.toFixed(1) + '</b>' : '') + icon('chevDown') + '</summary><div>' +
+            '<p class="report-context">' + esc([d.instructor, d.score !== null ? T.selfGrade + ' ' + d.score.toFixed(1) : ''].filter(Boolean).join(' · ')) + '</p>' +
             d.exercises.map(function (x) { return '<article class="report-exercise"><b dir="auto">' + esc(x.text) + '</b>' + (x.focus ? '<small>' + esc(T.reportBriefFocus) + ': ' + esc(x.focus) + '</small>' : '') +
               '<p dir="auto">' + esc(x.notes || T.reportNoExerciseNote) + '</p></article>'; }).join('') +
             '<a class="btn btn--block" href="#/flight/' + encodeURIComponent(d.record.id) + '">' + esc(T.reportOpenFlight) + '</a></div></details>';
         }).join('') + '</section>';
-      }
       h += '<p class="report-basis">' + esc(T.reportBasis) + '</p>';
     }
     viewEl.innerHTML = h + '</div>';
+    function sunday(iso) { return Weekly.shift(iso, -new Date(iso + 'T12:00:00').getDay()); }
+    function valid(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + 'T12:00:00').getTime()) && Store.todayISO(new Date(v + 'T12:00:00')) === v; }
     function applyRange(from, to) {
-      function valid(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + 'T12:00:00').getTime()) && Store.todayISO(new Date(v + 'T12:00:00')) === v; }
       if (!valid(from) || !valid(to) || from > to) { $('#reportRangeError').textContent = T.reportRangeInvalid; $('#reportRangeError').hidden = false; return; }
-      var cid = $('#reportCourse').value; selected = {};
-      Store.done().filter(function (r) { return r.flownAt >= from && r.flownAt <= to && (!cid || (cid === 'unassigned' ? !r.course : r.course === cid)); }).forEach(function (r) { selected[r.id] = true; });
-      writeSel(); summaryScope = { from: from, to: to, course: cid, selection: selectionKey() }; screenSummary();
+      reportRange(from, to, $('#reportCourse').value);
+      screenSummary(); global.scrollTo(0, 0);
+      $('.report-scope > summary', viewEl).focus({preventScroll:true});
     }
+    on(viewEl, '[data-shift]', 'click', function (e) {
+      var first = Weekly.shift(sunday(range.from), Number(e.currentTarget.dataset.shift));
+      applyRange(first, Weekly.shift(first, 6));
+    });
     on(viewEl, '[data-applyreport]', 'click', function () { applyRange($('#reportFrom').value, $('#reportTo').value); });
     on(viewEl, '[data-pickmanual]', 'click', function () { logSelect = true; });
-    on(viewEl, '[data-pickweek]', 'click', function () { applyRange(Store.todayISO(wk.start), Store.todayISO(wk.stop)); });
-    on(viewEl, '[data-lastweek]', 'click', function () { var from = new Date(wk.start), to = new Date(wk.stop); from.setDate(from.getDate() - 7); to.setDate(to.getDate() - 7); applyRange(Store.todayISO(from), Store.todayISO(to)); });
-    on(viewEl, '[data-summarymode]', 'click', function (e) { summaryCompact = e.currentTarget.dataset.summarymode === 'short'; screenSummary(); });
+    on(viewEl, '[data-pickweek]', 'click', function () { applyRange(start, end); });
+    on(viewEl, '[data-lastweek]', 'click', function () { applyRange(Weekly.shift(start, -7), Weekly.shift(end, -7)); });
+    on(viewEl, '[data-weekday]', 'click', function (e) {
+      var toggle = e.currentTarget, selectedDay = toggle.dataset.weekday, open = toggle.getAttribute('aria-pressed') !== 'true';
+      $$('[data-weekday]', viewEl).forEach(function (b) { b.setAttribute('aria-pressed', String(open && b === toggle)); });
+      var day = $('#weekDayDetails', viewEl);
+      day.hidden = !open;
+      day.innerHTML = !open ? '' : s.details.filter(function (d) { return d.source.date === selectedDay; }).map(function (d) {
+        return '<a href="#/flight/' + encodeURIComponent(d.record.id) + '"><span>' + esc(fmtNum(selectedDay)) + ' · <bdi>' +
+          esc(d.subject || T.flightLogTitle) + '</bdi></span><small>' + esc(d.minutes === null ? T.weekNoTime : d.minutes + ' ' + T.rMinutes) +
+          '</small>' + icon('chevLeft') + '</a>';
+      }).join('');
+    });
+    on(viewEl, '[data-prepare]', 'click', function (e) {
+      var panel = $('#reportTools'); panel.hidden = !panel.hidden;
+      e.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+      if (!panel.hidden) e.currentTarget.parentNode.scrollIntoView({block:'start'});
+    });
+    on(viewEl, '[data-summarymode]', 'click', function (e) {
+      summaryCompact = e.currentTarget.dataset.summarymode === 'short';
+      $$('[data-summarymode]', viewEl).forEach(function (b) { b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
+      $('[data-privacy]', viewEl).textContent = summaryCompact ? T.weekBriefPrivacy : T.weekPrivacy;
+    });
+    on(viewEl, '[data-message]', 'click', function () {
+      openSheet({ title:T.weekMessage, text:T.weekCopyHint, body:'<textarea class="ta week-message" aria-label="' + esc(T.weekMessage) + '" dir="rtl" rows="10"></textarea><p class="field__hint" role="status"></p>',
+        onOpen:function (sheet) { $('textarea', sheet).value = Weekly.message(s, range); },
+        actions:[{ label:T.weekCopy, cls:'btn--lit', icon:'copy', keepOpen:true, run:async function (sheet) {
+          var area = $('textarea', sheet), feedback = $('[role=status]', sheet);
+          try { await navigator.clipboard.writeText(area.value); feedback.textContent = T.copiedToast; }
+          catch (e) { area.focus(); area.select(); feedback.textContent = T.weekManualCopy; }
+        } }, {label:T.closeReport}] });
+    });
     on(viewEl, '#reportIdentity', 'change', function (e) { summaryIdentity = e.currentTarget.checked; });
     function reportHTML() { return Summary.documentHTML(s, { compact: summaryCompact, identity: summaryIdentity ? identity : '' }); }
     on(viewEl, '[data-previewdoc]', 'click', function () {
