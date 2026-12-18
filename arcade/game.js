@@ -79,9 +79,13 @@
     const recordKey=(mode,n=level)=>n?mode+':'+n:mode;
     const high=(mode,n=level)=>Number.isSafeInteger(storage[recordKey(mode,n)])?clamp(storage[recordKey(mode,n)],0,99999):0;
     const touchUI=()=>matchMedia('(pointer:coarse)').matches||(!matchMedia('(pointer:fine)').matches&&navigator.maxTouchPoints>0);
+    // A phone may keep a portrait viewport even after a physical turn.
+    // Start in a wide game viewport without relying on sensor permission.
+    const phone=!live?.paired&&Math.min(inputWindow.innerWidth,inputWindow.innerHeight)<=550&&
+      (touchUI()||navigator.maxTouchPoints>0);
     const o={t:0,id:[1,2].includes(storage.plane)?storage.plane:0,menu:true,orbit:0,
       calm:reduced||document.documentElement.dataset.theme==='calm',input:blank(),
-      cockpit:false,zoom:1,touch:touchUI(),target:args.target,sunset:online?!!(args.seed%2):!!storage.sunset};
+      cockpit:false,zoom:1,touch:phone||touchUI(),target:args.target,sunset:online?!!(args.seed%2):!!storage.sunset};
     let netKey='',mode=live?'duel':(online?args.mode:storage.mode)==='circuit'?'circuit':'combat';
     let w=0,h=0,phase='boot',state=S.start(args.seed||1,mode,level),cam;
     let raf=0,last=0,bank=0,countdown=0,closed=false,saved=false,muted=true;
@@ -89,7 +93,8 @@
     let menuClock=0,scale=1,framesCost=0,samples=0,focusGraceUntil=-Infinity;
     let controls={},disp={},held=new Set(),manual=new Map();
     const panels=[];
-    let social=null,parked=null,turn=0,rotation=0;
+    let side=storage.landscapeSide===-1?-1:1;
+    let social=null,parked=null,turn=phone?side:0,rotation=0;
     let sensitivity=[0,2].includes(storage.sensitivity)?storage.sensitivity:1;
     const touchControls=['brake','boost','fire','lock','flare','roll'];
     const bindings={brake:'בלם אוויר',boost:'מבער',fire:'ירי',lock:'לחיצה ממושכת לנעילה, שחרור לשיגור',flare:'נורים',roll:'גלגול'};
@@ -248,10 +253,10 @@
     }
     function updateTurns(){
       for(const b of layer.querySelectorAll('[data-ak=landscape]')){
-        const next=turn?'סיבוב אוטומטי':'משחק לרוחב';
+        const next=turn?'משחק לאורך':'משחק לרוחב';
         if(b.title===next)continue;
         b.title=next;b.setAttribute('aria-label',next);
-        b.innerHTML=icon(turn?'portrait':'rotate')+'<span>'+(turn?'אוטומטי':'לרוחב')+'</span>';
+        b.innerHTML=icon(turn?'portrait':'rotate')+'<span>'+(turn?'לאורך':'לרוחב')+'</span>';
       }
       for(const b of layer.querySelectorAll('[data-ak=direction]'))b.hidden=!turn;
     }
@@ -339,7 +344,8 @@
         online&&args.target==null?
         'אתגר מול '+opponent+' · '+mission:mission+' · הניקוד הגבוה מנצח.';
       stage('hangar',
-        '<div class="ak-scrim"></div><header class="ak-head"><div class="ak-corner">'+(args.standalone?small('help','איך משחקים','help'):small('exit','סגירה','exit'))+turnButton()+'</div>'+
+        '<div class="ak-scrim"></div><header class="ak-head"><div class="ak-corner">'+(args.standalone?small('help','איך משחקים','help'):small('exit','סגירה','exit'))+turnButton()+
+          (phone?small('direction','סיבוב לצד השני','again','ak-direction'):'')+'</div>'+
           '<div class="ak-brand">'+crest+'<span>SORTIE</span></div><div class="ak-head-tools">'+
           (args.onPair&&solo?btn('pair','שניים על מקלדת אחת','split','ak-pair'):'')+
           expandButton()+muteButton()+(solo?small('light',o.sunset?'אור יום':'שקיעה',o.sunset?'dusk':'sun'):'')+
@@ -576,8 +582,14 @@
         case 'settings':settings();break;
         case 'challenge':openFriends();break;
         case 'landscape':
-          turn=turn?0:1;resize();break;
-        case 'direction':if(turn){turn*=-1;resize();}break;
+          turn=turn?0:side;resize();break;
+        case 'direction':
+          if(turn){
+            side=turn=-turn;
+            if(!live?.local){storage.landscapeSide=side;remember();}
+            resize();
+          }
+          break;
         case 'light':case 'night':
           o.sunset=!o.sunset;storage.sunset=o.sunset;remember();render();
           if(phase==='settings')settings();

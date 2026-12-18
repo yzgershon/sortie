@@ -109,7 +109,10 @@ const {finishRound}=require('./arcade-fixture.cjs');
   for(const [w,h] of [[320,568],[360,640],[390,844],[768,1024],[667,375],[844,390],[962,560],[1250,745]]){
    await sized(w,h,true);await delay(175);await check('hangar fits '+w+' x '+h,bounds);
   }
-  await sized(390,844,true);await click('start');await wait('flight');
+  await sized(390,844,true);
+  await check('touch phones open wide by default', "document.querySelector('.ak-screen').dataset.turn==='1'");
+  await click('landscape'); // Exercise the optional portrait control layout.
+  await click('start');await wait('flight');
   const a={...await at('.ak-stick'),id:1},c={...await at(hold('fire')),id:2};
   await touch('Start',[a]);
   await touch('Move',[{...a,x:a.x+1}]);

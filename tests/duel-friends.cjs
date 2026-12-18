@@ -90,7 +90,7 @@ async function test(a,b,edgeA,edgeB,pass) {
       await p.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
       await click(p,'[data-topact=shahak]');
       await select(p,'.ak[data-phase=hangar]');
-      await game(p,'landscape');
+      await select(p,'.ak-screen[data-turn="1"]');
       await p.ev("window.gameCanvas=document.querySelector('.ak-world');true");
     });
     await game(a,'start');await select(a,'.ak[data-phase=flight]');await game(a,'pause');

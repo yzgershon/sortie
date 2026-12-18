@@ -2,6 +2,12 @@
 
 Updated 2026-12-18. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v42 · Phone landscape fix and publishing scope · December 18
+
+Yishai directed that all future Sortie releases go to **https://tachkir.com/ only**. Use Firebase Hosting for project `sortie-7900c` with `--only hosting` and the verified 64-file staging folder. The original GitHub Pages site must stay on v41 at `e3815b8`. Pushing GitHub main would publish the original site, so keep changes on the local tachkir branch and base future work on its latest released commit. The ignored `dev/v42-production-handoff.md` records the deployed commit and checks.
+
+Shahak starts in landscape on phones even if the window remains upright. The phone icon restores portrait for that session. The circular arrow flips the game for the other hand. Only the chosen side is remembered. Native landscape bypasses the software turn. The rest of Sortie uses its usual orientation. Verify a portrait-locked launch, native rotation in mid-flight, two simultaneous touches and an offline upgrade from v41.
+
 ## v41 · Landscape, flight menu and in-game challenges · December 18
 
 v40 reached both production sites at `0f30a8f`. The v41 update covers the app shell and game. It reuses existing invitations, scoring, sign-in, account permissions, Firestore rules and the deployed duel service. No Worker or rules release is needed. The in-app instructions have changed, and the v38 notice acknowledgment still applies.

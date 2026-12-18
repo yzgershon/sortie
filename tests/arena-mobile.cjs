@@ -51,8 +51,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
       const camera=WingWorld.camera;
       WingWorld.camera=(s,o,w,h)=>{window.sim=s;window.opts=o;window.bounds=[w,h];return camera(s,o,w,h);};
     })()`);
-    await screen(390,844,[54,34,0,0]);await ak('landscape');
-    await check('manual landscape keeps the notch and home bar outside controls',
+    await screen(390,844,[54,34,0,0]);
+    await ev("window.dispatchEvent(new Event('orientationchange'))");await layout();
+    await check('phones open sideways with a locked portrait viewport and no tap',
+      "document.querySelector('.ak-screen').dataset.turn==='1'&&innerWidth<innerHeight");
+    await ak('direction');await check('the hangar can flip to the other hand',"document.querySelector('.ak-screen').dataset.turn==='-1'");
+    await ak('landscape');await check('portrait play stays available',"bounds.join()==='390,844'");
+    await ak('landscape');await check('turning sideways again remembers the chosen side',"opts.safeRight===54");
+    await ak('direction');
+    await check('automatic landscape keeps the notch and home bar outside controls',
       "bounds.join()==='844,390'&&opts.safeLeft===54&&opts.safeRight===34&&opts.safeTop===0&&document.querySelector('.ak').classList.contains('ak-wide')");
     await ak('more');await ak('records');
     await check('earlier scores are shown separately across all three levels',
@@ -118,7 +125,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
     await center(friend('pilot23'));await esc();await phase('paused');
     await check('the solo round survived the challenge at the same tick and camera',
       "sim===activeFlight&&sim.tick===tick&&opts.cockpit&&bounds.join()==='844,390'");
-    await ak('landscape');await check('the automatic setting restores the upright layout',"bounds.join()==='390,844'");
+    await ak('landscape');await check('the portrait setting restores the upright layout',"bounds.join()==='390,844'");
     await ak('resume');await phase('flight');await b.until('sim.tick>tick');
     await ev('sim.limit=sim.time+.12');await phase('result');
     await ev("window.resultText=document.querySelector('.ak-points').innerText;testRoster.friends=[]");

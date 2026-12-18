@@ -6,7 +6,7 @@ SHAHAK is an original browser arcade game. The three jet models, desert coast, g
 
 Tap the jet on Home to fly solo. A desktop window of at least 940 × 580 also offers **שניים על מקלדת אחת**. Both sides can choose an aircraft and press **מוכן לקרב**. The keyboard button shows the controls. The close button returns to solo selection. Neither mode needs a network connection once the app and its assets are installed and offline access is available.
 
-Rotate a phone to fly in landscape. If the screen stays upright, tap **לרוחב**. The game rotates its own display and controls even when a browser prevents device rotation. **תפריט → הגדרות טיסה** switches sides when rotated, adjusts touch sensitivity and sets the starting camera, lighting, audio and tips. Return to automatic orientation with the portrait icon. The orientation override lasts until Shahak closes.
+Shahak opens in landscape on phones even when rotation is locked. Use the circular arrow in the hangar to flip sides. The game remembers the chosen side on this device. **תפריט → הגדרות טיסה** switches sides when rotated, adjusts touch sensitivity and sets the starting camera, lighting, audio and tips. Use the phone icon for portrait until Shahak closes. Native landscape always takes over when the browser rotates.
 
 Tap **אתגר חבר** in the hangar, on pause or after a solo round. The indicator marks incoming invitations. Choose a pilot to offer a live duel or start a separate 24-hour score challenge. A solo score is never sent. The return arrow steps back through the picker and the close button returns to the previous screen, including a paused solo flight. Online matches keep running while their menu is open. Use **תפריט** or M for controls and **השיאים שלי** for the six local records.
 

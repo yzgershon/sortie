@@ -691,7 +691,7 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
   .ak .ak-menu .ak-tools { margin-top:5px; }
 }
 @container shahak (max-width:550px) and (orientation:landscape) {
-  .ak.ak-wide.ak-tight .ak-airframe { left:calc(24% + var(--ak-safe-l)); gap:6px; }
+  .ak.ak-wide.ak-tight .ak-airframe { left:calc(26% + var(--ak-safe-l)); gap:6px; }
   .ak.ak-wide .ak-launch-row .ak-button { font-size:14px; gap:3px; }
   .ak.ak-wide .ak-launch-row .ak-button svg { width:18px; }
   .ak.ak-wide .ak-head .ak-menu-button span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
