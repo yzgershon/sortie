@@ -1638,8 +1638,16 @@ html:has(.sheet[open] .sheet__panel--release) { overflow: hidden; overscroll-beh
 .friends__numbers dt { color:var(--fg-mid); font-size:var(--t-13); }
 .friends__numbers dd { font-weight:700; font-size:var(--t-20); line-height:1.25; margin:0; font-variant-numeric:tabular-nums; }
 .friends__numbers div:first-child dd, .friends p[role=status] { color:var(--cyan); }
-.friends__empty { padding:24px 8px; text-align:center; }
-.friends__empty strong { display:block; margin-bottom:6px; }
+.friends__quick { display:grid; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.friends__quick > p:last-child { text-align:center; font-size:var(--t-13); margin-top:-5px; }
+.friends__alias { display:flex; align-items:center; text-align:start; gap:12px; color:var(--fg-mid); min-width:0; min-height:52px; border-radius:12px; }
+.friends__alias .wing-patch { width:46px; height:46px; flex:none; }
+.friends__alias span { font-size:var(--t-13); line-height:1.32; min-width:0; }
+.friends__alias strong { display:block; width:fit-content; font-size:var(--t-17); color:var(--fg); }
+.friends__alias > svg:last-child { width:18px; height:18px; margin-inline-start:auto; flex:none; color:var(--cyan); }
+.friends__alias:active { background:var(--cyan-dim); }
+.friends__quick .friends__numbers { border-radius:14px; background:var(--face); padding:12px 0; border:1px solid var(--rule-2); }
+.friends .input[readonly] { min-width:0; width:100%; text-overflow:ellipsis; }
 .friends .friends__privacy { display:flex; align-items:flex-start; gap:9px; font-size:var(--t-13); }
 .friends__privacy svg { width:16px; height:16px; flex:none; margin-top:2px; }
 .friends__actions { display:flex; flex-wrap:wrap; gap:10px; }

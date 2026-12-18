@@ -262,6 +262,16 @@
       requireLocalAccount(user);
       return api().notebookToken();
     },
+    // A confirmed invitation can still be copied if connectivity changes
+    // while the system share picker is open. This grants no database access.
+    ownsActiveAccount: function (uid) {
+      try {
+        var session = g.Auth.rawSession();
+        if (!canSync() || !uid || !user || user.uid !== uid || !session || user.email !== session.email) return false;
+        requireLocalAccount(user);
+        return true;
+      } catch (_) { return false; }
+    },
     friends: function () {
       if (!canSync() || !user || !api().friends || state.phase !== 'synced' || navigator.onLine === false) throw Error('SYNC_REQUIRED');
       requireLocalAccount(user);

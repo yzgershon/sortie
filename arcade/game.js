@@ -63,13 +63,18 @@
     if(!live?.local)try{storage=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(_){}
     if(!storage||Array.isArray(storage)||typeof storage!=='object')storage={};
     const remember=()=>{if(live?.local)return;try{localStorage.setItem(key,JSON.stringify(storage));}catch(_){}};
-    const high=mode=>Number.isSafeInteger(storage[mode])?clamp(storage[mode],0,99999):0;
+    // Older clients can still answer invitations. Those competitions use
+    // the original fixed rules and never inherit a solo player's difficulty.
+    const solo=!live&&!online;
+    let level=solo?([0,2].includes(storage.difficulty)?storage.difficulty:1):0;
+    const recordKey=mode=>level?mode+':'+level:mode;
+    const high=mode=>Number.isSafeInteger(storage[recordKey(mode)])?clamp(storage[recordKey(mode)],0,99999):0;
     const touchUI=()=>matchMedia('(pointer:coarse)').matches||(!matchMedia('(pointer:fine)').matches&&navigator.maxTouchPoints>0);
     const o={t:0,id:[1,2].includes(storage.plane)?storage.plane:0,menu:true,orbit:0,
       calm:reduced||document.documentElement.dataset.theme==='calm',input:blank(),
       cockpit:false,zoom:1,touch:touchUI(),target:args.target,sunset:online?!!(args.seed%2):!!storage.sunset};
     let netKey='',mode=live?'duel':(online?args.mode:storage.mode)==='circuit'?'circuit':'combat';
-    let w=0,h=0,phase='boot',previous='hangar',state=S.start(args.seed||1,mode),cam;
+    let w=0,h=0,phase='boot',previous='hangar',state=S.start(args.seed||1,mode,level),cam;
     let raf=0,last=0,bank=0,countdown=0,closed=false,saved=false,muted=true;
     let filming=false,zooming=false,rotating=null,stick=null,boostSwitch=false;
     let menuClock=0,scale=1,framesCost=0,samples=0,focusGraceUntil=-Infinity;
@@ -85,7 +90,7 @@
     let scene=$('.ak-world');
     const hudCanvas=$('.ak-hud'),layer=$('.ak-layer'),announce=$('.ak-announce');
     const hud=root.WingHUD.create(hudCanvas);
-    let renderer,slowTime=0;
+    let renderer,slowTime=0,cockpitVisible=false;
     function fallback(){
       // Replace just the scene. The live clock, player controls, score and
       // native-resolution HUD all survive a lost or overloaded GL context.
@@ -134,6 +139,8 @@
     }
     function render() {
       if(!w||closed)return;
+      const cockpit=o.cockpit&&!o.menu;
+      if(cockpitVisible!==cockpit){host.classList.toggle('ak-cockpit',cockpit);cockpitVisible=cockpit;}
       cam=W.camera(state,o,w,h);
       renderer.draw(cam);
       hud.draw(cam,state,o);
@@ -146,6 +153,7 @@
     }
     function stage(next,html) {
       phase=next;host.dataset.phase=phase;
+      if(next==='hangar')announce.textContent='';
       host.classList.toggle('ak-live',next==='flight'||next==='count');
       host.classList.toggle('ak-circuit',mode==='circuit');
       layer.innerHTML=html;layer.scrollTop=0;
@@ -180,7 +188,7 @@
         if(w)sizeWorld();
       }
       o.menu=true;saved=false;
-      state=S.start(args.seed||1,mode);o.t=menuClock;
+      state=S.start(args.seed||1,mode,level);o.t=menuClock;
       const net=live?.status;
       if(net?.readyMe)o.id=net.plane;
       const jet=frames[o.id];
@@ -188,23 +196,25 @@
         '<p class="ak-versus">'+icon(mode)+'<span>'+(mode==='combat'?'קרב אוויר':'מסלול שערים')+' מול '+opponent+
           (args.target!=null?' · יעד '+(args.target+1)+' נק׳':'')+'</span></p>':
         '<div class="ak-modes">'+['combat','circuit'].map((k,i)=>'<button type="button" data-ak="'+k+'" aria-pressed="'+(k===mode)+'">'+icon(k)+(i?'מסלול שערים':'קרב אוויר')+'</button>').join('')+'</div>';
+      const levelSwitch=solo?'<div class="ak-levels" role="group" aria-label="רמת קושי">'+S.levels.map((v,n)=>
+        '<button type="button" data-ak="level'+n+'" aria-pressed="'+(n===level)+'">'+
+        '<span aria-hidden="true">'+('<i></i>').repeat(n+1)+'</span>'+v.name+'</button>').join('')+'</div>':'';
+      const mission=mode==='combat'?'5 הפלות ב־90 שניות':'18 שערים ב־'+S.levels[level].limit+' שניות'+(level===2?' · נדרש מבער':'');
       const desc=live?(net.readyMe?'ממתינים ל'+opponent+'. ההמראה תתחיל כששניכם מוכנים.':'הראשון ל־3 הפלות או המוביל אחרי 90 שניות מנצח.'):
         online&&args.target==null?
-        'אתגר מול '+opponent+' · '+(mode==='circuit'?'18 שערים ב־110 שניות':'עד 5 הפלות ב־90 שניות'):
-        mode==='circuit'?'18 שערים ב־110 שניות. כוונו למרכז השער הכחול כדי לצבור עוד נקודות.':
-        online?'עד 5 הפלות ב־90 שניות באותה זירה. הניקוד הגבוה מנצח.':'קרב מול חמישה יריבים ממוחשבים. הראשון ל־5 הפלות או המוביל אחרי 90 שניות מנצח.';
+        'אתגר מול '+opponent+' · '+mission:mission+' · הניקוד הגבוה מנצח.';
       stage('hangar',
         '<div class="ak-scrim"></div><header class="ak-head">'+(args.standalone?small('help','איך משחקים','help'):small('exit','סגירה','exit'))+
           '<div class="ak-brand">'+crest+'<span>SORTIE</span></div><div>'+
           (args.onPair&&!live&&!online?btn('pair','שניים על מקלדת אחת','split','ak-pair'):'')+expandButton()+muteButton()+
           (!online&&!live?small('light',o.sunset?'אור יום':'שקיעה',o.sunset?'dusk':'sun'):'')+'</div></header>'+
-        '<div class="ak-title"><div dir="ltr"><i></i> SHAHAK <i></i></div><h1>שחק</h1></div>'+
+        '<div class="ak-title"><div dir="ltr"><i></i> SHAHAK <i></i></div><h1>שחק</h1>'+(solo?'<p class="ak-mission">'+mission+'</p>':'')+'</div>'+
         '<div class="ak-airframe" dir="ltr">'+small('prev','המטוס הקודם','back','ak-flip')+
           '<div class="ak-callsign"><strong dir="rtl">'+jet.name+'</strong> <span>'+jet.model+'</span>'+
           '<div class="ak-pips">'+frames.slice(0,3).map((_,i)=>'<i'+(i===o.id?' class="on"':'')+'></i>').join('')+'</div></div>'+
           small('next','המטוס הבא','back')+'</div>'+
         '<section class="ak-select">'+modeSwitch+
-          '<p class="ak-lede">'+desc+'</p>'+
+          (levelSwitch||'<p class="ak-lede">'+desc+'</p>')+
           (live?btn('start',net.readyMe?'ביטול המוכנות':'מוכן לקרב',net.readyMe?'exit':'jet',net.readyMe?'ak-standby':'ak-launch'):
             btn('start','המראה','jet','ak-launch'))+
           '<div class="ak-baseline">'+btn('help','איך משחקים','help','ak-link')+
@@ -228,15 +238,23 @@
       for(const k of touchControls)controls[k]=$('[data-hold="'+k+'"]');
       sound.level(true);
     }
-    function start(){
+    function start(retry=false){
       resetKeys();activateSound();
       if(live){if(phase==='hangar')live.ready(live.status.readyMe?null:o.id);return;}
       o.menu=false;o.cockpit=false;o.t=0;
-      state=S.start(online?args.seed:randomSeed(),mode);
+      // Only keep the fastest run in this series of same-course attempts.
+      // A fresh route, closed game or account change drops this reference.
+      const repeat=retry&&solo&&mode==='circuit'&&level;
+      const last=state;
+      state=S.start(online?args.seed:repeat?last.seed:randomSeed(),mode,level);
+      if(repeat){
+        const a=last.splits,b=last.benchmark||[];
+        state.benchmark=a.length>b.length||(a.length===b.length&&a.at(-1)<b.at(-1))?a.slice():b;
+      }
       state.events.length=0;
       bank=0;countdown=2.6;
       playfield('count');sizeWorld();
-      announce.textContent=mode==='combat'?'קרב אוויר. המטרה היא חמש הפלות.':'עברו בכל השערים הכחולים.';
+      announce.textContent=mode==='combat'?'קרב אוויר. המטרה היא חמש הפלות.':'עברו במרכז השערים.';
     }
     function modal(title,body,actions,tag='') {
       return '<div class="ak-dim"><section class="ak-card">'+(tag?'<div class="ak-tag">'+tag+'</div>':'')+
@@ -285,14 +303,14 @@
       const touch=[
         ['היגוי','גררו בצד שמאל כדי לפנות, לטפס או לצלול. שחררו כדי להתיישר.'],
         ['מבער ובלם','לחיצה על החצים למעלה מפעילה את המבער. לחיצה נוספת מכבה אותו. החזיקו את החצים למטה לפנייה הדוקה.'],
-        ['תותח','כוונו בעזרת העיגול במרכז והחזיקו את כפתור הירי.'],
+        ['תותח',level?'כוונו לעיגול התכלת ולחצו על כפתור הירי למטחים קצרים.':'כוונו בעזרת העיגול במרכז והחזיקו את כפתור הירי.'],
         ['טיל','החזיקו את כפתור הטיל כשהיריב בכוונת. שחררו כשהטבעת ירוקה.'],
         ['התחמקות','בהתרעת טיל לחצו על הכוכב לפיזור נורים או על החץ המעגלי לגלגול.'],
         ['תא הטייס','סמל העין מחליף בין מבט חיצוני לתא הטייס.']
       ];
       const keys=[
         ['Mouse / ↑ ↓ ← →','כיוון המטוס'],['W / S','מבער ובלם אוויר'],['A / D','גלגול שמאלה או ימינה'],
-        ['Click / Enter','תותח. החזיקו לירי רצוף'],['Space','החזיקו לנעילה ושחררו כשהטבעת ירוקה'],
+        ['Click / Enter',level?'תותח. לחצו למטחים קצרים':'תותח. החזיקו לירי רצוף'],['Space','החזיקו לנעילה ושחררו כשהטבעת ירוקה'],
         ['F','נורים נגד טיל מתקרב'],['Right click','לחיצה ממושכת להגדלה'],['V / C','החלפת מבט או החזקה למבט חופשי'],
         ['Tab / Esc','טבלת הפלות או השהיה']
       ];
@@ -303,28 +321,33 @@
       });
       stage('help',modal('איך משחקים',
         '<div class="ak-tips">'+rows.map(([k,v])=>'<p><bdi dir="'+(o.touch?'rtl':'ltr')+'">'+k+'</bdi><span>'+v+'</span></p>').join('')+
+        (level&&mode==='combat'?'<p><bdi>ירי מקדים</bdi><span>כוונו לעיגול התכלת שלפני המטוס וירו במטחים קצרים. הקשת סביב הכוונת מראה את חום התותח. אם היריב פיזר נורים, נסו לנעול עליו שוב.</span></p>':'')+
         (mode==='combat'?'<p><bdi>סיוע</bdi><span>אחרי שתי הפלות ברצף זוכים בסיוע. לחצו על הכוכב לבחירת תיקון, חימוש או מגן.</span></p>':'')+
-        '<p><bdi>ניקוד</bdi><span>'+(live?'הפלה או התרסקות של היריב מזכה בנקודה. הראשון לשלוש נקודות או המוביל בתום 90 שניות מנצח.':mode==='circuit'?'בכל שער אפשר לקבל עד 200 נקודות. פספוס מחזיר אתכם לגישה ומוריד 60 נקודות.':'פגיעות, התחמקויות ורצף הפלות מוסיפים נקודות. סיום מהיר ומטוס שלם מזכים בבונוס.')+'</span></p>'+
+        '<p><bdi>ניקוד</bdi><span>'+(live?'הפלה או התרסקות של היריב מזכה בנקודה. הראשון לשלוש נקודות או המוביל בתום 90 שניות מנצח.':mode==='circuit'?(level?'טוסו דרך המרכז כדי לצבור רצף דיוק. שער זהוב מוסיף 40 נקודות. פספוס מוריד 60 נקודות ומבטל את הבונוס בשער הזה. בניסיון חוזר תראו את הפרש הזמן מול הריצה הטובה ביותר באותו מסלול.':'בכל שער אפשר לקבל עד 200 נקודות. פספוס מחזיר אתכם לגישה ומוריד 60 נקודות.'):'פגיעות, התחמקויות ורצף הפלות מוסיפים נקודות. סיום מהיר ומטוס שלם מזכים בבונוס.')+'</span></p>'+
         '<p><bdi>תצוגה</bdi><span>הפס הירוק מציג את שלמות המטוס והכחול את המבער. החץ מראה לאן לפנות כש'+(mode==='circuit'?'השער':'היריב')+' מחוץ למסך.</span></p></div>',
         btn('return','חזרה','back','ak-launch')));
     }
     function results(){
       resetKeys();sound.level(false);
       const record=high(mode),score=state.score;
-      if(score>record){storage[mode]=score;remember();}
+      if(score>record){storage[recordKey(mode)]=score;remember();}
+      const rerun=solo&&level&&mode==='circuit';
       const answer=args.target!=null;
       const headline=answer?(score>args.target?'ניצחת באתגר':score===args.target?'תיקו':'הפסד באתגר'):
         state.win?(mode==='combat'?'ניצחון באוויר':'המסלול הושלם'):
         state.reason==='defeat'?'היריב ניצח':state.reason==='draw'?'תיקו':'הזמן הסתיים';
       const stats=mode==='combat'?[['הפלות',state.u.kills],['דיוק',Math.round(state.hits*100/(state.shots||1))+'%'],['התחמקויות',state.dodges]]:
         [['שערים',state.passed+'/'+state.goal],['זמן',root.WingHUD.timeLabel(Math.floor(state.time))],['החטאות',state.missed]];
-      const sub=online?(answer?'מול '+opponent+' · '+args.target+' נק׳':'לשלוח את התוצאה ל'+opponent+'?'):'שיא במכשיר · '+high(mode);
+      if(rerun)stats[1][1]=state.time.toFixed(1)+'s';
+      const sub=online?(answer?'מול '+opponent+' · '+args.target+' נק׳':'לשלוח את התוצאה ל'+opponent+'?'):S.levels[level].name+' · שיא במכשיר '+high(mode);
       stage('result',modal(headline,
         '<div class="ak-points" dir="ltr">'+score.toLocaleString('en-US')+'</div><p>'+sub+'</p>'+
         '<dl class="ak-stats">'+stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd dir="ltr">'+v+'</dd></div>').join('')+'</dl>'+
+        (rerun?'<p class="ak-precision">'+state.perfect+' במרכז · רצף דיוק מרבי '+state.bestChain+'</p>':'')+
         '<p class="ak-feedback" role="status" hidden></p>',
         (online?btn('submit',answer?'שיתוף התוצאה':'שליחת האתגר','send','ak-launch'):'')+
-          btn('restart','טיסה נוספת','again',online?'':'ak-launch')+
+          btn('restart',rerun?'שוב באותו מסלול':'טיסה נוספת','again',online?'':'ak-launch')+
+          (rerun?btn('start','מסלול חדש','circuit'):'')+
           btn('menu','בחירת מטוס','jet')+(args.standalone?'':btn('exit','יציאה','exit','ak-link')),
           score>record?'שיא אישי חדש':frames[o.id].name+' · '+frames[o.id].model));
       announce.textContent=headline+' · '+score+' נקודות';
@@ -365,7 +388,10 @@
       }else{
         let msg='';
         if(!live&&!j.respawn&&!state.warning&&state.time<16&&!j.lock){
-          if(mode==='combat'&&state.time<5&&!state.shots)msg=o.touch?'החזיקו את כפתור הירי האדום':'לחיצה רצופה או Enter לירי';
+          if(mode==='combat'&&level&&state.time<5&&!state.shots)msg='כוונו לעיגול התכלת וירו במטחים קצרים';
+          else if(mode==='combat'&&state.time<5&&!state.shots)msg=o.touch?'החזיקו את כפתור הירי האדום':'לחיצה רצופה או Enter לירי';
+          else if(mode==='circuit'&&level===2&&state.time<5&&!j.heat)msg=o.touch?'לחצו על החץ הכפול להפעלת המבער':'החזיקו W להפעלת המבער';
+          else if(mode==='circuit'&&level&&state.time<5&&!state.missed)msg='טוסו דרך המרכז לבונוס דיוק';
           else if(state.time<7&&Math.abs(j.yaw)<.12)msg=o.touch?'גררו משמאל כדי לכוון':'כוונו בעכבר או בחצים';
           else if(mode==='combat'&&state.time>7&&!state.missilesFired)msg=o.touch?'החזיקו טיל לנעילה ושחררו לשיגור':'החזיקו רווח לנעילה ושחררו לשיגור';
           else if(mode==='circuit'&&state.time>6&&state.time<10&&!j.heat)msg=o.touch?'החצים למעלה מפעילים מבער':'החזיקו W להפעלת מבער';
@@ -393,13 +419,14 @@
       controls.flare.classList.toggle('spent',!!j.flareWait||!j.flareCount);
       controls.roll.classList.toggle('spent',!!j.rollWait);
       controls.boost.classList.toggle('spent',j.cooling);
-      controls.fire.classList.toggle('spent',j.reload>0);
+      controls.fire.classList.toggle('spent',j.reload>0||!!j.jammed);
     }
     function resume(){
       activateSound();resetKeys();countdown=Math.max(1,countdown);playfield('count');
     }
     function action(k,target){
       if(closed)return;
+      const keyboard=target?.matches(':focus-visible');
       switch(k){
         case 'pair':if(phase==='hangar'&&!live&&!online)args.onPair?.();break;
         case 'exit':if(live?.local)live.exit();else close(false);break;
@@ -410,10 +437,22 @@
         case 'sound':
           muted=!sound.set(muted);storage.audio=!muted;remember();
           target.outerHTML=muteButton();break;
+        case 'level0':case 'level1':case 'level2':
+          if(solo&&phase==='hangar'){
+            level=Number(k.slice(-1));storage.difficulty=level;remember();hangar();
+            if(keyboard)$('[data-ak='+k+']').focus({preventScroll:true});
+          }
+          break;
         case 'combat':case 'circuit':
-          if(!online||args.target==null){mode=k;if(!online){storage.mode=mode;remember();}hangar();}break;
+          if(!online||args.target==null){
+            mode=k;if(!online){storage.mode=mode;remember();}
+            hangar();
+            if(keyboard)$('[data-ak='+k+']').focus({preventScroll:true});
+          }
+          break;
         case 'menu':hangar();break;
-        case 'restart':case 'start':start();break;
+        case 'restart':start(true);break;
+        case 'start':start();break;
         case 'reward':rewards();break;
         case 'support1':case 'support2':case 'support3':selectReward(Number(k.slice(-1)));break;
         case 'pause':pause();break;
@@ -486,7 +525,11 @@
       if(!['flight','count'].includes(phase))return;
       if(stick&&stick.id===e.pointerId){
         const dx=x-stick.x,dy=y-stick.y,r=Math.max(stick.r,Math.hypot(dx,dy));
-        o.input.x=dx/r;o.input.y=-dy/r;
+        // Leave room for small corrections on a phone. At the edge
+        // of the stick a full turn still has the same authority.
+        const travel=Math.min(1,Math.hypot(dx,dy)/stick.r);
+        const response=level?(travel<.047?0:.54+.46*travel):1;
+        o.input.x=dx/r*response;o.input.y=-dy/r*response;
         controls.knob.style.transform='translate('+o.input.x*stick.r+'px,'+(-o.input.y)*stick.r+'px)';
         return;
       }

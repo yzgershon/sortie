@@ -54,7 +54,24 @@
   }
   function open(ui, token) {
     var esc = ui.esc, sheet, root, account, api, generation = 0;
-    let visiblePeer=null, visibleCard=null, expiryTimer;
+    let visiblePeer=null, visibleCard=null, expiryTimer, temporaryName='';
+    // Never derive an alias from a private profile, Google identity or email.
+    // Nothing is saved by opening the sheet or declining an invitation.
+    function publicName(data) {
+      if(data.name)return data.name;
+      if(!temporaryName){
+        const words=['בז','סופה','נץ','ברק','שובל','אופק','שחר','עיט'];
+        const [word,digits]=crypto.getRandomValues(new Uint16Array(2));
+        temporaryName=words[word%words.length]+' '+(100+digits%900);
+      }
+      return temporaryName;
+    }
+    const inviteUrl=key=>'https://tachkir.com/#/friend/'+key;
+    function shareData(key){return {title:T.friendShareTitle,url:inviteUrl(key)};}
+    function canShare(key='0'.repeat(32)){
+      try{return typeof navigator.share==='function'&&(!navigator.canShare||navigator.canShare(shareData(key)));}
+      catch(_){return false;}
+    }
     var privacy = '<p class="friends__privacy">' + icon('lock') + '<span>' + T.friendPrivacy + '</span></p>';
     function button(id, label, glyph, cls) {
       return '<button class="btn btn--' + (cls || 'quiet') + '" type="button" data-friend="' + id + '">' +
@@ -161,7 +178,7 @@
       paint(T.friends, note(T.friendBusy), {});
       try {
         var result = await task(apiForAccount());
-        if (active() && generation === run) complete(result);
+        if (active() && generation === run) { apiForAccount();complete(result); }
       } catch (err) {
         if (active() && generation === run) unavailable(err, function () { load(invitation); }, invitation);
       }
@@ -244,7 +261,11 @@
       launchKey='';
       try {
         OnlineDuel.start(apiForAccount(),c,()=>{
-          if(active()&&visiblePeer===c.id)load(null,'',c.id);
+          if(!active()||visiblePeer!==c.id||Arena.active())return;
+          // An end signal can repaint the card while the room finishes
+          // closing. Keep its working Back button and any newer offer.
+          if(visibleCard?.live?.key===c.live.key&&visibleCard.live.action==='accept')load(null,'',c.id);
+          else updateRounds();
         });
       } catch (err) {unavailable(err,()=>load(null,'',c.id));}
     }
@@ -286,12 +307,15 @@
       if(duel?.auto)join(c);
     }
     function list(data, success) {
-      var actions = {new:function () { consent(data); }};
+      const alias=publicName(data), stats=ui.totals(), native=canShare();
+      const actions = {new:()=>invite(alias,stats),edit:()=>consent(data)};
       var body = success ? note(success) : '';
-      body += button('new',T.friendInvite,'personPlus','lit');
-      if (!data.friends.length) {
-        body += '<div class="friends__empty"><strong>' + T.friendEmpty + '</strong><p>' + T.friendEmptyHint + '</p></div>';
-      }
+      body+='<section class="friends__quick">'+
+        '<button type="button" class="friends__alias" data-friend="edit" aria-label="'+esc(T.friendAlias+' · '+alias)+'">'+
+        Insignia.patch(stats.tenths)+'<span>'+T.friendName+'<strong dir="auto">'+esc(alias)+'</strong></span>'+icon('pencil')+'</button>'+
+        (!data.name?numbers({...stats,best:data.best})+privacy:'')+
+        button('new',native?T.friendSend:T.friendCreate,native?'share':'personPlus','lit')+
+        '<p>'+T.friendQuickHint+'</p></section>';
       const priority=c=>c.live?.action==='offer'&&!c.live.mine&&c.live.expires>Date.now()?2:Number(!!roundStatus(c).incoming);
       data.friends.slice().sort((a,b)=>priority(b)-priority(a)).forEach(function (c,i) {
         var name = c.unavailable ? T.friendUnavailable : c.name;
@@ -325,30 +349,37 @@
           body += button('pending'+index, T.friendUntil + ' ' + until, 'clock', 'glass');
         });
       }
-      paint(T.friends,body+privacy,actions);visiblePeer='';
+      paint(T.friends,body+(data.name?privacy:''),actions);visiblePeer='';
+    }
+    // Only a successful server transaction can hand out a link. Try the
+    // native sheet immediately. If the browser has expired the tap during
+    // a slow commit, the dedicated share button starts a fresh gesture.
+    function invite(name,stats) {
+      if(navigator.onLine===false){unavailable(Error('SYNC_REQUIRED'),home);return;}
+      write(service=>service.create(name,stats),key=>{watch(api);link(key,true);});
     }
     function consent(data, invitation) {
       var stats = ui.totals();
       var head = invitation ? '<p>' + T.friendFrom + ' <strong dir="auto">' + esc(data.inviter) + '</strong></p>' : '';
-      paint(invitation ? T.friendJoin : T.friendInvite, head +
+      paint(invitation ? T.friendJoin : T.friendAlias, head +
         '<label class="friends__field">' + T.friendName +
           '<input class="input" dir="auto" data-friend-name maxlength="40" autocomplete="off" placeholder="' +
-          esc(T.friendNameHint) + '" value="' + esc(data.name) + '"></label>' +
+          esc(T.friendNameHint) + '" value="' + esc(publicName(data)) + '"></label>' +
         '<div class="friends__row"><h3>' + T.friendYourCard + '</h3>' + numbers({...stats,best:data.best}) + '</div>' + privacy +
         (invitation ? '' : '<p>' + T.friendLinkHint + '</p>') +
-        '<p role="alert" hidden></p>' + button('submit', invitation ? T.friendAccept : T.friendCreate, invitation ? 'check' : 'personPlus','lit') +
+        '<p role="alert" hidden></p>' + button('submit', invitation ? T.friendAccept : canShare()?T.friendSend:T.friendCreate, invitation ? 'check' : canShare()?'share':'personPlus','lit') +
         (invitation ? button('decline',T.cancel) : back()), {
           back:home, decline:function () { sheet.close(); },
           submit:function () {
             var field = root.querySelector('input'), name = field.value.trim();
-            if (!name || name.includes('@')) {
+            if (!name || name.includes('@') || name.length>40) {
               var error = root.querySelector('[role=alert]');
               error.textContent = T.friendBadName; error.hidden = false; field.focus(); return;
             }
             if (invitation) {
               write(function (service) { return service.accept(invitation,name,stats); }, function () { load(null,T.friendAdded); }, invitation);
             } else {
-              write(function (service) { return service.create(name,stats); }, function (key) { watch(api);link(key); });
+              invite(name,stats);
             }
           }
         });
@@ -356,28 +387,48 @@
         if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); root.querySelector('[data-friend=submit]').click(); }
       };
     }
-    function link(key) {
-      var url = 'https://tachkir.com/#/friend/' + key;
+    function link(key, newlyCreated=false) {
+      const url=inviteUrl(key),native=canShare(key);
       paint(T.friendLink,'<p>' + T.friendLinkHint + '</p><input class="input" readonly dir="ltr" aria-label="' + T.friendLink +
         '" value="' + esc(url) + '"><div class="friends__actions">' +
-        (navigator.share ? button('share',T.friendShare,'share','lit') : '') +
-        button('copy',T.friendCopy,'copy',navigator.share ? 'glass' : 'lit') + '</div>' +
+        (native ? button('share',T.friendShare,'share','lit') : '') +
+        button('copy',T.friendCopy,'copy',native ? 'glass' : 'lit') + '</div>' +
         '<p role="status" hidden></p>' + button('revoke',T.friendRevoke,'trash','danger') + back(), {
           back:home, revoke:function () {
             write(function (service) { return service.revoke(key); },function () { load(null,T.friendRecalled); });
           },
           copy:async function () {
+            if(!current())return;
             try { await navigator.clipboard.writeText(url); status.textContent = T.friendCopied; }
-            catch (_) { field.focus(); field.select(); status.textContent = T.friendCopyHint; }
+            catch (_) { if(!current())return;field.focus(); field.select(); status.textContent = T.friendCopyHint; }
             status.hidden = false;
           },
-          share:async function () {
-            try { await navigator.share({title:T.friendInvite,url:url}); }
-            catch (err) { if (err.name !== 'AbortError') { status.hidden=false; status.textContent=T.friendCopyHint; } }
-          }
+          share
         });
-      var field = root.querySelector('input'), status = root.querySelector('[role=status]');
-      field.onclick = function () { field.select(); };
+      const field=root.querySelector('input'),status=root.querySelector('[role=status]');
+      const send=root.querySelector('[data-friend="share"]');
+      field.onclick=()=>field.select();
+      function current(){
+        if(!active()||!root.contains(field))return false;
+        try{apiForAccount();return true;}
+        catch(err){
+          if(err?.message==='SYNC_REQUIRED'&&Cloud.ownsActiveAccount?.(account))return true;
+          sheet.close();return false;
+        }
+      }
+      async function share() {
+        if(!send||send.disabled||!current())return;
+        send.disabled=true;status.hidden=true;
+        try {
+          await navigator.share(shareData(key));
+          // Resolving the OS picker is not proof of delivery.
+          if(current())send.innerHTML=icon('share')+esc(T.friendShareAgain);
+        } catch (err) {
+          if(!current()||err?.name==='AbortError')return;
+          status.hidden=false;status.textContent=T.friendReady;
+        } finally {send.disabled=false;}
+      }
+      if(newlyCreated&&native&&!document.hidden)share();
     }
     ui.openSheet({
       title:T.friends, cls:'sheet__panel--friends',

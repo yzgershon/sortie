@@ -63,6 +63,9 @@
         case 'boom': rush(1520,160,1.48,1);blip(125,24,1.27,.6);break;
         case 'warning': blip(860,600,.27,.15);break;
         case 'hit': blip(1600,860,.092,.11);break;
+        case 'jam': blip(265,104,.28,.17,'triangle');break;
+        case 'decoy': rush(2400,620,.36,.19);break;
+        case 'perfect': blip(1230,1480,.25,.09,'sine',.18);break;
         case 'gate': blip(588,730,.19,.17);blip(880,1100,.25,.14,'sine',.1);break;
         case 'launch': rush(6100,130,.92,.55);blip(810,79,.77,.14,'triangle');break;
         case 'damage': rush(1180,148,.58,.6);break;

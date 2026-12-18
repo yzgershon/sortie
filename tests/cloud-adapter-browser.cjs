@@ -81,17 +81,22 @@ function bundle(legacy){
    pass('nonparticipant has no published card',!(await card.get()).exists);
    await b.click('[data-topact=friends]');
    await b.until("!!document.querySelector('[data-friend=new]')");
-   await b.click('[data-friend=new]');await b.type('[data-friend-name]','Alias');
-   await b.click('[data-friend=submit]');
+   const alias=await b.ev("document.querySelector('.friends__alias strong').textContent");
+   // Stub just the platform picker, keeping both Firebase clients real.
+   await b.ev("Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});Object.defineProperty(navigator,'share',{configurable:true,value:async p=>{window.sentViaPicker=p.url}});");
+   await b.click('[data-friend=new]');
    await b.until("!!document.querySelector('.friends input[readonly]')");
-   const hash=await b.ev("new URL(document.querySelector('.friends input[readonly]').value).hash");
+   const hash=await b.ev("new URL(window.sentViaPicker).hash");
+   pass('confirmed picker URL is the same single-use link shown in the UI',/^#\/friend\/[a-f0-9]{32}$/.test(hash)&&await b.ev("window.sentViaPicker===document.querySelector('.friends input[readonly]').value"));
    await b.click('.friends__close');
    await recipient.ev('location.hash='+JSON.stringify(hash));
    await recipient.until("!!document.querySelector('[data-friend=decline]')");
-   pass('only the chosen name is shown on initial visit',await recipient.ev("document.querySelector('.friends').innerText.includes('Alias')&&!document.querySelector('.friends').innerText.includes('Private')"));
-   await recipient.type('[data-friend-name]','Second');await recipient.click('[data-friend=submit]');
+   pass('only the public callsign is shown on initial visit',await recipient.ev("document.querySelector('.friends').innerText.includes("+JSON.stringify(alias)+")&&!document.querySelector('.friends').innerText.includes('Private')"));
+   const other=await recipient.ev("document.querySelector('[data-friend-name]').value");
+   await recipient.click('[data-friend=submit]');
    await recipient.until("!!document.querySelector('[data-friend=remove0]')");
-   assert.deepEqual((await card.get()).data(),{name:'Alias',briefs:1,best:0,tenths:12});
+   assert.deepEqual((await card.get()).data(),{name:alias,briefs:1,best:0,tenths:12});
+   pass('two accounts join without a typed name or private profile',other.length>2&&(await db.doc('friendCards/sdk-friend').get()).data().name===other);
    pass('friend gets correct rounded hours from adjustment and no journal data',await recipient.ev("Store.count()===0&&document.querySelector('.friends dd').textContent==='1.2'"));
    await recipient.click('.friends__close');
    await b.ev("Store.set('hoursAdjust',90)");
@@ -117,7 +122,7 @@ function bundle(legacy){
    assert.deepEqual(sent,(await bSide.get()).data().duel);
    assert.deepEqual(Object.keys(sent).sort(),['answer','createdAt','from','mode','score','seed','series']);
    pass('explicit share updates both edges and an already open Friends list',sent.score===first.score&&sent.seed===first.seed&&sent.answer===-1&&sent.mode==='combat');
-   assert.deepEqual((await card.get()).data(),{name:'Alias',briefs:1,best:first.score,tenths:15});
+   assert.deepEqual((await card.get()).data(),{name:alias,briefs:1,best:first.score,tenths:15});
    await recipient.click('[data-friend=pilot0]');await recipient.click('[data-friend=fly]');
    const reply=await finishRound(recipient,false);
    pass('recipient gets the same seed and a private choice to share',reply.seed===first.seed&&reply.score===0&&(await aSide.get()).data().duel.answer===-1);
@@ -150,7 +155,8 @@ function bundle(legacy){
    await b.click('.friends__close');
    await recipient.click('[data-friend=back]');await recipient.until("!!document.querySelector('[data-friend=remove0]')");
    await recipient.click('[data-friend=remove0]');await recipient.click('[data-friend=remove]');
-   await recipient.until("!!document.querySelector('.friends__empty')");
+   await recipient.until("!!document.querySelector('[data-friend=new]')&&!document.querySelector('.friends__pilot')");
+   assert.equal(await recipient.ev('Cloud.friends().list().then(d=>d.friends.length)'),0);
    pass('either user can end sharing without affecting flight history',await b.ev("Cloud.friends().list().then(d=>!d.friends.length&&Store.count()===1)"));
    assert.deepEqual(recipient.errors,[]);
    await b.ev("Store.set('hoursAdjust',71)");

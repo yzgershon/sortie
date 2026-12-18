@@ -2,6 +2,14 @@
 
 Updated 2026-12-18. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v40 · Friend links and solo flight · December 18
+
+The preceding production build is v39 at `74664b3`. The web app and service worker use v40. Settings contains the new game and invitation instructions. The separate v38 acknowledgment is retained. No database migrations, membership changes, rules updates or Worker deployments are required.
+
+- Confirm the invitation transaction before opening the native share sheet. The private link still needs explicit acceptance. Callsigns are independent of the pilot profile. Keep the prepared URL available for another tap, copy or revocation.
+- Solo defaults to Combat, with Practice preserving prior scores and Elite requiring faster reactions. The original rules remain available to pending challenges and both duel modes. Retry split times live in memory only. [Controls and compatibility](multiplayer/README.md) cover both modes and portable builds.
+- Run `node tools/build-shared.cjs` when the simulation changes and `node tools/build-release.cjs` after the last asset change. Check `node tools/test.cjs`, `node tests/notebook-upgrade.cjs --v39`, and `node tools/test-cloud-emulators.cjs --duels`. Exercise the Worker fixtures below with x64 Node on Windows ARM64. The two-account browser test uses local Firebase emulators and stubs the OS picker. Physical iOS and Android delivery and GPU behavior still require device testing.
+
 ## v39 · Entry screen adjustment · December 18
 
 v38 reached both production sites at `7c40577`. The follow-up changes the position of the decorative radar on Google sign-in, course and PIN panels. On narrow screens the radar had made the panel wider than the viewport. The content marker stays on v38, so the notice is offered once even across this maintenance update. The app and service worker use the new v39 cache. No server or rules update is needed. Exercise `node tests/notebook-upgrade.cjs --v38` as well as the direct v36 upgrade.

@@ -9,7 +9,7 @@ const {finishRound}=require('./arcade-fixture.cjs');
  const show=async()=>{await b.click('[data-topact=shahak]');await wait('hangar');};
  const key=async (code,down=true)=>{
    const k=code==='Space'?' ':code.startsWith('Key')?code.slice(3).toLowerCase():code;
-   await b.send('Input.dispatchKeyEvent',{type:down?'keyDown':'keyUp',code,key:k,windowsVirtualKeyCode:{Space:32,Escape:27,Enter:13,Tab:9}[code]});
+   await b.send('Input.dispatchKeyEvent',{type:down?'keyDown':'keyUp',code,key:k,...(down&&code==='Enter'?{text:'\r'}:{}),windowsVirtualKeyCode:{Space:32,Escape:27,Enter:13,Tab:9}[code]});
  };
  const tapKey=async code=>{await key(code);await key(code,false);};
  const sized=async (width,height,touch=false)=>{
@@ -41,12 +41,24 @@ const {finishRound}=require('./arcade-fixture.cjs');
   await show();await record();
   await check('arcade uses its own dialog, has no flight details',`document.querySelector('.shahak-shell').open&&
     !document.querySelector('.ak').textContent.includes('Private subject')`);
+  await check('fresh pilots start on Combat with an independent high score', "document.querySelector('[data-ak=level1]').getAttribute('aria-pressed')==='true'");
+  await ev("document.querySelector('[data-ak=level2]').focus()");await tapKey('Enter');
+  await quick("document.querySelector('[data-ak=level2]').getAttribute('aria-pressed')==='true'");
+  await check('keyboard difficulty selection retains focus after redrawing', "document.activeElement?.dataset.ak==='level2'&&currentFlight.level===2");
+  await click('circuit');
+  await check('Elite course names its time limit and afterburner', "currentFlight.level===2&&currentFlight.limit===53&&document.querySelector('.ak-mission').textContent.includes('מבער')");
+  await exit();await show();
+  await check('difficulty and route survive reopening the game', "currentFlight.level===2&&currentFlight.mode==='circuit'");
+  await click('level1');await click('combat');
   await b.send('Page.bringToFront');
   const toggle=async()=>{
-    const pos=await at(q('expand'));
+   // A fullscreen event is dispatched on the next frame. Wait until the
+   // resized button actually occupies that screen position before tapping.
+   await ev('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+   const pos=await at(q('expand'));
     for(const type of ['mousePressed','mouseReleased'])await b.send('Input.dispatchMouseEvent',{...pos,type,button:'left',clickCount:1});
   };
-  await toggle();await quick("document.fullscreenElement===document.querySelector('.ak')");
+  await toggle();await quick("document.fullscreenElement===document.querySelector('.ak')&&document.querySelector('[data-ak=expand]').title==='יציאה ממסך מלא'");
   await check('real pointer press expands the game surface inside Sortie', "!!document.querySelector('.shahak-shell[open]')");
   await toggle();await quick("!document.fullscreenElement");
   await check('exiting full screen keeps the hangar open', "document.querySelector('.ak')?.dataset.phase==='hangar'");
@@ -99,7 +111,10 @@ const {finishRound}=require('./arcade-fixture.cjs');
   }
   await sized(390,844,true);await click('start');await wait('flight');
   const a={...await at('.ak-stick'),id:1},c={...await at(hold('fire')),id:2};
-  await touch('Start',[a]);await touch('Start',[a,c]);
+  await touch('Start',[a]);
+  await touch('Move',[{...a,x:a.x+1}]);
+  await check('resting a thumb on the stick cannot cause drift', 'Math.abs(inputs.input.x)<.001&&Math.abs(inputs.input.y)<.001');
+  await touch('Start',[a,c]);
   const right={...a,x:a.x+23,y:a.y-12};
   await touch('Move',[right,c]);
   await quick('inputs.input.fire&&inputs.input.x>.38&&inputs.input.y>.19&&currentFlight.u.ammo<299');
@@ -108,7 +123,10 @@ const {finishRound}=require('./arcade-fixture.cjs');
   const t=async id=>{await touch('Start',[{...await at(hold(id)),id:3}]);await touch('End',[]);};
   await t('boost');await quick('inputs.input.boost');await t('boost');await quick('!inputs.input.boost');
   await check('one touch toggles the burner in either direction',true);
-  await click('pause');await click('menu');await click('combat');await click('start');await wait('flight');
+  await click('pause');await click('menu');await click('combat');
+  // A stable practice target stays in range through cancellation and retry.
+  // The initial desktop release above also flies under full Combat rules.
+  await click('level0');await click('start');await wait('flight');
   await touch('Start',[{...await at(hold('lock')),id:1}]);await quick('currentFlight.u.lock===1');await touch('Cancel',[]);
   await delay(180);await check('cancelled pointer never launches a held missile',`!currentFlight.missilesFired&&!inputs.input.lock`);
   await touch('Start',[{...await at(hold('lock')),id:2}]);await quick('currentFlight.u.lock===1');await touch('End',[]);
@@ -120,7 +138,7 @@ const {finishRound}=require('./arcade-fixture.cjs');
   await check('a full-health jet cannot accidentally spend its repair', "document.querySelector('[data-ak=support1]').disabled");
   await click('support3');await wait('flight');await quick('currentFlight.u.shield>0&&currentFlight.u.support===0');
   await check('support selection resumes with protection active',true);
-  await click('pause');await click('menu');await click('circuit');await click('start');await wait('flight');
+  await click('pause');await click('menu');await click('level1');await click('circuit');await click('start');await wait('flight');
   await check('course mode hides weapons, uses same three-dimensional controls',`document.querySelector('[data-hold=fire]').offsetWidth===0&&currentFlight.gates.length===18`);
   await ev(`(()=>{
     const context=document.querySelector('.ak-hud').getContext('2d'),text=context.fillText;
@@ -142,8 +160,21 @@ const {finishRound}=require('./arcade-fixture.cjs');
     await click('resume');await wait('flight');await quick('currentFlight.gate>=1');
     await b.shot('v38-recovery');
   }
+  const course=await ev('currentFlight.seed');
+  await ev('currentFlight.limit=currentFlight.time+0.1');await wait('result');
+  await check('a missed deadline shows accuracy, level and retry options', "!!document.querySelector('.ak-precision')&&!!document.querySelector('[data-ak=start]')&&!!JSON.parse(localStorage.getItem('sortie:shahak:v1'))['circuit:1']");
+  await b.shot('v40-retry');
+  await click('restart');await wait('count');await quick('!currentFlight.ended&&currentFlight.benchmark?.length>0');
+  await check('same route keeps the reference splits for this attempt only',await ev('currentFlight.seed')===course&&await ev('currentFlight.benchmark.length>0'));
+  await wait('flight');await quick('currentFlight.gate>0');
+  await b.shot('v40-pace');
+  await ev('currentFlight.limit=currentFlight.time+0.1');await wait('result');
+  await click('start');await wait('count');await quick('!currentFlight.ended&&!currentFlight.benchmark');
+  await check('new route clears reference splits',await ev('currentFlight.seed')!==course&&await ev('!currentFlight.benchmark'));
   await click('pause');await click('menu');await click('combat');await exit();
   await sized(390,844,true);await show();
+  // The classic practice record remains available independently.
+  await click('level0');
   const run=await finishRound(b,true);
   await check('solo results and local record have no share action',run.score>0&&await ev("!document.querySelector('[data-ak=submit]')&&JSON.parse(localStorage.getItem('sortie:shahak:v1')).combat>0"));
   await b.shot('v38-results');

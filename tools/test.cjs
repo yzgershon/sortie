@@ -1,6 +1,6 @@
 // No real accounts, live origins, feedback deliveries or private roster required.
 const cp=require('child_process'),path=require('path');const root=path.resolve(__dirname,'..');
-const suites=['test-store','arena','duel','test-syllabus','verify-syllabus','verify-mitkadem','preservation','storage-faults','worker','access','cloud','account-sync','cloud-auth','notebook-import','notebook-server','notebook-worker'];
+const suites=['test-store','arena','arena-levels','duel','test-syllabus','verify-syllabus','verify-mitkadem','preservation','storage-faults','worker','access','cloud','account-sync','cloud-auth','notebook-import','notebook-server','notebook-worker'];
 if(!process.argv.includes('--unit'))suites.push('upgrade','browser','update-browser','feedback-release','settings-release','tour-release','usability','mobile-notebook','frontend','summary','cloud-browser','cloud-release','security-browser','tester-browser','notebook-browser','notebook-upgrade','advanced','camera-browser','camera-quality','friends-browser','arena-browser','arena-update','arena-layout','arcade-offline','duel-browser','duel-deck','duel-shared','reminders');
 let failed=0;
 for(const [file,args] of [['tools/build-release.cjs',['--check']],['tools/build-shared.cjs',['--check']],...suites.map(s=>['tests/'+s+'.cjs',[]])]){

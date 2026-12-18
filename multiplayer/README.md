@@ -6,7 +6,13 @@ SHAHAK is an original browser arcade game. The three jet models, desert coast, g
 
 Tap the jet on Home to fly solo. A desktop window of at least 940 × 580 also offers **שניים על מקלדת אחת**. Both sides can choose an aircraft and press **מוכן לקרב**. The keyboard button shows the controls. The close button returns to solo selection. Neither mode needs a network connection once the app and its assets are installed and offline access is available.
 
-To play from two different devices, open the person-plus button on Home. Share an invitation link privately with another enrolled pilot. The first eligible account to accept the link joins the sender. Both pilots choose their own displayed names. Each can end the friendship. Friend invitations expire after 24 hours.
+Solo flight starts at **קרבי**. Choose **אימון** for the original handling and existing high scores, or **עילית** for the tightest course and quickest rivals. Each mode and difficulty has its own device record. Friend challenges keep fixed rules, including challenges created by older builds.
+
+- In Combat and Elite, steer toward the cyan lead circle. It fills green when aligned. Use short bursts to avoid overheating. Rivals can turn away and use flares.
+- Fly through the center of consecutive gates to build a precision streak. The narrower gold rings are worth 40 extra points. A missed gate resets the streak, costs 60 points and removes the precision bonus on that approach. Elite requires using the afterburner.
+- Tap **שוב באותו מסלול** to retry the same route. The split under each gate score shows the time difference from your best attempt in this series. A negative time means you are ahead. New routes and leaving the series clear those split times.
+
+To play from two different devices, tap the person-plus button on Home. Each player gets an editable callsign independent of their personal profile. Tap **שיתוף הזמנה לחברות** to create a single-use link and open the system share sheet on supported devices. If the picker is unavailable, canceled or needs a fresh tap after a slow connection, share or copy the prepared link. Send it directly to another enrolled pilot. The first eligible account to accept joins the sender. The link expires after 24 hours and can be revoked. Either pilot can end a friendship.
 
 To play together now, open a friend's card and tap **הזמנה לדו־קרב חי**. The recipient has one minute to open Friends and accept. Keep the app open. A badge indicates an incoming challenge, and nothing starts until both sides agree. Alternatively, fly a challenge, submit a score, and give the other pilot up to 24 hours to reply.
 
@@ -45,7 +51,7 @@ For a presentation, use full screen or a window wider than 664 CSS pixels. Live 
 
 Run `node tools/build-arcade.cjs` to make an offline kit under `dev/shahak-offline/`. Copy that folder to a presentation laptop. Open `index.html` for a launcher with a printable Hebrew key map. Each of the two games also works as an individual file.
 
-- **Shahak.html** includes solo combat against five simulated pilots, an 18-gate race, aircraft selection, a cockpit view and device-local records.
+- **Shahak.html** includes solo combat against five simulated pilots, an 18-gate race, three difficulty levels, aircraft selection, a cockpit view and device-local records.
 - **Shahak-Duo.html** starts both players in the hangar. It runs the same two-player simulation on one machine with no network, local service or identity provider.
 
 The integrated app initializes the renderer only when a pilot opens the game. Its service worker pre-caches assets for solo and shared-keyboard play. Rebuild the keyboard controller with `node tools/build-shared.cjs` before updating the release manifest. The loopback server and synthetic accounts are excluded from the app.

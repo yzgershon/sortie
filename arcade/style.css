@@ -181,6 +181,31 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
   .ak-wide .ak-baseline { justify-content:center; }
   .ak-wide .ak-baseline>span { display:none; }
 }
+/* Rank marks match the wing on the masthead. Always leave a text label,
+   including on short landscape screens where we omit the marks. */
+.ak-title .ak-mission { font:550 15px/1.3 var(--ak-display); letter-spacing:0; margin-top:6px; color:#e7f3ff; text-shadow:0 1px 7px #08203a; }
+.ak-levels { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+.ak .ak-levels button { font-size:15px; border-radius:11px; gap:8px; color:#d4e3f1; background:#0b2034a8; border:1px solid #daeaff24; }
+.ak-levels button[aria-pressed=true] { background:#11334b; color:var(--ak-blue); border-color:#73dcfbb8; box-shadow:inset 0 0 16px #50d4ff14; }
+.ak-levels button span { display:flex; transform:skew(-22deg); gap:2px; }
+.ak-levels button i { width:3px; height:11px; background:currentColor; }
+.ak-levels button[data-ak=level2][aria-pressed=true] { color:#ffd695; border-color:#facc88ba; background:#3c3028; }
+@media (max-height:660px) {
+  .ak .ak-mission { display:none; }
+}
+@media (max-width:750px) {
+  .ak .ak-levels button { font-size:14px; gap:6px; }
+}
+@media (max-width:615px) and (orientation:landscape) {
+  .ak .ak-levels button span { display:none; }
+}
+@media (max-height:476px) {
+  .ak:not(.ak-wide):has(.ak-levels) .ak-airframe { top:41%; }
+}
+@media (max-height:350px) {
+  .ak-wide:has(.ak-levels) .ak-select { bottom:max(4px,calc(50% - 139px)); }
+  .ak-wide:has(.ak-levels) .ak-title { top:calc(50% - 141px); }
+}
 /* In flight */
 .ak.ak-live .ak-layer { cursor:none; }
 .ak-flight-nav { position:absolute; inset:calc(8px + var(--ak-safe-t)) calc(10px + var(--ak-safe-r)) auto calc(10px + var(--ak-safe-l));
@@ -197,6 +222,8 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
   padding:7px 14px; border:1px solid #fff3; border-radius:24px; background:#041d36bb; font-size:14px; font-weight:600; white-space:nowrap;
   pointer-events:none;
 }
+.ak-cockpit .ak-shortcuts { display:none; }
+.ak-cockpit:not(.ak-touch):not(.ak-short) .ak-guide { bottom:calc(18% + 50px + var(--ak-safe-b)); }
 .ak-scores { position:absolute; z-index:4; top:50%; left:50%; transform:translate(-50%,-50%); padding:18px; width:min(240px,88%);
   text-align:center; border-radius:18px; background:#041a30d9; font-weight:700; }
 .ak-scores>b { display:block; margin-bottom:6px; color:var(--ak-blue); }
@@ -299,6 +326,7 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
 .ak-points { font:700 60px var(--ak-display); letter-spacing:-2px; margin-top:12px; line-height:1.2; color:var(--ak-blue); }
 .ak-card>p { color:var(--ak-dim); font-size:15px; overflow-wrap:anywhere; }
 .ak .ak-feedback { color:#ffdc9b; margin-top:10px; }
+.ak-card .ak-precision { margin-top:14px; color:var(--ak-blue); font-size:14px; font-variant-numeric:tabular-nums; }
 .ak-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:20px; }
 .ak-stats div { display:flex; flex-direction:column-reverse; gap:4px; }
 .ak-stats dt { font-size:14px; color:var(--ak-dim); }
