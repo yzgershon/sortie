@@ -24,8 +24,12 @@ const sizes=[[320,440],[320,480],[320,528],[320,568],[330,650],[360,610],[360,68
     }
     return issues;
    })()`;
-   for(const mode of ['menu','combat','circuit']){
-     if(mode!=='menu'){
+   for(const mode of ['menu','grandmaster','combat','circuit']){
+     if(mode==='grandmaster'){
+       await b.ev("(()=>{const owner=Insignia.pilot();for(let i=0;i<32;i++)owner.award(700);})()");
+       assert.equal(await b.ev("document.querySelector('.ak-career strong').textContent"),'Grandmaster III');
+     }
+     if(mode==='combat'||mode==='circuit'){
        if(mode==='circuit'){await b.click('[data-ak=pause]');await b.click('[data-ak=menu]');await b.click('[data-ak=circuit]');}
        else await b.click('[data-ak=start]');
      }
@@ -39,6 +43,6 @@ const sizes=[[320,440],[320,480],[320,528],[320,568],[330,650],[360,610],[360,68
      }
    }
    assert.deepEqual(report,[]);assert.deepEqual(b.errors,[]);
-   console.log(sizes.length*3+' hangar and flight layout checks passed');
+   console.log(sizes.length*4+' hangar and flight layout checks passed');
  }finally{b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

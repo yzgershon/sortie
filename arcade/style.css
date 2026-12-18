@@ -860,6 +860,12 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
  .ak.ak-wide .ak-finishes button {min-width:0;padding:1px;}
  .ak.ak-wide .ak-locked {font-size:12px;gap:3px;}
 }
+@container shahak (max-width:554px) {
+ .ak.ak-wide .ak-deck-head .ak-career {gap:4px;}
+ .ak.ak-wide .ak-career span {grid-template-columns:auto;gap:2px;}
+ .ak.ak-wide .ak-career strong {font-size:13px;}
+ .ak.ak-wide .ak-career b {text-align:left;}
+}
 @container shahak (max-height:337px) {
  .ak.ak-wide .ak-deck {--base:calc(var(--ak-safe-b) + 6px);--top:var(--ak-safe-t);}
  .ak.ak-wide .ak-wordmark {top:calc(var(--top) + 44px);}
