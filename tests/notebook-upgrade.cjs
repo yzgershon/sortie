@@ -19,7 +19,7 @@ const snapshot="JSON.stringify({flights:Store.all(),questions:Store.questions(tr
 async function update(){return b.ev(`(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();const w=r.installing;if(!w)return r.waiting?'installed':'unchanged';return new Promise(resolve=>{const check=()=>{if(['installed','redundant'].includes(w.state))resolve(w.state)};w.addEventListener('statechange',check);check()})})()`);}
 (async()=>{
  assert.notEqual(current,oldVersion,'Candidate needs its own cache version');
- b=await browser({worker:true,respond:(req,res,p)=>{if(mode==='new'&&broken&&p==='/js/notebook-import.js'){res.writeHead(503);res.end('synthetic interrupted release');return true;}},source:(file,data)=>mode==='old'?(old[path.relative(root,file).replace(/\\/g,'/')]||data):data});
+ b=await browser({worker:true,respond:(req,res,p)=>{if(mode==='new'&&broken&&p==='/js/app.js'){res.writeHead(503);res.end('synthetic interrupted release');return true;}},source:(file,data)=>mode==='old'?(old[path.relative(root,file).replace(/\\/g,'/')]||data):data});
  await b.until('!!navigator.serviceWorker.controller');
  await b.ev(`(async()=>{
   Store.setCourse('mitkadem');Store.set('releaseSeen',${JSON.stringify(maintenance?'v38':oldVersion==='sortie-v36'?'v31':oldVersion==='sortie-v30'?'v29':'v23')});Store.set('startDismissed',true);

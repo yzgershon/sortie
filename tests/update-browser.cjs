@@ -4,13 +4,17 @@ const release=JSON.parse(fs.readFileSync(path.join(root,'release-manifest.json')
 // read from the app, so bumping the version for a release needs no change here
 const appSource=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),BUILD=/var BUILD = '([^']+)'/.exec(appSource)[1],TEST=BUILD+'-test';
 const nextApp=appSource.replace("'"+BUILD+"'","'"+TEST+"'");
+// Exercise retry and slow downloads on changed bytes. Unchanged files can
+// be verified and reused directly from the previous offline shell.
+const changed=Object.fromEntries(['/css/features.css','/arcade/duel-screen.js'].map(p=>[p,fs.readFileSync(path.join(root,p),'utf8')+'\n/* update fixture */\n']));
 const nextRelease={...release,version:'sortie-'+TEST,files:{...release.files,'./js/app.js':crypto.createHash('sha256').update(nextApp).digest('hex')}};
+for(const [p,data] of Object.entries(changed))nextRelease.files['.'+p]=crypto.createHash('sha256').update(data).digest('hex');
 const ok=(label,a,e)=>{assert.deepEqual(a,e);checks++;console.log('PASS '+label);};
 async function update(){return b.ev(`(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();const w=r.installing;if(!w)return r.waiting?'installed':'unchanged';return await new Promise(resolve=>{const check=()=>{if(['installed','redundant'].includes(w.state))resolve(w.state);};w.addEventListener('statechange',check);check();});})()`);}
 (async()=>{
  b=await browser({worker:true,respond:(req,res,p)=>{if(next&&recovering&&p==='/arcade/duel-screen.js'){
    slow++;
-   setTimeout(()=>{res.setHeader('Content-Type','text/javascript');res.end(fs.readFileSync(path.join(root,p)));},6250);
+   setTimeout(()=>{res.setHeader('Content-Type','text/javascript');res.end(changed[p]);},6250);
    return true;
   }
   if(next&&p==='/release-manifest.json'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(nextRelease));return true;}
@@ -24,7 +28,7 @@ async function update(){return b.ev(`(async()=>{const r=await navigator.serviceW
     if(broken&&!recovering){res.writeHead(503);res.end('interrupted update');return true;}
   }
  },source:(file,data)=>{
-  if(!next)return data;const rel=path.relative(root,file).replace(/\\/g,'/');if(rel==='js/app.js')return nextApp;if(rel==='sw.js')return data.toString().replace("'sortie-"+BUILD+"'","'sortie-"+TEST+"'");return data;
+  if(!next)return data;const rel=path.relative(root,file).replace(/\\/g,'/');if(changed['/'+rel])return changed['/'+rel];if(rel==='js/app.js')return nextApp;if(rel==='sw.js')return data.toString().replace("'sortie-"+BUILD+"'","'sortie-"+TEST+"'");return data;
  }});
  await b.until('!!navigator.serviceWorker.controller');
  await b.ev("Store.save({id:'existing',stage:'done',answers:{q_subject:'AW 3'}});Workspace.saveNote({title:'kept',body:'notebook kept'});window.initialDocument=true");

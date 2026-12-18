@@ -4,13 +4,17 @@ const source=fs.readFileSync(path.join(root,'sw.js'),'utf8'),release=JSON.parse(
 let checks=0;
 function harness() {
  const handlers={},bins=new Map([['another-app-cache',new Map()],['sortie-v21-shell',new Map()],['sortie-v22-shell',new Map([['./index.html',new Response('previous healthy shell')]])]]);
- const state={mode:'good',fail:null,skip:0,claimed:0,requests:0};
+ const state={mode:'good',fail:null,skip:0,claimed:0,requests:0,requested:[],active:0,peak:0};
  const caches={keys:async()=>Array.from(bins.keys()),delete:async k=>bins.delete(k),open:async name=>{
   if(!bins.has(name))bins.set(name,new Map());const data=bins.get(name);
   return {put:async(k,v)=>data.set(k,v.clone()),match:async k=>data.get(k)?.clone()};
  }};
  const context={URL,Response,AbortController,crypto:crypto.webcrypto,Uint8Array,setTimeout:(fn,ms)=>setTimeout(fn,ms===750?1:ms),clearTimeout,caches,
  fetch:async request=>{state.requests++;const key=typeof request==='string'?request:'./'+new URL(request.url).pathname.replace('/sortie/','');
+  state.requested.push(key);
+  if(state.delay){
+   state.peak=Math.max(state.peak,++state.active);await new Promise(r=>setTimeout(r,state.delay));state.active--;
+  }
   if(state.once?.has(key)){
    state.once.delete(key);
    return key.endsWith('.js')?new Response('stale CDN copy'):new Response('try again',{status:503});
@@ -30,6 +34,28 @@ function harness() {
  for(const file of Object.keys(release.files)){
   const h=harness();h.state.fail=file;await assert.rejects(h.lifecycle('install'));assert.equal(h.state.skip,0);assert.ok(h.bins.has('sortie-v22-shell'));assert.ok(!h.bins.has(release.version+'-shell'));checks++;console.log('PASS interrupted install keeps previous release: '+file);
  }
+ const warm=harness(),previous=warm.bins.get('sortie-v22-shell');
+ const key=release.version+'-shell',auth='./js/auth-config.js',app='./js/app.js',css='./css/app.css',missing='./arcade/game.js',manifestPath='./release-manifest.json';
+ for(const f of Object.keys(release.files))previous.set(f,new Response(fs.readFileSync(path.join(root,f))));
+ previous.set(app,new Response('previous app'));previous.set(css,new Response('damaged file'));previous.delete(missing);
+ previous.set(auth,new Response('obsolete enrollment'));
+ await warm.lifecycle('install');
+ assert.deepEqual(warm.state.requested.sort(),[manifestPath,auth,app,css,missing].sort());
+ assert.equal(await previous.get(css).text(),'damaged file');
+ assert.equal(await previous.get(app).text(),'previous app');
+ assert.equal(warm.bins.get(key).size,Object.keys(release.files).length+1);
+ for(const [file,hash] of Object.entries(release.files)){
+  assert.equal(crypto.createHash('sha256').update(Buffer.from(await warm.bins.get(key).get(file).clone().arrayBuffer())).digest('hex'),hash,file);
+ }
+ checks++;console.log('PASS verified reuse, repair, fresh access and untouched older shell');
+ warm.state.requested=[];
+ await warm.lifecycle('install');
+ assert.deepEqual(warm.state.requested,[manifestPath,auth]);
+ checks++;console.log('PASS worker-only update preserves all pinned files and refreshes access');
+ const cold=harness();cold.state.delay=3;
+ await cold.lifecycle('install');assert.equal(cold.state.peak,4);
+ assert.equal(cold.state.requests,Object.keys(release.files).length+1);
+ checks++;console.log('PASS cold install limits concurrent downloads to four');
  const retry=harness();
  retry.state.once=new Set(['./release-manifest.json','./css/features.css','./arcade/game.js']);
  await retry.lifecycle('install');

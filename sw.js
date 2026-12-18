@@ -43,12 +43,39 @@ self.addEventListener('install', function (event) {
       if (value.version !== VERSION || !value.files) throw Error('Release version mismatch');
       return value;
     });
-    var entries = await Promise.all(Object.keys(release.files).map(function (file) {
-      return part(file, async function (asset) {
-        if (!asset.ok || (file !== './js/auth-config.js' && await digest(asset) !== release.files[file])) throw Error('Incomplete release: ' + file);
-        return [file, asset];
+    // Reuse only bytes that match the new manifest. A damaged entry or a
+    // missing cache falls back to the network. Access is always refreshed.
+    var source, sourceName;
+    try {
+      var shells = (await caches.keys()).filter(function (name) { return /^sortie-v[0-9].*-shell$/.test(name); });
+      sourceName = shells.indexOf(SHELL) >= 0 ? SHELL : shells[shells.length - 1];
+      if (sourceName) source = await caches.open(sourceName);
+    } catch (_) {}
+    var files = Object.keys(release.files), entries = [], next = 0;
+    async function collect(file) {
+      var access = file === './js/auth-config.js';
+      if (source && !access) {
+        try {
+          var hit = await source.match(file);
+          if (hit && hit.status === 200 && await digest(hit) === release.files[file]) {
+            if (sourceName !== SHELL) entries.push([file, hit]);
+            return;
+          }
+        } catch (_) {}
+      }
+      var response = await part(file, async function (asset) {
+        if (!asset.ok || (!access && await digest(asset) !== release.files[file])) throw Error('Incomplete release: ' + file);
+        return asset;
       });
-    }));
+      entries.push([file, response]);
+    }
+    // Start each timeout only when a connection slot is available. On a
+    // weak link, a full shell would otherwise exhaust its retries in queue.
+    async function drain() {
+      try { while (next < files.length) await collect(files[next++]); }
+      catch (err) { next = files.length; throw err; }
+    }
+    await Promise.all([drain(), drain(), drain(), drain()]);
     var cache = await caches.open(SHELL);
     await Promise.all(entries.map(function (entry) { return cache.put(entry[0], entry[1]); }));
     await cache.put('./release-manifest.json', new Response(JSON.stringify(release), { headers: { 'Content-Type': 'application/json' } }));
