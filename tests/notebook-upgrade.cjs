@@ -1,10 +1,11 @@
-// Actual v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v38 or v39 service-worker update, disposable IndexedDB and synthetic records.
+// Actual v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v38, v39 or v40 service-worker update, disposable IndexedDB and synthetic records.
 // No production origin, real account, image upload or API charge.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const {browser,root}=require('./support.cjs');
+const from40=process.argv.includes('--v40');
 const from39=process.argv.includes('--v39');
-const maintenance=from39||process.argv.includes('--v38');
-const baseline=from39?'74664b3':maintenance?'7c40577':process.argv.includes('--v36')?'484946e':process.argv.includes('--v35')?'8fb7487':process.argv.includes('--v34')?'ed48568':process.argv.includes('--v33')?'35fa2b6':process.argv.includes('--v32')?'4beda87':process.argv.includes('--v31')?'8819aa8':process.argv.includes('--v30')?'c5f95bb':process.argv.includes('--v29')?'1364871':process.argv.includes('--v28')?'c3c8c82':'5f86b85', current=JSON.parse(fs.readFileSync(path.join(root,'release-manifest.json'),'utf8')).version;
+const maintenance=from40||from39||process.argv.includes('--v38');
+const baseline=from40?'0f30a8f':from39?'74664b3':maintenance?'7c40577':process.argv.includes('--v36')?'484946e':process.argv.includes('--v35')?'8fb7487':process.argv.includes('--v34')?'ed48568':process.argv.includes('--v33')?'35fa2b6':process.argv.includes('--v32')?'4beda87':process.argv.includes('--v31')?'8819aa8':process.argv.includes('--v30')?'c5f95bb':process.argv.includes('--v29')?'1364871':process.argv.includes('--v28')?'c3c8c82':'5f86b85', current=JSON.parse(fs.readFileSync(path.join(root,'release-manifest.json'),'utf8')).version;
 const old={};
 for(const name of cp.execFileSync('git',['ls-tree','-r','--name-only',baseline],{cwd:root,encoding:'utf8'}).trim().split('\n')){
  if(/^(js\/|css\/|arcade\/|icons\/.*\.png$|index\.html$|sw\.js$|manifest\.webmanifest$|release-manifest\.json$)/.test(name))old[name]=cp.execFileSync('git',['show',baseline+':'+name],{cwd:root,maxBuffer:10*1024*1024});
@@ -85,9 +86,12 @@ async function update(){return b.ev(`(async()=>{const r=await navigator.serviceW
  await b.ev('window.wasHome=true');await b.send('Page.reload');
  await b.until("typeof wasHome==='undefined'&&document.body.dataset.route==='home'");
  check('offline reopening respects the dismissal',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v38'"));
+ await b.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
  await b.click('[data-topact=shahak]');
  await b.until("!!document.querySelector('.ak[data-phase=hangar]')");
  check('an upgraded device can open the full game from verified cache offline',await b.ev("typeof WingModels==='object'&&typeof Shahak.mount==='function'&&!!document.querySelector('.ak-world')"));
+ await b.click('[data-ak=landscape]');
+ check('landscape and in-game menu work from the updated offline shell',await b.ev("document.querySelector('.ak-screen').dataset.turn==='1'&&!!document.querySelector('[data-ak=more]')"));
  await b.click('[data-ak=start]');await b.until("!!document.querySelector('.ak[data-phase=flight]')");
  await b.click('[data-ak=pause]');await b.click('[data-ak=exit]');
  check('flying offline never edits journal, profile or drafts',await b.ev(snapshot)===before&&await b.ev('JSON.stringify(Store.readDraft("saved","debrief"))')===savedDraft);

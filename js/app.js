@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v40';   // keep in step with VERSION in sw.js
+  var BUILD = 'v41';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
   var ANNOUNCEMENT = 'v38';
 
@@ -259,8 +259,8 @@
     var minutes = loggedMinutes() + (+Store.settings().hoursAdjust || 0);
     return {tenths:Math.round(Math.max(0,minutes)/6), briefs:Store.count()};
   }
-  function showFriends(token) {
-    Friends.open({openSheet:openSheet, esc:esc, totals:friendTotals}, token);
+  function showFriends(token, game) {
+    Friends.open({openSheet:openSheet, esc:esc, totals:friendTotals, game:game}, token);
   }
   function navigate() {
     Arena.close();
@@ -581,7 +581,9 @@
     var s = Store.settings(), goals = Store.nextGoals(), pilot = s.pilotProfile || {};
 
     renderTopbar({ title: T.app, actions:[{
-      id:'shahak', ic:'fighter', label:T.arena, run:function () { Arena.open(); }
+      id:'shahak', ic:'fighter', label:T.arena, run:function () {
+        Arena.open({onFriends:function (panel) { showFriends(null, panel); }, incoming:Friends.pending});
+      }
     }, {
       id:'friends', ic:'personPlus', label:T.friends, run:function () { showFriends(); }
     }] });

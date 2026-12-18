@@ -5,7 +5,7 @@
   const endpoint='wss://sortie-shahak.yzgershon.workers.dev/play';
   let session=null;
   function start(api,peer,done){
-    if(session||Arena.active()||peer.live?.action!=='accept')return;
+    if(session||!Arena.canStartMatch()||peer.live?.action!=='accept')return;
     const seat=peer.live.mine?0:1,other=1-seat;
     const state0={phase:'joining',id:''};
     let state=state0,socket,renderer,recent,seq=0,retries=0,joined=false;

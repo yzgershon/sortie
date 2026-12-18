@@ -21,8 +21,14 @@
       .catch(err=>{pending=null;throw err;});
     return pending;
   }
+  // The in-game picker is the only place where another player can join
+  // an existing game surface. Keep the editor and update guards active.
+  function canStartMatch(){return !current||current.canMatch();}
   function open(options={}) {
-    if(current)return;
+    if(current){
+      if((options.opponent||options.live)&&current.canMatch())current.match(options);
+      return;
+    }
     const el=document.createElement('dialog');
     el.className='shahak-shell';
     el.setAttribute('aria-label',T.arena);
@@ -40,7 +46,11 @@
       if(!aborted)options.onExit?.(submitted);
       root.dispatchEvent(new CustomEvent('sortie:editor-closed'));
     };
-    current={close:()=>{aborted=true;if(run)run.close(false);else leave();}};
+    current={
+      canMatch:()=>!closed&&!!run?.canMatch(),
+      match:opts=>run.match(opts),
+      close:()=>{aborted=true;if(run)run.close(false,true);else leave();}
+    };
     el.addEventListener('cancel',e=>{e.preventDefault();if(run)run.escape();else leave();});
     el.addEventListener('close',()=>{if(!closed)current?.close();});
     el.showModal();
@@ -86,5 +96,5 @@
     }
     load().then(solo).catch(unavailable);
   }
-  root.Arena={open,close:()=>current?.close(),active:()=>!!current};
+  root.Arena={open,canStartMatch,close:()=>current?.close(),active:()=>!!current};
 })(window);

@@ -6,6 +6,10 @@ SHAHAK is an original browser arcade game. The three jet models, desert coast, g
 
 Tap the jet on Home to fly solo. A desktop window of at least 940 × 580 also offers **שניים על מקלדת אחת**. Both sides can choose an aircraft and press **מוכן לקרב**. The keyboard button shows the controls. The close button returns to solo selection. Neither mode needs a network connection once the app and its assets are installed and offline access is available.
 
+Rotate a phone to fly in landscape. If the screen stays upright, tap **לרוחב**. The game rotates its own display and controls even when a browser prevents device rotation. **תפריט → הגדרות טיסה** switches sides when rotated, adjusts touch sensitivity and sets the starting camera, lighting, audio and tips. Return to automatic orientation with the portrait icon. The orientation override lasts until Shahak closes.
+
+Tap **אתגר חבר** in the hangar, on pause or after a solo round. The indicator marks incoming invitations. Choose a pilot to offer a live duel or start a separate 24-hour score challenge. A solo score is never sent. The return arrow steps back through the picker and the close button returns to the previous screen, including a paused solo flight. Online matches keep running while their menu is open. Use **תפריט** or M for controls and **השיאים שלי** for the six local records.
+
 Solo flight starts at **קרבי**. Choose **אימון** for the original handling and existing high scores, or **עילית** for the tightest course and quickest rivals. Each mode and difficulty has its own device record. Friend challenges keep fixed rules, including challenges created by older builds.
 
 - In Combat and Elite, steer toward the cyan lead circle. It fills green when aligned. Use short bursts to avoid overheating. Rivals can turn away and use flares.
@@ -84,4 +88,4 @@ An accepted session lasts up to eight minutes. Both sides have to connect within
 - `node tests/arcade-offline.cjs` opens both portable games with Chrome offline. Both this and the shared-screen test also accept `$env:SHAHAK_WEBGL='1'` to enable GPU acceleration.
 - `node tests/duel-shared.cjs` verifies two seats and both sets of controls inside the installed offline app.
 - `node tests/shahak-runtime.cjs` runs workerd with mocked provider responses. `node tests/shahak-load.cjs` runs 24 simulated clients for 90 seconds through 12 independent local rooms, then checks results and rematches. The runtime tests require the Worker's dependencies and x64 Node on Windows ARM.
-- `node tools/test.cjs`, `node tests/notebook-upgrade.cjs --v36` and `node tools/test-cloud-emulators.cjs --duels` cover app regressions, local data preservation and the Firebase emulator. Run the three commands sequentially.
+- `node tools/test.cjs`, `node tests/notebook-upgrade.cjs --v40` and `node tools/test-cloud-emulators.cjs --duels` cover app regressions, local data preservation and the Firebase emulator. Run the three commands sequentially.

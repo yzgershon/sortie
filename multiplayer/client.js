@@ -121,7 +121,7 @@
     }
   };
   function open(){
-    if(booted&&engaged()&&suppressed!==state.id&&!Arena.active()){
+    if(booted&&engaged()&&suppressed!==state.id&&Arena.canStartMatch()){
       Arena.open({opponent:peer.name,live,onExit:()=>Friends.liveChanged()});
     }
   }

@@ -6,11 +6,15 @@
   // Subscribe only to the signed-in user's own friend links.
   // No journal or other member directory is queried for this indicator.
   let watcher=null, owner='', expiry=[], alarm, refreshPanel=null, revisionNumber=0;
+  function pending() {
+    return expiry.filter(t=>t>Date.now()).length+Number(!!g.LiveDuel?.incoming());
+  }
   function badge() {
     clearTimeout(alarm);
     const now=Date.now();
     expiry=expiry.filter(t=>t>now);
-    const count=expiry.length+Number(!!g.LiveDuel?.incoming());
+    const count=pending();
+    g.dispatchEvent(new CustomEvent('sortie:challenges-changed'));
     const el=document.querySelector('[data-topact="friends"]');
     if(el) {
       el.classList.toggle('has-incoming',count>0);
@@ -54,7 +58,12 @@
   }
   function open(ui, token) {
     var esc = ui.esc, sheet, root, account, api, generation = 0;
-    let visiblePeer=null, visibleCard=null, expiryTimer, temporaryName='';
+    const game=ui.game;
+    // Both views use the same account checks, listeners and transactions.
+    // Never update the picker behind a challenge that is already in flight.
+    const busy=()=>game?!Arena.canStartMatch():Arena.active();
+    const scrollArea=()=>game?root:sheet.querySelector('.sheet__panel');
+    let visiblePeer=null, visibleCard=null, expiryTimer, temporaryName='', rosterPosition=null;
     // Never derive an alias from a private profile, Google identity or email.
     // Nothing is saved by opening the sheet or declining an invitation.
     function publicName(data) {
@@ -86,9 +95,15 @@
     function paint(title, html, handlers) {
       clearTimeout(expiryTimer);visiblePeer=null;visibleCard=null;
       sheet.setAttribute('aria-label', title);
-      sheet.querySelector('.sheet__title').textContent = title;
+      sheet.querySelector(game?'.ak-social-title':'.sheet__title').textContent = title;
+      if(game){
+        const backButton=sheet.querySelector('[data-arena-back]');
+        backButton.onclick=handlers.back||(()=>sheet.close());
+        backButton.setAttribute('aria-label',handlers.back?'חזרה':'חזרה למשחק');
+        root.className='friends';
+      }
       root.innerHTML = html;
-      sheet.querySelector('.sheet__panel').scrollTop = 0;
+      scrollArea().scrollTop = 0;
       root.querySelectorAll('[data-friend]').forEach(function (b) {
         b.onclick = handlers[b.dataset.friend];
       });
@@ -102,7 +117,7 @@
         }).join('') + '</dl>';
     }
     function home() { return load(null); }
-    function back() { return button('back', T.friendReturn, null); }
+    function back() { return game?'':button('back', T.friendReturn, null); }
     function unavailable(err, retry, invitation) {
       if (err.message === 'ACCOUNT_MISMATCH') { sheet.close(); return; }
       var msg = {SELF_INVITE:T.friendSelf, ALREADY_FRIENDS:T.friendAlready, INVALID_INVITE:T.friendExpired}[err.message];
@@ -130,23 +145,23 @@
       return service.list();
     }
     async function updateRounds(links) {
-      if(!active()||visiblePeer===null||Arena.active())return;
+      if(!active()||visiblePeer===null||busy())return;
       const now=++generation, peer=visiblePeer;
       // Change the action at the same time as its badge. A tap during
       // the account refresh must enter the new round, never the old one.
       if(peer && links && visibleCard){
         const next=links.get(peer);
         if(next?.token===visibleCard.token){
-          const panel=sheet.querySelector('.sheet__panel'),y=panel.scrollTop;
+          const panel=scrollArea(),y=panel.scrollTop;
           detail({...visibleCard,...next,live:next.live});
           panel.scrollTop=y;
         }else {load(null);return;}
       }
       try {
         const data=await cards(apiForAccount(),peer);
-        if(!active()||generation!==now||peer!==visiblePeer||Arena.active())return;
+        if(!active()||generation!==now||peer!==visiblePeer||busy())return;
         apiForAccount();
-        const panel=sheet.querySelector('.sheet__panel'), y=panel.scrollTop;
+        const panel=scrollArea(), y=panel.scrollTop;
         const c=data.friends.find(v=>v.id===peer&&!v.unavailable);
         if(c)detail(c);else list(data);
         panel.scrollTop=y;
@@ -257,11 +272,11 @@
       return {html,actions,incoming,label,expires:offered||accepted?l.expires:null,auto:accepted&&l.key===launchKey};
     }
     function join(c) {
-      if(!active()||visiblePeer!==c.id||Arena.active()||!c.live||c.live.action!=='accept')return;
+      if(!active()||visiblePeer!==c.id||busy()||!c.live||c.live.action!=='accept')return;
       launchKey='';
       try {
         OnlineDuel.start(apiForAccount(),c,()=>{
-          if(!active()||visiblePeer!==c.id||Arena.active())return;
+          if(!active()||visiblePeer!==c.id||busy())return;
           // An end signal can repaint the card while the room finishes
           // closing. Keep its working Back button and any newer offer.
           if(visibleCard?.live?.key===c.live.key&&visibleCard.live.action==='accept')load(null,'',c.id);
@@ -284,13 +299,21 @@
           '<span><strong>'+status.me+'</strong>'+T.friendMine+'</span><small>'+T.friendVersus+'</small>'+
           '<span><strong>'+status.other+'</strong><bdi>'+esc(c.name)+'</bdi></span></div></div>';
       }else if(d)info=note(status.text);
-      paint(T.friendGameLabel,(success?note(success):'')+
+      const cancelLabel=game?(status.sent?'ביטול':'דחייה'):(status.sent?T.friendWithdraw:T.friendDecline);
+      const turnActions=(status.action?button('fly',status.action,'fighter','lit'):'')+
+        (pending?button('cancelGame',cancelLabel,'x','glass'):'');
+      const turnCard=game?'<section class="duel-invite ak-turns'+(status.incoming?' on':'')+'"><header><strong>אתגר בתורות</strong><span dir="ltr">24h</span></header>'+
+        (info||'<p>'+T.friendDuelHint+'</p>')+'<div class="ak-match-actions">'+turnActions+'</div></section>':'';
+      const liveCard=duel?.html||'';
+      const gameCard=game?'<div class="ak-rival">'+Insignia.patch(c.tenths)+
+        '<div class="friends__identity"><strong>'+esc(Insignia.info(c.tenths).name)+'</strong>'+
+        '<small>שיא באתגרים · <bdi>'+(c.best||'—')+'</bdi></small></div>'+series(d)+'</div>'+
+        '<div class="ak-duels">'+(status.incoming&&!duel?.incoming?turnCard+liveCard:liveCard+turnCard)+'</div>':'';
+      paint(game?'מול '+c.name:T.friendGameLabel,(success?note(success):'')+(game?gameCard:
         '<div class="friends__dossier" data-craft="'+Insignia.info(c.tenths).kind+'"><header>'+face(c)+'</header>'+numbers(c)+
         '<p>'+esc(Insignia.nextText(c.tenths))+'</p></div>'+(duel?.html||'')+info+series(d)+
         (d?'':'<p>'+T.friendDuelHint+'</p>')+
-        (status.action?button('fly',status.action,'fighter','lit'):'')+
-        (pending?button('cancelGame',status.sent?T.friendWithdraw:T.friendDecline,'x','glass'):'')+
-        '<p class="friends__privacy">'+icon('lock')+'<span>'+T.friendShared+'</span></p>'+back(),{
+        turnActions+'<p class="friends__privacy">'+icon('lock')+'<span>'+T.friendShared+'</span></p>'+back()),{
           ...duel?.actions,back:home,
           fly:function () {
             if(status.incoming&&d.expires<=Date.now()){detail(c);return;}
@@ -302,11 +325,45 @@
           }
         });
       visiblePeer=c.id;visibleCard=c;
+      if(game)root.classList.add('ak-match-card');
       const due=Math.min(pending?d.expires:Infinity,duel?.expires||Infinity);
-      if(Number.isFinite(due))expiryTimer=setTimeout(()=>{if(!Arena.active()&&active()&&visiblePeer===c.id)detail(c);},Math.max(50,due-Date.now()+50));
+      if(Number.isFinite(due))expiryTimer=setTimeout(()=>{if(!busy()&&active()&&visiblePeer===c.id)detail(c);},Math.max(50,due-Date.now()+50));
       if(duel?.auto)join(c);
     }
-    function list(data, success) {
+    function pilotList(data,success,priority){
+      const friends=data.friends.filter(c=>!c.unavailable).sort((a,b)=>priority(b)-priority(a));
+      const handlers={add:()=>list(data,'',true)};
+      const rows=friends.map((c,i)=>{
+        const status=roundStatus(c),duel=liveEntry(c);
+        const active=status.incoming||duel?.incoming;
+        const hint=duel?.label||(status.incoming?T.friendIncoming+' · '+(c.round.mode==='circuit'?T.friendCircuit:T.friendCombat):
+          c.round?status.text:c.best?'שיא באתגרים · '+c.best:'הזמנה למשחק');
+        handlers['pilot'+i]=()=>{
+          rosterPosition={peer:c.id,top:root.scrollTop};
+          detail(c);
+        };
+        return '<button type="button" class="ak-pilot'+(active?' ak-incoming':'')+'" data-friend="pilot'+i+'">'+
+          Insignia.patch(c.tenths)+'<span><strong dir="auto">'+esc(c.name)+'</strong><small>'+esc(hint)+'</small></span>'+icon('chevLeft')+'</button>';
+      });
+      const add=api.create?button('add','הוספת חבר','personPlus','glass'):'';
+      paint('אתגר חבר',(success?note(success):'')+
+        (rows.length?'<div class="ak-pilots">'+rows.join('')+'</div>':
+          '<div class="ak-no-pilots">'+icon('fighter')+'<h3>עוד אין חברים לטיסה</h3><p>שתפו קישור לחברות כדי לטוס יחד או להתחרות בתורות.</p></div>')+add,handlers);
+      root.classList.add('ak-roster');visiblePeer='';
+      // A long roster may reorder when an invitation comes in. Restore the
+      // pilot by ID rather than focusing the old row at the same index.
+      if(rosterPosition){
+        const i=friends.findIndex(c=>c.id===rosterPosition.peer);
+        root.scrollTop=rosterPosition.top;
+        const row=i<0?null:root.querySelector('[data-friend="pilot'+i+'"]');
+        row?.focus({preventScroll:true});
+        row?.scrollIntoView({block:'nearest'});
+        rosterPosition=null;
+      }
+    }
+    function list(data, success, inviting=false) {
+      const priority=c=>c.live?.action==='offer'&&!c.live.mine&&c.live.expires>Date.now()?2:Number(!!roundStatus(c).incoming);
+      if(game&&!inviting){pilotList(data,success,priority);return;}
       const alias=publicName(data), stats=ui.totals(), native=canShare();
       const actions = {new:()=>invite(alias,stats),edit:()=>consent(data)};
       var body = success ? note(success) : '';
@@ -316,8 +373,8 @@
         (!data.name?numbers({...stats,best:data.best})+privacy:'')+
         button('new',native?T.friendSend:T.friendCreate,native?'share':'personPlus','lit')+
         '<p>'+T.friendQuickHint+'</p></section>';
-      const priority=c=>c.live?.action==='offer'&&!c.live.mine&&c.live.expires>Date.now()?2:Number(!!roundStatus(c).incoming);
-      data.friends.slice().sort((a,b)=>priority(b)-priority(a)).forEach(function (c,i) {
+      if(game)actions.back=home;
+      (game?[]:data.friends.slice()).sort((a,b)=>priority(b)-priority(a)).forEach(function (c,i) {
         var name = c.unavailable ? T.friendUnavailable : c.name;
         actions['remove'+i] = function () {
           paint(T.friendRemove, '<strong dir="auto">' + esc(name) + '</strong><p>' + T.friendStop + '</p>' +
@@ -349,7 +406,8 @@
           body += button('pending'+index, T.friendUntil + ' ' + until, 'clock', 'glass');
         });
       }
-      paint(T.friends,body+(data.name?privacy:''),actions);visiblePeer='';
+      paint(game?T.friendInvite:T.friends,body+(data.name?privacy:''),actions);
+      visiblePeer=game?null:'';
     }
     // Only a successful server transaction can hand out a link. Try the
     // native sheet immediately. If the browser has expired the tap during
@@ -430,7 +488,18 @@
       }
       if(newlyCreated&&native&&!document.hidden)share();
     }
-    ui.openSheet({
+    if(game){
+      // This non-modal dialog lives inside the existing game dialog and
+      // inherits its orientation. The game controls are hidden underneath.
+      sheet=game;
+      sheet.innerHTML='<section class="ak-social-card"><header class="ak-panel-heading">'+
+        '<button type="button" class="ak-icon" data-arena-back aria-label="חזרה למשחק">'+icon('chevRight')+'</button>'+
+        '<h2 class="ak-social-title"></h2><button type="button" class="ak-icon friends__close" aria-label="סגירה">'+icon('x')+'</button>'+
+        '</header><div class="friends" tabindex="-1"></div></section>';
+      root=sheet.querySelector('.friends');
+      sheet.querySelector('.friends__close').onclick=()=>sheet.close();
+      sheet.show();
+    }else ui.openSheet({
       title:T.friends, cls:'sheet__panel--friends',
       body:'<button class="iconbtn friends__close" aria-label="' + T.friendClose + '">' + icon('x') +
         '</button><div class="friends" tabindex="-1"></div>',
@@ -450,5 +519,5 @@
     });
     load(token);
   }
-  g.Friends = {open:open, refresh:refresh, badge, disconnect, liveChanged(){badge();refreshPanel?.();}};
+  g.Friends = {open:open, refresh:refresh, badge, pending, disconnect, liveChanged(){badge();refreshPanel?.();}};
 })(window);

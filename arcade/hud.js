@@ -418,7 +418,7 @@
     }
     function radar() {
       const r=clamp(min(w,h)*.079,32,63);
-      const x=coarse?w-r-17:r+22,y=coarse?top+79+r:h-bottom-r-26;
+      const x=coarse?w-r-17-(o.safeRight||0):r+22,y=coarse?top+79+r:h-bottom-r-26;
       if(tiny&&coarse)return;
       ctx.save();ctx.translate(x,y);
       circle(0,0,r,'rgba(6,27,42,.53)',0,true);
@@ -503,11 +503,22 @@
         }
         aim();
         const margin=compact?35:53;
-        gauge(margin,c.cy,u.speed*3.6,'KM/H',0,25);gauge(w-margin,c.cy,u.p[1],'M',1,50);
+        const height=tiny&&coarse?min(c.cy,h-bottom-202):c.cy;
+        const y=coarse&&tiny?max(top+95,height):c.cy;
+        gauge(margin+(o.safeLeft||0),y,u.speed*3.6,'KM/H',0,25);
+        if(coarse&&w>h&&h-top-bottom<297&&!circuit){
+          // A short browser viewport leaves no room for a two-line
+          // altimeter above Roll. Align a single readout with the leader.
+          const x=w-53-(o.safeRight||0);
+          panel(x,top+65,78,22,'rgba(6,23,44,.7)',6);
+          label(round(u.p[1])+' M',x,top+65,white,12);
+        }else gauge(w-margin-(o.safeRight||0),y,u.p[1],'M',1,50);
       }
       radar();
       const y=h-bottom-(coarse?(tiny?26:40):35);
-      const x=w*.5,bar=coarse?clamp(w*.262,74,160):clamp(w*.28,100,197);
+      // Leave space for both thumbs and the screen cutout on short phones.
+      const width=w-(o.safeLeft||0)-(o.safeRight||0);
+      const x=w*.5,bar=coarse?min(clamp(w*.262,74,160),tiny&&w>h?max(62,width-432):160):clamp(w*.28,100,197);
       const base=y+(coarse?0:7);
       const hp=u.health,ab=round((1-u.heat)*100);
       if(u.shield>0){
@@ -541,7 +552,7 @@
       if(!circuit&&!duel){
         const rival=s.enemies.reduce((a,b)=>a.kills>=b.kills?a:b);
         const lead=u.kills>=rival.kills?u:rival;
-        const xx=coarse?53:w-65,yy=top+(coarse?tiny?65:78:84);
+        const xx=coarse?53+(o.safeLeft||0):w-65,yy=top+(coarse?tiny?65:78:84);
         panel(xx,yy,78,22,'rgba(6,23,44,.70)',6);
         const col=lead===u?sky:orange;
         path([[xx-32,yy-4],[xx-28,yy],[xx-25,yy-5],[xx-22,yy],[xx-18,yy-4],[xx-20,yy+4],[xx-30,yy+4]],col,1,true);

@@ -117,7 +117,7 @@ check('practice match and live scores are separate',cards[0].round.series[1]===1
     location:{hostname:'127.0.0.1',host,href:'http://'+host+'/'},URL,
     document:{currentScript:{dataset:{deck:'http://127.0.0.1:41960',seat:'0'}},querySelector:()=>({click(){}})},
     Cloud:{},Friends:{liveChanged(){},badge(){}},Store:{},performance:{now:()=>time},
-    Arena:{active:()=>Boolean(live),open:options=>{live=options.live;}},
+    Arena:{active:()=>Boolean(live),canStartMatch:()=>!live,open:options=>{live=options.live;}},
     MutationObserver:class{constructor(fn){boot=fn;}observe(){}disconnect(){}},
     WebSocket:class{constructor(){channel=this;this.readyState=1;}
       send(raw){const m=JSON.parse(raw);out.push(m);sim.handle(0,m,time);}},

@@ -2,6 +2,14 @@
 
 Updated 2026-12-18. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v41 · Landscape, flight menu and in-game challenges · December 18
+
+v40 reached both production sites at `0f30a8f`. The v41 update covers the app shell and game. It reuses existing invitations, scoring, sign-in, account permissions, Firestore rules and the deployed duel service. No Worker or rules release is needed. The in-app instructions have changed, and the v38 notice acknowledgment still applies.
+
+- The web manifest permits either orientation. **לרוחב** turns only the game when the screen stays upright. One logical viewport covers both canvases, touches, menus, the friend dialog and safe areas. The manual rotation lasts until the game closes. Settings can reverse it. [Controls and compatibility](multiplayer/README.md) describe the flight menu.
+- **אתגר חבר** is available in solo aircraft selection, pause and results. The picker reuses the current game surface. A challenge runs separately from the previous solo round, which stays in memory until the user returns or exits. Preserve the active-game guard throughout. Do not let a background refresh replace the current match or share a solo score.
+- Run `node tools/build-release.cjs` after asset edits, then `node tools/test.cjs`, `node tests/notebook-upgrade.cjs --v40` and `node tools/test-cloud-emulators.cjs --duels`. The mobile suite uses Chromium touch input, including two simultaneous controls, rotating with a held missile, scrolling a long pilot list and returning to a paused round. The emulator suite uses two synthetic accounts. For physical testing check both a browser and an installed phone app, including rotation with the OS lock enabled and a paired duel.
+
 ## v40 · Friend links and solo flight · December 18
 
 The preceding production build is v39 at `74664b3`. The web app and service worker use v40. Settings contains the new game and invitation instructions. The separate v38 acknowledgment is retained. No database migrations, membership changes, rules updates or Worker deployments are required.

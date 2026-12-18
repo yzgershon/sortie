@@ -80,6 +80,62 @@ async function test(a,b,edgeA,edgeB,pass) {
     if(await b.ev("Arena.active()"))await click(b,'[data-ak=exit]');
     await both(p=>select(p,'[data-friend=inviteLive]'));
     pass('leaving the hangar returns both pilots to the same friend card',pages.every(p=>!p.errors.length));
+
+    // Both authenticated pilots stay inside Shahak from invitation through
+    // rematch. Keep each site's distinct body and the same canvas mounted.
+    const cardAction=(p,id)=>click(p,'.ak-social:not([hidden]) [data-friend="'+id+'"]');
+    const game=(p,id)=>click(p,'.ak[data-phase]:not([data-phase=friends]) [data-ak="'+id+'"]');
+    await both(async p=>{
+      await click(p,'#sheet .friends__close');
+      await p.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+      await click(p,'[data-topact=shahak]');
+      await select(p,'.ak[data-phase=hangar]');
+      await game(p,'landscape');
+      await p.ev("window.gameCanvas=document.querySelector('.ak-world');true");
+    });
+    await game(a,'start');await select(a,'.ak[data-phase=flight]');await game(a,'pause');
+    await game(a,'challenge');await cardAction(a,'pilot0');await cardAction(a,'inviteLive');
+    await select(b,'[data-ak=challenge].ak-incoming');
+    pass('the other pilot sees the offer in the hangar before opening the card',
+      reads===4&&await b.ev("!document.querySelector('#sheet').open&&!document.querySelector('.ak-social')"));
+    await game(b,'challenge');await cardAction(b,'pilot0');await cardAction(b,'acceptLive');
+    await both(p=>select(p,'.ak[data-phase=hangar][data-duel]'));
+    pass('in-game offer and acceptance each request one seat without closing Shahak',
+      reads===6&&(await both(p=>p.ev("Arena.active()&&!Arena.canStartMatch()&&document.querySelector('.ak-screen').dataset.turn==='1'"))).every(Boolean));
+    await game(a,'start');await select(b,'.ak-baseline .ready');
+    await game(b,'start');await wait('flight');
+    await game(b,'pause');await game(b,'landscape');await game(b,'keep');await wait('flight');
+    pass('live pilots can change their orientation independently',
+      await a.ev("document.querySelector('.ak-screen').dataset.turn==='1'")&&
+      await b.ev("document.querySelector('.ak-screen').dataset.turn==='0'"));
+    await game(a,'pause');await game(a,'exit');
+    await select(b,'.ak[data-phase=result]');await game(b,'exit');
+    await both(p=>select(p,'.ak-social:not([hidden]) [data-friend=inviteLive]'));
+    assert.deepEqual((await edgeB.get()).data().duel,score);
+    pass('both pilots return to the original in-game picker and retain scores',
+      (await both(p=>p.ev("document.querySelector('.ak-world')===gameCanvas&&document.querySelectorAll('.ak-world').length===1"))).every(Boolean));
+
+    const {finishRound}=require('./arcade-fixture.cjs');
+    await cardAction(a,'fly');await game(a,'combat');
+    const attempt=await finishRound(a,true);
+    assert.deepEqual((await edgeB.get()).data().duel,score);
+    await game(a,'submit');
+    await select(b,'.ak-social .ak-turns.on [data-friend=fly]');
+    await cardAction(b,'fly');await select(b,'.ak-versus');
+    const response=await finishRound(b,false);
+    await game(b,'submit');await both(p=>select(p,'.ak-social:not([hidden]) .friends__versus'));
+    const committed=(await edgeA.get()).data().duel;
+    assert.deepEqual(committed,(await edgeB.get()).data().duel);
+    pass('in-game 24-hour challenge uses the same mode, seed and confirmed results',
+      attempt.mode==='combat'&&response.seed===attempt.seed&&committed.score===attempt.score&&committed.answer===response.score);
+    await both(p=>click(p,'.ak-social .friends__close'));
+    await select(a,'.ak[data-phase=paused]');await select(b,'.ak[data-phase=hangar]');
+    assert.deepEqual(await both(journal),before);
+    pass('both game types preserve the original screens and both personal journals',pages.every(p=>!p.errors.length));
+    await both(async p=>{
+      await game(p,'exit');await click(p,'[data-topact=friends]');await click(p,'#sheet [data-friend=pilot0]');
+      await select(p,'#sheet [data-friend=inviteLive]');
+    });
   } catch(error) {
     for(const p of pages)console.error('Local game view',await p.ev("[document.querySelector('.ak')?.innerText,document.querySelector('.friends')?.innerText,Cloud.status().phase]").catch(()=>null),p.errors.slice(0,1));
     throw error;
