@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v38';   // keep in step with VERSION in sw.js
+  var BUILD = 'v39';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
   var ANNOUNCEMENT = 'v38';
 

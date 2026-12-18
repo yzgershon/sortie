@@ -1,5 +1,5 @@
 {
-  "version": "sortie-v38",
+  "version": "sortie-v39",
   "files": {
     "./arcade/OFL.txt": "46a250495a963b0b84f2736c0185d0e3af8df9d23427bd425b92a8ece020283c",
     "./arcade/airframes.js": "705c3d1917dcd0df247122e0364e72edbdc55d06fb9c48087b27a942f259d771",
@@ -19,7 +19,7 @@
     "./assets/sortie-journal.jpg": "0914bca676db71a24b96395369858e2e1c931aa7ab1c103d9c7966914b8ee642",
     "./assets/sortie-raam.jpg": "5b64aae4e914ca6d07995a68c07ac95a54c05a5a7680d07e2e7f3e2b7bfb267f",
     "./assets/sortie-sufa.jpg": "d659be78c0e7e13951d904e59c4c491c9b09adbeb7bf60de8b47c865c78d9308",
-    "./css/app.css": "1679bcae302423af2460318a4bbae19c76df36d734550ca8fc571fec850bbede",
+    "./css/app.css": "eea61fbbce6364c5a6c2624b4f07c104c033a1b83dd34d538814237dccd25158",
     "./css/features.css": "832aa28f3df094c15675a188fee24bb5914dcf90f8a5ffbc74d0a131387b6b75",
     "./css/notebook-import.css": "723fbf13fd507368950de96743282428f038c9875579b6822a27ecb76ba6560c",
     "./icons/apple-touch-icon.png": "e0eaca0eeca1b37a286117098796d3a20d81877a43dba2a0606f39b5131bce11",
@@ -29,7 +29,7 @@
     "./icons/notification-badge.png": "04aa1047fdf9187b8bbeb870877eba9bac8c2beb05b6aa46727c70d3a0ab4dc4",
     "./index.html": "007a72fe439c6286e6fd1f2b7e1dc6499873b52c3f993bf222054d320692f095",
     "./js/account-sync.js": "2ea3c8433356e23ba298ce9f6f8906efe8d012b88b9249264d2db9f00ab1419b",
-    "./js/app.js": "c6daa0f7d99c7b49b60f48cd9fbd7d572f52a931133bbbb925968e7b135ab006",
+    "./js/app.js": "d7fd869cda900673cd68ba547b164771dc3be8133f73a26dbe927adc3a674273",
     "./js/arena.js": "6efe5bd396a6f35b6a17644a5aff9a046db1eb8cce42ae5a43b716f088f9c659",
     "./js/auth-config.js": "98f6f824b6cf7697a90d9f3a6e402f56b6b02eeace3468b3ad1498518adc5965",
     "./js/auth.js": "02a59e0521d16bc98d6db582a793f1d79f0047305e209c949d88b126058dac63",

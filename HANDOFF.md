@@ -2,6 +2,10 @@
 
 Updated 2026-12-18. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v39 · Entry screen adjustment · December 18
+
+v38 reached both production sites at `7c40577`. The follow-up changes the position of the decorative radar on Google sign-in, course and PIN panels. On narrow screens the radar had made the panel wider than the viewport. The content marker stays on v38, so the notice is offered once even across this maintenance update. The app and service worker use the new v39 cache. No server or rules update is needed. Exercise `node tests/notebook-upgrade.cjs --v38` as well as the direct v36 upgrade.
+
 ## v38 · Shahak, Friends and release notes · December 18
 
 This release covers both sites, an additive Firestore rules update, and the dedicated `sortie-shahak` Worker. The prior v36 publication boundary remains in the historical section below. No changes to membership, existing journal paths, instructor access, notebook processing, or reminder configuration are needed.

@@ -1,10 +1,16 @@
+# v39 maintenance checks
+
+- [x] Keep the v38 announcement marker. The sole visual change is the decorative radar behind the three entry screens.
+- [x] Verify the actual panel's scroll width with enlarged Hebrew text. Test Google sign-in, course selection and the PIN gate.
+- [x] A direct upgrade from v36 offers the notice, while upgrading a device that dismissed it in v38 does not repeat it. Both paths retain edits, the personal journal and offline play.
+
 # v38 release checks
 
 - [x] Release scope includes both sites, the optional Hebrew update notice since v31, Friends, challenges, solo and shared-keyboard play, and authenticated live duels.
 - [x] Separate game service with signed short-lived admissions. The notebook and reminder Worker, membership and existing journal permissions are unchanged.
 - [x] 44 app suites, 23 upgrade preservation checks from v36, 299 emulator checks, 37 game runtime checks and 12 simultaneous local matches with 24 simulated players. No physical phone or real cadet account is required by these tests.
 - [x] 62 pinned assets plus the manifest and service worker in Hosting. No synthetic profile, private data, test server or operator credential in the staged app.
-- [ ] After deployment verify the public build commit, all file hashes on both hosts, Google handoff, offline reopening and game availability from each origin. Record results separately from the release commit.
+- [x] GitHub Pages built `7c40577`. Both sites matched all 64 release files, reached Google from clean browsers, re-opened offline with 63 cached entries and reached the live game service.
 
 # v35 release checks
 

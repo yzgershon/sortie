@@ -17,8 +17,8 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
     source(file, data) {
       const name = path.relative(root, file).replace(/\\/g, '/');
       if (mode === 'old' && old[name]) return old[name];
-      if (mode === 'preview' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v38-preview'");
-      if (mode === 'patch' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v39'");
+      if (mode === 'preview' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v39-preview'");
+      if (mode === 'patch' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v40'");
       return data;
     },
     respond(req, res, p) {

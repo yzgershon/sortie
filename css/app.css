@@ -1289,7 +1289,9 @@ body[data-route="brief"] .toaster, body[data-route="debrief"] .toaster, body[dat
 .lock::before, .lock::after { content: ""; position: fixed; inset-inline: 0; height: 12px; border-block: 2px solid var(--iaf); opacity: .45; pointer-events: none; }
 .lock::before { top: calc(env(safe-area-inset-top) + 26px); }
 .lock::after { bottom: calc(env(safe-area-inset-bottom) + 26px); }
-.mscope { position: absolute; left: 50%; top: 50%; width: min(125vw, 640px); aspect-ratio: 1; transform: translate(-50%, -50%);
+/* The decorative sweep is wider than a phone. Keep it out of the
+   sign-in, course picker and PIN panels' scrollable content. */
+.mscope { position: fixed; left: 50%; top: 50%; width: min(125vw, 640px); aspect-ratio: 1; transform: translate(-50%, -50%);
   color: var(--cyan); opacity: .3; pointer-events: none; z-index: 0; }
 .mscope .mchart__ring { opacity: .6; }
 .mscope__sweep { transform-origin: 200px 200px; animation: sweep 7s linear infinite; }

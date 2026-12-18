@@ -59,11 +59,15 @@ function contrast(a,b){
  await b.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await b.until('document.documentElement.dataset.theme==="dark"');pass('automatic theme follows device appearance changes');
  await b.click('[data-theme-set=calm]');await b.click('#skipContent');await check('skip link focuses content without navigating','document.activeElement.id==="view"&&document.body.dataset.route==="settings"');
  await b.send('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true});await b.ev('document.documentElement.style.fontSize="24px"');
+ const fitsGate=id=>`(()=>{const gate=document.querySelector('#${id}');
+   gate.scrollLeft=-100;
+   return !gate.hidden && gate.scrollLeft===0 && gate.scrollWidth<=gate.clientWidth &&
+     document.documentElement.scrollWidth<=innerWidth;})()`;
  await b.click('[data-act=pin-set]');await b.until('!document.querySelector("#lockScreen").hidden');
- await check('PIN screen fits narrow enlarged-text viewport','document.documentElement.scrollWidth<=innerWidth');await b.shot('frontend-calm-pin');await b.click('[data-key=cancel]');
+ await check('PIN screen fits narrow enlarged-text viewport',fitsGate('lockScreen'));await b.shot('frontend-calm-pin');await b.click('[data-key=cancel]');
  await b.ev('Store.set("course",null);window.beforeReload=1');await b.send('Page.reload');await b.until('typeof beforeReload==="undefined"&&!!document.querySelector("[data-coursego]")');await b.ev('document.documentElement.style.fontSize="24px"');
- await check('course picker fits narrow enlarged-text viewport','document.documentElement.scrollWidth<=innerWidth');await b.shot('frontend-calm-course-picker');await b.click('[data-coursego]');await b.until('!document.querySelector("#app").hidden');
+ await check('course picker fits narrow enlarged-text viewport',fitsGate('coursePicker'));await b.shot('frontend-calm-course-picker');await b.click('[data-coursego]');await b.until('!document.querySelector("#app").hidden');
  gateEnabled=true;await b.ev('window.beforeReload=1');await b.send('Page.reload');await b.until('typeof beforeReload==="undefined"&&!document.querySelector("#authGate").hidden');await b.ev('document.documentElement.style.fontSize="24px"');
- await check('sign-in gate fits narrow enlarged-text viewport and keeps app hidden','document.documentElement.scrollWidth<=innerWidth&&document.querySelector("#app").hidden');await b.shot('frontend-calm-auth');
+ await check('sign-in gate fits narrow enlarged-text viewport and keeps app hidden',fitsGate('authGate')+'&&document.querySelector("#app").hidden');await b.shot('frontend-calm-auth');
  await check('no uncaught runtime errors','true',b.errors.length===0);console.log(checks+' frontend checks passed');b.close();
 })().catch(e=>{console.error(e);if(b){console.error(b.errors);b.close();}process.exitCode=1});
