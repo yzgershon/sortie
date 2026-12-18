@@ -48,7 +48,7 @@
 }
 
 /* --- לילה: NexBank night, glass over deep navy ---------------------------- */
-[data-theme="dark"] {
+[data-theme="dark"], [data-theme="black"] {
   color-scheme: dark;
   --bg:        #0A1628;
   --bg-2:      #0F1D32;
@@ -99,6 +99,23 @@
   --lift:      0 24px 48px -20px rgba(0,0,0,.85);
   --art-filter: saturate(.65) brightness(.95);
 }
+
+/* Keep the original night palette available alongside an unlit background. */
+[data-theme="black"] {
+  --bg: #000000; --bg-2: #060607; --face: #101012; --face-solid: #101012;
+  --face-2: #1b1b1e; --face-3: #242427; --bezel: rgba(10,10,12,.96);
+  --fg: #f4f4f5; --fg-mid: #b5b5bc; --fg-dim: #96969e;
+  --rule: #252528; --rule-2: #38383c;
+  --cyan: #8dbbff; --cyan-dim: #162235; --cyan-line: #375987;
+  --lit: #2457ab; --lit-grad: linear-gradient(135deg,#1c478c,#2357ad);
+  --card-grad: linear-gradient(130deg,#141922,#101010 80%);
+  --glow-a: transparent; --glow-b: transparent; --glow-c: transparent;
+  --card-shadow: inset 0 0 0 1px var(--rule); --lit-glow: 0 0 transparent;
+  --scrim: rgba(0,0,0,.82); --art-filter: grayscale(.75) brightness(.52);
+}
+[data-theme="black"] .flightcard__glint, [data-theme="black"] .flightcard::after,
+[data-theme="black"] .tab--primary .tab__ic::before { display:none; }
+[data-theme="black"] .week-card { background: var(--face); }
 
 /* --- לילה שקט: charcoal and sage, no glow -------------------------------- */
 [data-theme="calm"] {
@@ -533,6 +550,16 @@ input[type="date"].input { min-width: 0; }
 
 .pilot-avatar { position: relative; flex: none; display: grid; place-items: center; width: 54px; height: 54px; margin: 6px;
   border-radius: 50%; background: var(--card-grad); color: var(--card-fg); box-shadow: var(--card-shadow); }
+.pilot-photo { width:100%; height:100%; object-fit:cover; border-radius:50%; display:block; }
+.profile-image { display:flex; align-items:center; gap:16px; }
+.profile-image__face { flex:none; width:84px; height:84px; border-radius:50%; background:var(--face-2); display:grid; place-items:center; border:1px solid var(--rule-2); overflow:hidden; color:var(--cyan); }
+.profile-image__face svg { width:36px; height:36px; }
+.profile-image__actions { flex:1; min-width:0; }
+.profile-image__actions .btn { font-size:var(--t-13); min-height:44px; padding-inline:9px; white-space:normal; }
+.profile-image__actions [data-remove-photo] { color:var(--red); }
+.profile-crop { width:min(240px,100%,38dvh); aspect-ratio:1; border-radius:50%; margin:12px auto; display:block; touch-action:none; cursor:move; border:2px solid var(--cyan); }
+.profile-zoom { display:flex; gap:12px; align-items:center; font-size:var(--t-13); }
+.profile-zoom input { flex:1; min-width:0; accent-color:var(--cyan); height:44px; }
 .pilot-avatar__i { font: 700 1.375rem/1 var(--font-display); }
 .pilot-avatar__badge { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
 .pilot-avatar__ring { position: absolute; inset: -6px; border-radius: 50%; border: 1.5px dashed var(--cyan-line); animation: spin 16s linear infinite; }
@@ -1147,14 +1174,14 @@ svg.item__ic { padding: 8px; }
 .setting-value[data-reminder-state="on"] { background: var(--green-dim); color: var(--green); }
 .setting-value[data-reminder-state="error"] { background: var(--amber-dim); color: var(--amber); }
 .settings-page > section > .group { container-type: inline-size; }
-.theme-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; padding: 8px; }
+.theme-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; padding: 7px; }
 .theme-choice {
   display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 60px; min-width: 0;
-  padding: 4px; border: 1px solid transparent; border-radius: var(--r-sm);
-  color: var(--fg-mid); font-size: var(--t-13); font-weight: 600; overflow-wrap: anywhere;
+  padding: 4px 2px; border: 1px solid transparent; border-radius: var(--r-sm);
+  color: var(--fg-mid); font-size: var(--t-10); font-weight: 600; overflow-wrap: anywhere;
 }
-@container (max-width: 17.5rem) {
-  .theme-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+@container (max-width: 19.5rem) {
+  .theme-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .hours-card .addrow { flex-direction: column; }
   .hours-card .addrow .input { flex: auto; }
 }

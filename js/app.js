@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v35';   // keep in step with VERSION in sw.js
+  var BUILD = 'v36';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
   var ANNOUNCEMENT = 'v31';
 
@@ -209,7 +209,7 @@
   function applyTheme() {
     var p = Store.settings().theme, m = p;
     if (p === 'auto') m = global.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-    if (['dark', 'calm', 'light'].indexOf(m) === -1) m = 'dark';
+    if (['dark', 'calm', 'light', 'black'].indexOf(m) === -1) m = 'dark';
     document.documentElement.setAttribute('data-theme', m);
     // Respect saved motion preferences from earlier versions. New installs follow the phone.
     document.documentElement.setAttribute('data-motion', Store.settings().motion || 'auto');
@@ -672,7 +672,7 @@
           (pilot.callsign ? '<b dir="auto">' + esc(pilot.callsign) + '</b>' : '') + '</div></div>' +
         '<a class="pilot-avatar" href="#/profile" aria-label="' + esc(T.myProfile) + '">' +
           '<span class="pilot-avatar__ring" aria-hidden="true"></span>' +
-          (initial ? '<span class="pilot-avatar__i" aria-hidden="true">' + esc(initial) + '</span>' : '<span class="pilot-avatar__badge" aria-hidden="true">' + BADGE + '</span>') +
+          (Store.validPhoto(pilot.photo) ? '<img class="pilot-photo" alt="" src="' + esc(pilot.photo) + '">' : initial ? '<span class="pilot-avatar__i" aria-hidden="true">' + esc(initial) + '</span>' : '<span class="pilot-avatar__badge" aria-hidden="true">' + BADGE + '</span>') +
         '</a>' +
       '</div>' +
       (shown('focus')
@@ -2971,10 +2971,10 @@
 
     // Use the real palette tokens so previews track any future theme changes.
     function palette(theme) {
-      return '<span data-theme="' + theme + '">' + icon({dark:'moon', calm:'leaf', light:'sun'}[theme]) + '</span>';
+      return '<span data-theme="' + theme + '">' + icon({dark:'moon', black:'contrast', calm:'leaf', light:'sun'}[theme]) + '</span>';
     }
     var themes = '<div class="theme-grid" role="group" aria-label="' + esc(T.appearance) + '">' +
-      [['dark', T.themeDark, T.themeDarkHint], ['calm', T.themeCalm, T.themeCalmHint],
+      [['dark', T.themeDark, T.themeDarkHint], ['black', T.themeBlack, T.themeBlackHint], ['calm', T.themeCalm, T.themeCalmHint],
        ['light', T.themeLight, T.themeLightHint], ['auto', T.themeAuto, T.themeAutoHint]].map(function (t) {
         var preview = t[0] === 'auto' ? palette('dark') + palette('light') : palette(t[0]);
         return '<button class="theme-choice" data-theme-set="' + t[0] + '" aria-pressed="' + (s.theme === t[0]) +

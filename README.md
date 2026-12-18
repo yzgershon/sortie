@@ -2,6 +2,10 @@
 
 Hebrew, right-to-left flight briefing and debriefing PWA for two training courses: ראשוני and מתקדם. Plain HTML, CSS and JavaScript, with on-device storage. Works in Android Chrome and iOS Safari; it can be installed to the home screen.
 
+## v36 Camera and profile
+
+In צילום תדריך, tap the page to refocus when supported. The shutter prefers a high-resolution still. Use מצלמת המכשיר for the phone's own camera controls. The reader keeps its existing 2400 px long-edge limit. Open your profile to choose, crop or remove a photo. The small JPEG is part of your personal settings and backups. Select שחור under Appearance for a black background.
+
 ## v35 Weekly summary
 
 Open **סיכום שבוע** from Home or the flight log. The arrows step through Sunday–Saturday weeks. Tap the dates to choose a course, a custom period or individual debriefs. Tap a day with a flight to open its entries. For a week in progress, the comparison uses the same weekdays of the prior week. Manually chosen flights and custom periods keep their own scope.

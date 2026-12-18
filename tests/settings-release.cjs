@@ -37,15 +37,15 @@ const released=(file,data)=>path.relative(root,file).replace(/\\/g,'/')==='js/ap
    document.querySelector('.theme-grid').offsetHeight<=90,
    document.querySelectorAll('#view [data-theme-set]').length,
    document.querySelectorAll('#view [data-motion-set],#view [data-switch=haptics],#view [data-act=notebook],#view [data-act=progress]').length
- ]`),[0,true,true,4,0]);
+ ]`),[0,true,true,5,0]);
  ok('preview colors reflect each real theme and Automatic combines night and day',await b.ev(`(()=>{
    const colors=el=>['--bg','--cyan'].map(t=>getComputedStyle(el).getPropertyValue(t).trim()).join('/');
    const options=[...document.querySelectorAll('[data-theme-set]')];
    const samples=options.map(el=>[...el.querySelectorAll('.theme-swatch [data-theme]')].map(colors));
-   const distinct=new Set(samples.slice(0,3).flat()).size===3;
-   const match=options.slice(0,3).every((el,i)=>{el.click();return samples[i][0]===colors(document.documentElement)});
+   const distinct=new Set(samples.slice(0,4).flat()).size===4;
+   const match=options.slice(0,4).every((el,i)=>{el.click();return samples[i][0]===colors(document.documentElement)});
    options[0].click();
-   return distinct&&match&&samples[3].join()===samples[0].concat(samples[2]).join();
+   return distinct&&match&&samples[4].join()===samples[0].concat(samples[3]).join();
  })()`),true);
  await b.click('#flightHours summary');
  ok('settings show the logged total',await b.ev("document.querySelector('#hoursTotal').value"),'1.5');

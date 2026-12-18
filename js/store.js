@@ -350,6 +350,9 @@
   function appliesToCourse(q, id) {
     return q.role !== (id === 'mitkadem' ? 'solo' : 'selfGrade');
   }
+  function validPhoto(value) {
+    return typeof value === 'string' && value.length <= 120000 && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value);
+  }
   function validGrade(value) {
     return /^(?:[4-8](?:[.,]\d)?|9(?:[.,]0)?)$/.test(String(value).trim());
   }
@@ -757,7 +760,7 @@
     }
     if (data.preferences && data.preferences.pilotProfile != null) {
       var profile = data.preferences.pilotProfile;
-      if (typeof profile !== 'object' || Array.isArray(profile) || ['name', 'callsign', 'focus'].some(function (k) {
+      if (typeof profile !== 'object' || Array.isArray(profile) || (profile.photo != null && !validPhoto(profile.photo)) || ['name', 'callsign', 'focus'].some(function (k) {
         return profile[k] != null && typeof profile[k] !== 'string';
       })) throw failure('INVALID_BACKUP');
     }
@@ -919,7 +922,7 @@
       if (accountPrefs.indexOf(id) < 0) return false;
       if (v === null) return true;
       if (id === 'course') return global.Courses.resolve(v).id === v;
-      if (id === 'theme') return ['dark','light','auto','calm'].includes(v);
+      if (id === 'theme') return ['dark','light','auto','calm','black'].includes(v);
       if (id === 'pilotProfile') {
         inspectImport(JSON.stringify({ flights:[], preferences:{pilotProfile:v} }));
         return true;
@@ -1060,6 +1063,7 @@
         .sort(function (a, b) { return a.order - b.order; });
     },
     appliesToCourse: appliesToCourse,
+    validPhoto: validPhoto,
     validGrade: validGrade,
     gradeStats: gradeStats,
     stageQuestions: function (stage, all, recordCourse) {

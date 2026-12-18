@@ -36,7 +36,7 @@ function contrast(a,b){
  await b.click('[data-topact=sel]');await check('selection toolbar does not overlap bottom tabs','document.querySelector("#tabbar").hidden');await b.click('[data-topact=done]');
  const routes=[['home','#view'],['next','#nextFlight'],['scan','#cameraTab'],['brief','[data-save]'],['debrief/ui-5','[data-save]'],['log','#q'],['flight/ui-1','[data-copy]'],['trends','[data-tlf]'],['settings','[data-theme-set]'],['summary','[data-copydoc]'],['syllabus','#sq'],['notebook','#noteSearch'],['notebook/'+await b.ev('Workspace.all().notes[0].id'),'#noteBody'],['progress','[data-shareprogress]'],['feedback','#feedbackMessage'],['recovery','[data-fullbackup]'],['whatsnew','[data-understood]'],['profile','#pilotName']];
  await b.ev("sessionStorage.setItem('sortie:sel',JSON.stringify({'ui-1':true}));window.beforeReload=1");await b.send('Page.reload');await b.until('typeof beforeReload==="undefined"&&!!document.querySelector("#app:not([hidden])")');
- for(const theme of ['dark','light','calm']){
+ for(const theme of ['dark','light','black','calm']){
   await b.route('settings','[data-theme-set]');await b.click('[data-theme-set='+theme+']');
   const palette=await b.ev("(()=>{const c=getComputedStyle(document.documentElement);return Object.fromEntries(['--bg','--fg','--fg-mid','--fg-dim','--cyan'].map(k=>[k,c.getPropertyValue(k).trim()]));})()");
   for(const token of ['--fg','--fg-mid','--fg-dim','--cyan'])assert.ok(contrast(palette[token],palette['--bg'])>=4.5,theme+' text contrast '+token);pass(theme+' principal text tokens meet 4.5:1 against the page');

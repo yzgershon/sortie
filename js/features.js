@@ -7,22 +7,98 @@
   function date(ts) { return new Date(ts).toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: 'numeric' }); }
   function button(label, attr, ic, cls) { return '<button type="button" class="btn ' + (cls || '') + '" ' + attr + '>' + (ic ? icon(ic) : '') + esc(label) + '</button>'; }
   function input(label, id, value, type) { return '<label class="field"><span class="field__label"><b>' + esc(label) + '</b></span><input class="input" id="' + id + '" type="' + (type || 'text') + '" dir="auto" value="' + esc(value || '') + '"></label>'; }
+  // Only the square re-encoded thumbnail goes into the private profile.
+  function cropPortrait(file, ui, active, done) {
+    if (!file || file.size > 32 * 1024 * 1024 || !/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(file.type)) {
+      ui.toast(T.photoError, 'alert'); return;
+    }
+    var image = new Image(), url = URL.createObjectURL(file);
+    image.onerror = function () { URL.revokeObjectURL(url); if (active()) ui.toast(T.photoError, 'alert'); };
+    image.onload = function () {
+      URL.revokeObjectURL(url);
+      if (!active()) return;
+      var w = image.naturalWidth, h = image.naturalHeight;
+      if (!w || !h || w * h > 64000000) { ui.toast(T.photoError, 'alert'); return; }
+      var canvas, zoom = 1, x = w / 2, y = h / 2, side, drag;
+      function draw() {
+        side = Math.min(w,h) / zoom;
+        x = Math.max(side/2, Math.min(w - side/2, x));
+        y = Math.max(side/2, Math.min(h - side/2, y));
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0,0,320,320);
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(image,x-side/2,y-side/2,side,side,0,0,320,320);
+      }
+      ui.sheet({title:T.profileImage, text:T.photoCrop,
+        body:'<canvas width="320" height="320" class="profile-crop" tabindex="0" aria-label="' + esc(T.photoCrop) + '"></canvas>' +
+          '<label class="profile-zoom">' + esc(T.photoZoom) + '<input type="range" dir="ltr" min="1" max="3" step=".02" value="1"></label>',
+        onOpen:function (sheet) {
+          canvas = $('.profile-crop', sheet); draw();
+          $('.profile-zoom input', sheet).oninput = function () { zoom = Number(this.value); draw(); };
+          canvas.onpointerdown = function (e) {
+            drag = {id:e.pointerId,x:e.clientX,y:e.clientY}; canvas.setPointerCapture(e.pointerId);
+          };
+          canvas.onpointermove = function (e) {
+            if (!drag || drag.id !== e.pointerId) return;
+            x -= (e.clientX - drag.x) * side / canvas.clientWidth;
+            y -= (e.clientY - drag.y) * side / canvas.clientHeight;
+            drag.x = e.clientX; drag.y = e.clientY; draw();
+          };
+          canvas.onlostpointercapture = function () { drag = null; };
+          canvas.onkeydown = function (e) {
+            var delta = {ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+            if (!delta) return;
+            e.preventDefault(); x += side * delta[0] / 24; y += side * delta[1] / 24; draw();
+          };
+        },
+        actions:[{label:T.photoDone,cls:'btn--lit',run:function () {
+          if (!active()) return;
+          var data = canvas.toDataURL('image/jpeg', .88);
+          if (!Store.validPhoto(data)) data = canvas.toDataURL('image/jpeg', .72);
+          if (Store.validPhoto(data)) done(data); else ui.toast(T.photoError, 'alert');
+        }},{label:T.cancel}]
+      });
+    };
+    image.src = url;
+  }
   function profile(route, ui) {
     ui.topbar({ title: T.pilotProfile, back: true, backTo: 'settings' });
     var pilot = Store.settings().pilotProfile || {}, dirty = false, timer;
+    var photo = Store.validPhoto(pilot.photo) ? pilot.photo : '', run = 0;
     ui.view.innerHTML = '<section class="profile-editor stack-6"><header class="page-heading"><span class="page-heading__context">' + esc(Store.course().label) + '</span><h1>' + esc(T.pilotProfile) + '</h1><p>' + esc(T.pilotProfileSub) + '</p></header>' +
+      '<div class="panel"><div class="panel__body stack-4"><div class="profile-image"><div class="profile-image__face"></div>' +
+        '<div class="profile-image__actions"><input type="file" id="profileFile" hidden accept="image/*">' +
+        '<button type="button" class="btn btn--block" data-photo></button>' +
+        button(T.photoRemove,'data-remove-photo hidden','trash','btn--quiet btn--block') + '</div></div>' +
+        '<p class="field__hint">' + esc(T.photoPrivate) + '</p></div></div>' +
       '<div class="panel"><div class="panel__body stack-6">' + input(T.pilotName, 'pilotName', pilot.name) + input(T.pilotCallsign, 'pilotCallsign', pilot.callsign) +
       '<label class="field"><span class="field__label"><b>' + esc(T.pilotFocus) + '</b></span><textarea class="input ta" id="pilotFocus" rows="3" maxlength="240" dir="auto" placeholder="' + esc(T.pilotFocusPlaceholder) + '">' + esc(pilot.focus || '') + '</textarea></label></div></div>' +
       '<p class="field__hint">' + esc(T.pilotProfileHint) + '</p><p class="profile-status" id="profileState" role="status">' + esc(T.profileSaved) + '</p></section>';
     $('#pilotName').maxLength = 80; $('#pilotCallsign').maxLength = 32;
+    var file = $('#profileFile');
+    function paint() {
+      $('.profile-image__face').innerHTML = photo ? '<img class="pilot-photo" src="' + esc(photo) + '" alt="">' : icon('pilot');
+      $('[data-remove-photo]').hidden = !photo;
+      $('[data-photo]').innerHTML = icon('gallery') + esc(photo ? T.photoChange : T.photoPick);
+    }
+    function replacePhoto(value) { run++; photo = value; dirty = true; paint(); flush(); }
+    $('[data-photo]').onclick = function () { file.click(); };
+    $('[data-remove-photo]').onclick = function () { replacePhoto(''); };
+    file.onchange = function () {
+      var f = file.files[0], id = ++run; file.value = '';
+      if (f) cropPortrait(f, ui, function () { return file.isConnected && id === run; }, replacePhoto);
+    };
+    paint();
     function flush() {
       clearTimeout(timer); if (!dirty) return true;
-      var saved = Store.set('pilotProfile', { name: $('#pilotName').value.trim(), callsign: $('#pilotCallsign').value.trim(), focus: $('#pilotFocus').value.trim() });
+      var updated = { name: $('#pilotName').value.trim(), callsign: $('#pilotCallsign').value.trim(), focus: $('#pilotFocus').value.trim() };
+      if (photo) updated.photo = photo;
+      var saved = Store.set('pilotProfile', updated);
       $('#profileState').textContent = saved ? T.profileSaved : T.saveFailed;
       if (saved) dirty = false;
       return saved;
     }
-    $('.profile-editor').addEventListener('input', function () { dirty = true; $('#profileState').textContent = T.draftSaving; clearTimeout(timer); timer = setTimeout(flush, 400); });
+    $('.profile-editor').addEventListener('input', function (e) { if (e.target === file) return; dirty = true; $('#profileState').textContent = T.draftSaving; clearTimeout(timer); timer = setTimeout(flush, 400); });
     ui.setFlush(flush);
   }
   // Match the original text so a search excerpt keeps the writer's spelling.

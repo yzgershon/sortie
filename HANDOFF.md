@@ -2,6 +2,14 @@
 
 Updated 2026-12-17. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v36 camera, profile and black theme, December 17
+
+User approved publishing only camera, profile photo and theme to both sites. Friends stays local and separate. Do not deploy any Firestore rules, backend, roster or credential changes for v36.
+
+- ImageCapture stills with a bounded fallback, continuous or point focus when offered and a direct device camera button. Upload limits are unchanged. Hardware quality and focus still need a real phone.
+- Profile saves a small JPEG crop in the existing private account preferences, also included in personal backups. No profile photo goes into instructor data or shared reports. Black is a fifth appearance alongside auto, light, night and calm.
+- Local checks in dev/v36-full.log, dev/v36-frontend.log and dev/v36-upgrade.log. The original frontend run expected Calm after ending on Black. The corrected order leaves Calm selected for the existing share test. Use dev/domain/{live,browser,offline}-v36.cjs to verify both hosts from v36 source. Only the staged 48 shell assets go to Hosting.
+
 ## v35 weekly reports and publication, December 17
 
 The user authorized publication of the complete v35 update to both sites. This supersedes the previous preview-only status. The candidate combines the camera, Home, countdown, Settings and icon commits with weekly reports. The backend, membership, push schedules, announcement acknowledgment and stored record formats stay unchanged. The report uses local saved debriefs and never submits them to a reader.

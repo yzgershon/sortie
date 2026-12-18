@@ -128,9 +128,13 @@
   background: var(--ink); border: 1px solid; padding: 9px; border-radius: 50%; transform: rotate(9deg);
 }
 .capture__live { position: absolute; top: 9%; right: 10%; left: 10%; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
-.capture__live > span, .capture__guide, .capture__live .iconbtn { border-radius: 99px; background: #071326d9; color: #fff; font-size: var(--t-10); font-weight: 500; padding: 6px 12px; }
-.capture__live > span { display: inline-flex; align-items: center; gap: 7px; }
-.capture__live > span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #65e6ae; }
+.capture__live [data-device-camera], .capture__guide, .capture__live .iconbtn { border-radius: 99px; background: #071326d9; color: #fff; font-size: var(--t-10); font-weight: 500; padding: 6px 12px; }
+.capture__live [data-device-camera] { pointer-events:auto; display:inline-flex; align-items:center; gap:6px; min-height:44px; }
+.capture__live [data-device-camera] svg { width:16px; height:16px; }
+.capture[data-mode=live] .capture__finder { cursor:crosshair; touch-action:manipulation; }
+.capture__focus { width:56px; height:56px; position:absolute; transform:translate(-50%,-50%); border:2px solid #ffda66; border-radius:12px; box-shadow:0 0 3px #0009; pointer-events:none; }
+.capture[aria-busy] .capture__shutter::before { transform:scale(.77); }
+[data-theme="black"] .capture { --beam:#95beff; --ink:#131519; }
 .capture__live .iconbtn { pointer-events: auto; padding: 0; }
 .capture__live .iconbtn[aria-pressed=true] { color: #ffd984; }
 .capture__guide { position: absolute; bottom: 9%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%; text-align: center; pointer-events: none; }

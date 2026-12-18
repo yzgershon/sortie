@@ -14,23 +14,31 @@
   // Capture the whole frame at the same size limit as gallery photos, with
   // a single JPEG encoding and no camera, GPS or EXIF metadata.
   function encode(source, width, height) {
+    if (!width || !height) throw Error('INVALID_IMAGE');
     var scale = Math.min(1, 2400 / Math.max(width, height));
     var canvas = document.createElement('canvas');
     canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
     var ctx = canvas.getContext('2d');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-    var data = canvas.toDataURL('image/jpeg', .88);
+    // Preserve pencil strokes while staying within the reader's byte budget.
+    var data;
+    [.95, .91, .86, .79, .7].some(function (quality) {
+      data = canvas.toDataURL('image/jpeg', quality);
+      return data.length <= 4500000;
+    });
     canvas.width = canvas.height = 0;
     if (data.length > 4500000 || !data.startsWith('data:image/jpeg;base64,')) throw Error('INVALID_IMAGE');
     return data;
   }
-  async function prepare(file) {
+  async function prepare(file, minEdge) {
     if (!file || file.size > 20 * 1024 * 1024 || !/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type)) throw Error('INVALID_IMAGE');
     var url = URL.createObjectURL(file), img = new Image(), decodeTimer;
     try {
       await new Promise(function (resolve, reject) { decodeTimer = setTimeout(function () { reject(Error('INVALID_IMAGE')); }, 15000); img.onload = resolve; img.onerror = function () { reject(Error('INVALID_IMAGE')); }; img.src = url; });
       if (!img.naturalWidth || img.naturalWidth * img.naturalHeight > 60000000) throw Error('INVALID_IMAGE');
+      if (minEdge && Math.max(img.naturalWidth, img.naturalHeight) < minEdge) throw Error('SMALL_STILL');
       return encode(img, img.naturalWidth, img.naturalHeight);
     } finally { clearTimeout(decodeTimer); URL.revokeObjectURL(url); }
   }
@@ -328,7 +336,7 @@
     };
     if (tab) {
       camera = NotebookCamera.mount($('.capture'), {
-        gallery: $('#scanFile'), encode: encode, choose: choose,
+        gallery: $('#scanFile'), encode: encode, prepare: prepare, choose: choose,
         capture: function (frame) { choose(null, frame); },
         paste: function () {
           phase('paste'); say(''); $('#scanText').focus();
