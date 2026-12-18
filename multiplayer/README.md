@@ -1,14 +1,20 @@
 # שחק · SHAHAK
 
-SHAHAK is an original browser arcade game. The three jet models, desert coast, gates, cockpit, insignia and sound effects are made in code. Flight handling is fictional. Rubik is packaged under the license in `arcade/OFL.txt`.
+SHAHAK is an original browser arcade game. The seven flyable aircraft, desert coast, gates, cockpit, insignia and sound effects are made in code. Flight handling is fictional. Rubik is packaged under the license in `arcade/OFL.txt`.
 
 ## Play in Sortie
 
 Tap the jet on Home to fly solo. A desktop window of at least 940 × 580 also offers **שניים על מקלדת אחת**. Both sides can choose an aircraft and press **מוכן לקרב**. The keyboard button shows the controls. The close button returns to solo selection. Neither mode needs a network connection once the app and its assets are installed and offline access is available.
 
-Shahak opens in landscape on phones even when rotation is locked. Use the circular arrow in the hangar to flip sides. The game remembers the chosen side on this device. **תפריט → הגדרות טיסה** switches sides when rotated, adjusts touch sensitivity and sets the starting camera, lighting, audio and tips. Use the phone icon for portrait until Shahak closes. Native landscape always takes over when the browser rotates.
+Shahak shows a short, skippable Hebrew rotation cue and opens in landscape on phones even when rotation is locked. Use the circular arrow in the hangar to flip sides. The game remembers the chosen side on this device. **תפריט → הגדרות טיסה** switches sides when rotated, adjusts touch sensitivity and sets the starting camera, lighting, audio and tips. Use the phone icon for portrait until Shahak closes. Native landscape always takes over when the browser rotates.
 
-Tap **אתגר חבר** in the hangar, on pause or after a solo round. The indicator marks incoming invitations. Choose a pilot to offer a live duel or start a separate 24-hour score challenge. A solo score is never sent. The return arrow steps back through the picker and the close button returns to the previous screen, including a paused solo flight. Online matches keep running while their menu is open. Use **תפריט** or M for controls and **השיאים שלי** for the six local records.
+Tap **משחק אונליין** on the flight deck or **אתגר חבר** on pause or after a solo round. The indicator marks incoming invitations. Choose a pilot to offer a live duel or start a separate 24-hour score challenge. A solo score is never sent. The return arrow steps back through the picker and the close button returns to the previous screen, including a paused solo flight. Online matches keep running while their menu is open. Use **תפריט** or M for controls and **השיאים שלי** for the six local records.
+
+**משחק מהיר** is a local first-to-ten free-for-all with five computer pilots and a live standings table. **דו־קרב מול המחשב** is first to three against one bot. **מסלול שערים** is a timed course. The separate 24-hour friend score challenge retains its fixed score rules.
+
+The journal and the game show one progression from Bronze I through Grandmaster III. Existing logged flight time contributes 60 XP per hour, rounded to tenths of an hour, plus 25 per brief. Journal adjustments update that component. Game activity adds XP once per completed round, excluding disconnects, forfeits and two-player shared keyboards. Private per-installation counters merge by maximum within an account. Friends see the division on the shared card. Game XP is self-reported for cosmetic rewards and is unsuitable for competitive verification.
+
+Open **האנגר** to preview and equip aircraft and paint schemes. The F-15I and F-16I are available immediately. Higher ranks unlock five additional airframes and four additional paint schemes. Flight handling is identical across choices. The loadout is a local preference. Each live pilot sends a bounded visual selection alongside a compatible base slot.
 
 Solo flight starts at **קרבי**. Choose **אימון** for the original handling and existing high scores, or **עילית** for the tightest course and quickest rivals. Each mode and difficulty has its own device record. Friend challenges keep fixed rules, including challenges created by older builds.
 
@@ -18,7 +24,7 @@ Solo flight starts at **קרבי**. Choose **אימון** for the original handl
 
 To play from two different devices, tap the person-plus button on Home. Each player gets an editable callsign independent of their personal profile. Tap **שיתוף הזמנה לחברות** to create a single-use link and open the system share sheet on supported devices. If the picker is unavailable, canceled or needs a fresh tap after a slow connection, share or copy the prepared link. Send it directly to another enrolled pilot. The first eligible account to accept joins the sender. The link expires after 24 hours and can be revoked. Either pilot can end a friendship.
 
-To play together now, open a friend's card and tap **הזמנה לדו־קרב חי**. The recipient has one minute to open Friends and accept. Keep the app open. A badge indicates an incoming challenge, and nothing starts until both sides agree. Alternatively, fly a challenge, submit a score, and give the other pilot up to 24 hours to reply.
+Tap a friend's name in **משחק אונליין** to invite that pilot directly. The recipient can accept or decline the named in-app alert for one minute. Keep Sortie open. **שיתוף קישור למשחק** creates a separate 24-hour single-use game invitation. Its confirmation establishes the friendship and starts the live handoff in one transaction. Keep the link screen open to join automatically. Both pilots must still signal readiness. Alternatively, fly a challenge, submit a score, and give the other pilot up to 24 hours to reply.
 
 ## Local development preview
 
@@ -47,7 +53,7 @@ The two independent windows share a room. Each split screen has its own room. Na
 | Boost / brake | E / Q | ] / [ | W / S |
 | Cockpit | V | Slash | V |
 
-Touch controls are also available. Drag on the left to steer. The large red button fires the cannon. Hold the missile button and release on green. The star-shaped flare button and roll button can break an incoming lock. Opening the keyboard guide drops held controls for both pilots without firing a missile. The match clock keeps running.
+Drag on the left to steer and hold the double chevrons on the right to boost. Releasing them stops boost. An amber pointer and a callsign show where incoming fire originates. A red warning shows the nearest threat by time to impact, with its clock bearing, range, and an approximate impact time. Turns, packet timing and changes in speed affect the estimate. The large red button fires the cannon. Hold the missile button and release on green. The star-shaped flare button and roll button can break an incoming lock. Opening the keyboard guide drops held controls for both pilots without firing a missile. The match clock keeps running.
 
 For a presentation, use full screen or a window wider than 664 CSS pixels. Live play asks the browser to avoid WebGL drivers with a major performance caveat. If the driver is too slow, Canvas draws the same models with a smaller set of effects. Persistent stalls first reduce scene resolution, then switch to Canvas without replacing the controls, the score or the HUD. The browser can keep a held control active briefly between rendered frames. After 350 ms with no control messages the server neutralizes that seat.
 
@@ -88,4 +94,4 @@ An accepted session lasts up to eight minutes. Both sides have to connect within
 - `node tests/arcade-offline.cjs` opens both portable games with Chrome offline. Both this and the shared-screen test also accept `$env:SHAHAK_WEBGL='1'` to enable GPU acceleration.
 - `node tests/duel-shared.cjs` verifies two seats and both sets of controls inside the installed offline app.
 - `node tests/shahak-runtime.cjs` runs workerd with mocked provider responses. `node tests/shahak-load.cjs` runs 24 simulated clients for 90 seconds through 12 independent local rooms, then checks results and rematches. The runtime tests require the Worker's dependencies and x64 Node on Windows ARM.
-- `node tools/test.cjs`, `node tests/notebook-upgrade.cjs --v40` and `node tools/test-cloud-emulators.cjs --duels` cover app regressions, local data preservation and the Firebase emulator. Run the three commands sequentially.
+- `node tools/test.cjs`, `node tests/notebook-upgrade.cjs --v42` and `node tools/test-cloud-emulators.cjs --duels` cover app regressions, local data preservation and the Firebase emulator. Run the three commands sequentially.

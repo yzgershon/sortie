@@ -8,7 +8,7 @@
   const {cos,sin,sqrt,abs,min,max}=Math;
   const models=[];
   function model(i,small=false){
-    const key=i+(small?4:0);
+    const key=i+(small?root.WingModels.frames.length:0);
     return models[key]||(models[key]=root.WingModels.build(i,small));
   }
   function project(c,p){
@@ -23,19 +23,30 @@
     const shake=(o.calm?0:s.rumble)*min(w,h)*.009;
     if(isMenu) {
       const drift=o.calm?0:sin(t*.23), z=o.calm?0:1300*sin(t*.022-.98);
-      const p=[-376,687,1540+z*.38];
+      const p=[1140,578,2270+z*.24];
       // Fly alongside, just ahead of the port wing. Slide the aircraft when
       // the screen is wide, leaving a separate column for the menu.
       const wide=w>1.16*h;
-      cy=wide?h*.49:h*(h<546?.293:h<655?.352:.391);
-      cx=wide?w*(h<541?.258:.305):w*.5;
+      cy=wide?h*.493:h*(h<546?.255:h<655?.291:.307);
+      cx=wide?w*.304:w*.5;
       f=max(w,h)*.94;
-      const a=2.36+drift*.13+(o.orbit||0);
-      const jetAxes=basis(.01,.14,-.52+drift*.125);
-      axes=basis(a,-.175-.031*drift,-.109);
-      const distance=f*20/(wide?min(w*(h<541?.424:.537),h*1.05):min(w*.91,h*(h<546?.469:.661)));
-      eye=add(p,axes[2],-distance);
-      items.push({id:o.id,p,axes:jetAxes,scale:1,jet:u,hero:true});
+      const a=3.80+drift*.083+(o.orbit||0);
+      const jetAxes=basis(1.38,.16,-.45+drift*.104);
+      axes=basis(a,-.107-.014*drift,-.06);
+      const distance=f*(o.id===4?16.5:o.id===1||o.id===5||o.id===7?17.5:19.5)/(wide?min(w*.55,h*1.23):min(w*.91,h*(h<546?.355:.419)));
+      // Fit the silhouette through a full drag, including the long nose
+      // and tip rails. Perspective makes the forward half much larger.
+      const spec=root.WingModels.frames[o.id];
+      let fitted=distance;
+      for(const side of [-1,1])for(const [x,y,z] of [[0,0,o.id===4?7.35:o.id===1?9.5:10.75],[spec.span,.15,spec.wing-.8],[1.75,4.55,spec.tail],[3.9,0,spec.tail]]){
+        const d=local([0,0,0],jetAxes,side*x,y,z);
+        const dx=dot(d,axes[0]),dy=-dot(d,axes[1]),dz=dot(d,axes[2]);
+        const limitX=wide?(dx<0?cx-w*.034:w*.548-cx):w*.435;
+        const limitY=wide?h*.307:h*.198;
+        fitted=max(fitted,abs(dx)*f/limitX-dz,abs(dy)*f/limitY-dz);
+      }
+      eye=add(p,axes[2],-fitted);
+      items.push({id:o.id,paint:o.paint||0,p,axes:jetAxes,scale:1,jet:u,hero:true});
     } else {
       f=h*(.53+.31*scale)*o.zoom;
       cy=h*(o.cockpit?.46:tall?.40:.435);
@@ -46,13 +57,13 @@
       axes=basis(yaw,pitch,bank);
       const fit=clamp(14*f/(w*(tall?.47:.28)),31,67);
       eye=o.cockpit?local(u.p,actual,0,1.5,3.7):local(u.p,axes,0,fit*(tall&&h<610?.206:.228),-fit);
-      if(!o.cockpit&&!u.respawn)items.push({id:o.id,p:u.p,axes:actual,scale:1,jet:u});
+      if(!o.cockpit&&!u.respawn)items.push({id:o.id,paint:o.paint||0,p:u.p,axes:actual,scale:1,jet:u});
       for(const jet of s.enemies) if(!jet.respawn){
         const d=S.length(sub(jet.p,eye));
-        items.push({id:jet.plane??3,small:d>265,p:jet.p,axes:jet.spin?basis(jet.yaw,jet.pitch,S.rollAngle(jet)):S.axesOf(jet),jet,scale:clamp(d/278,1,3.8)});
+        items.push({id:jet.plane??3,paint:jet.paint||0,small:d>265,p:jet.p,axes:jet.spin?basis(jet.yaw,jet.pitch,S.rollAngle(jet)):S.axesOf(jet),jet,scale:clamp(d/278,1,3.8)});
       }
     }
-    const sun=unit(o.sunset?[.62,.20,.96]:[-.89,.46,.82]);
+    const sun=unit(isMenu?(o.sunset?[-.466,.051,-.885]:[-.72,.165,-.69]):o.sunset?[.62,.20,.96]:[-.89,.46,.82]);
     const gates=!isMenu&&!u.respawn?s.gates.slice(s.gate,s.gate+3):[];
     return {w,h,eye,axes,cx,cy,f,items,gates,sun,haze,menu:isMenu,t,player:isMenu||u.respawn?null:u};
   }
@@ -127,13 +138,29 @@
         float cloud=.84*fbm(q)+.16*detail;
         float lit=fbm(q+sun.xz*.147-d.xz*.14);
         float edgeLight=clamp((cloud-lit)*4.6+.38+glow*.32+d.y*.34,0.,1.);
-        float a=smoothstep(.529,.69,cloud)*smoothstep(.013,.089,d.y);
+        float a=smoothstep(.49,.663,cloud)*smoothstep(.013,.089,d.y);
         vec3 dark=mix(vec3(.476,.602,.755),vec3(.415,.332,.472),dusk);
         vec3 bright=mix(vec3(1.,.994,.975),vec3(1.,.788,.577),dusk);
         vec3 tint=mix(dark,bright,edgeLight)+pow(glow,6.)*.19;
-        sky=mix(sky,tint,a*.94);
+        float fringe=pow(1.-min(1.,abs(cloud-.539)*8.),3.);
+        vec3 rim=vec3(1.,.77,.52)*fringe*pow(glow,23.)*.37;
+        sky=mix(sky,tint+rim,a*.965);
+        sky+=vec3(1.,.652,.34)*.068*pow(glow,9.)*max(0.,wisps-.38)*2.;
       }
-      sky+=vec3(1.,.76,.485)*(.49*pow(glow,143.)+1.46*pow(glow,3800.));
+      // Broken low coastal cloud band. Use the same circular domain on
+      // either side of north and a warm silver lining at the terminator.
+      if(d.y>-.044&&d.y<.135) {
+        vec2 band=normalize(d.xz)*19.6+eye.xz*.00048+vec2(0.,time*.009);
+        float base=fbm(band);
+        float edgeHeight=.067*base-.017+.015*noise2(band*4.)+.003*noise2(band*19.);
+        float upper=d.y-edgeHeight;
+        float bank=(1.-smoothstep(-.003,.002,upper))*smoothstep(-.032,.008,d.y)*smoothstep(.31,.57,base);
+        vec3 shade=mix(vec3(.608,.699,.824),vec3(.54,.413,.48),dusk);
+        float lining=(1.-smoothstep(.001,.016,abs(upper)))*(.39+.48*glow);
+        shade=mix(shade,mix(vec3(.994,.97,.894),vec3(1.,.772,.574),dusk),lining);
+        sky=mix(sky,shade,.61*bank);
+      }
+      sky+=vec3(1.,.76,.485)*(.34*pow(glow,82.)+.65*pow(glow,495.)+1.69*smoothstep(.99978,.99991,glow));
       gl_FragColor=vec4(mix(edge,sky,smoothstep(-.003,.071,d.y)),1.);
     }
   `;
@@ -272,7 +299,13 @@
       vec3 direct=mix(vec3(.877,.793,.674),vec3(1.136,.665,.365),dusk);
       c*=shadow+direct*sqrt(light)*sunlit;
       c*=.789+.211*sunlit;
-      c*=.83+.18*smoothstep(.31,.56,noise2(xz*.00072+time*.006));
+      // Two moving shadow bands with finer broken edges. Sunlit
+      // ridgelines keep a warm rim, with a cooler, dusty valley floor.
+      float cloudMask=fbm(xz*.00072+vec2(time*.009,time*.003)-sun.xz*.24);
+      float shade=smoothstep(.44,.69,cloudMask);
+      c*=mix(vec3(1.023,1.012,1.),vec3(.64,.724,.81),shade);
+      c+=vec3(.067,.038,.018)*pow(max(0.,dot(N,sun)),3.)*slope*sunlit;
+      c+=vec3(.024,.038,.058)*clamp((331.-world.y)*.0036,0.,1.);
       c+=vec3(.117,.13,.171)*(1.-sunlit);
       return c;
     }
@@ -317,7 +350,8 @@
   const jetFrag=common+`
     varying vec3 world,n,tint,modelPos;
     varying float material;
-    uniform float flash,boost,airframe,shadowed;
+    uniform float flash,boost,airframe,shadowed,pattern;
+    uniform vec3 primaryColor,secondColor,trimColor;
     uniform mat3 lightSpace;
     uniform sampler2D shadowMap;
     float visibility(vec2 uv,float testZ){
@@ -341,7 +375,16 @@
       float folds=noise2(uv*vec2(4.,2.)-8.);
       cam+=.032*folds+.042*sin(p.z*2.41+p.x*.88);
       vec3 paint;
-      if(airframe<1.5) {
+      if(pattern>.5) {
+        float region=smoothstep(.458,.54,cam);
+        paint=mix(primaryColor,secondColor,region);
+        float stripe=abs(p.x)+.39*p.z;
+        float edge=smoothstep(.25,.27,stripe)*(1.-smoothstep(.56,.59,stripe));
+        float fin=smoothstep(2.07,2.15,p.y)*step(p.z,-3.);
+        float tips=smoothstep(3.35,3.43,abs(p.x))*(1.-smoothstep(3.64,3.7,abs(p.x)));
+        if(pattern>2.5)paint=mix(paint,trimColor,max(fin,max(tips,edge*step(1.38,abs(p.x)))));
+        else paint=mix(paint,trimColor,smoothstep(.60,.63,cam));
+      }else if(airframe<1.5||airframe>3.5) {
         vec3 sand=vec3(.807,.738,.614);
         vec3 sage=vec3(.526,.573,.497);
         vec3 ochre=vec3(.635,.459,.347);
@@ -397,7 +440,7 @@
           skin*=1.-.49*rubber*smoothstep(185.,418.,strip.y)*(1.-smoothstep(1.,6.,abs(strip.x-5.)));
         }
       }
-      vec3 fill=mix(vec3(.40,.462,.56),vec3(.494,.552,.645),N.y*.5+.5);
+      vec3 fill=mix(vec3(.40,.462,.56),vec3(.585,.617,.706),N.y*.5+.5);
       vec3 sunlight=mix(vec3(.746,.682,.559),vec3(.99,.594,.33),dusk);
       vec3 color=skin*(fill+sunlight*sqrt(light)*lit);
       if(airframe>=0.){
@@ -407,6 +450,11 @@
         color*=1.-.27*rootShade*wing;
         color+=vec3(.87,.928,1.)*(.085*rim+.23*spec*lit+.06*pow(glint,9.)*lit);
         color+=vec3(.089,.052,.024)*max(0.,-N.y);
+        // At close range, bounced skylight picks out the paint and
+        // canopy sill even when the nose is backlit.
+        float skyFill=(1.-smoothstep(45.,95.,dist))*(.62+.38*max(0.,N.y));
+        color+=skin*skyFill*vec3(.17,.178,.193);
+        color+=vec3(.255,.199,.131)*skyFill*rim*(.52+.48*lit);
       }
       if(material>.5&&material<1.5) {
         float frameLength=airframe<.5?1.:airframe<1.5?.82:.86;
@@ -424,6 +472,10 @@
         color=mix(interior,sky,ref)*(.64+.36*lit)+vec3(1.,.876,.63)*pow(glint,240.)*1.85*lit;
         color+=vec3(.22,.32,.38)*(.12+.47*rim)*pow(abs(sin(r.z*3.3+.3)),59.);
         color+=vec3(.20,.16,.074)*rim;
+        // Thin interference tint across the curved canopy and a crisp
+        // reflected skyline. Limit it to glass so flat paint stays matte.
+        color+=vec3(.085,.043,.008)*pow(1.-max(0.,dot(v,N)),2.);
+        color+=vec3(.17,.19,.225)*pow(max(0.,1.-abs(r.y-.013)*23.),4.)*lit;
       } else if(material>1.5&&material<2.5) {
         color=tint*(1.+boost*.465);
         if(airframe>=0.&&p.z< -6.1) {
@@ -754,7 +806,7 @@
       gl.linkProgram(p);
       if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
       const uniforms={};
-      for(const k of ['eye','sun','view','lens','time','dusk','anchor','frame','scale','boost','flash','airframe','lightSpace','shadowMap','shadowed','relief','atlas','playerPos','playerAxes']) {
+      for(const k of ['eye','sun','view','lens','time','dusk','anchor','frame','scale','boost','flash','airframe','pattern','primaryColor','secondColor','trimColor','lightSpace','shadowMap','shadowed','relief','atlas','playerPos','playerAxes']) {
         uniforms[k]=gl.getUniformLocation(p,k);
       }
       return function (c) {
@@ -904,10 +956,16 @@
           }
         }
         for(const item of c.items) {
-          const id=item.id,d=model(id,item.small),key=id+(item.small?4:0);
+          const id=item.id,d=model(id,item.small),key=id+(item.small?root.WingModels.frames.length:0);
           if(!meshes[key])meshes[key]=buffer(d.vertices);
           bind(meshes[key]);
           gl.uniform3fv(a.anchor,item.p);gl.uniform1f(a.scale,item.scale);
+          const paint=root.WingModels.paints[item.paint]||root.WingModels.paints[0];
+          gl.uniform1f(a.pattern,item.paint||0);
+          if(item.paint){
+            if(!paint.rgb)paint.rgb=paint.swatch.map(code=>[1,3,5].map(i=>parseInt(code.slice(i,i+2),16)/255));
+            gl.uniform3fv(a.primaryColor,paint.rgb[0]);gl.uniform3fv(a.secondColor,paint.rgb[1]);gl.uniform3fv(a.trimColor,paint.rgb[2]);
+          }
           gl.uniform1f(a.airframe,id);gl.uniform1f(a.shadowed,item===shaded?1:0);
           gl.uniform1f(a.flash,item.jet.hit*3.9);
           gl.uniform1f(a.boost,item.jet.boost?1:0);
@@ -941,8 +999,10 @@
   // Bake the same layered, airframe-local paint effect for the CPU
   // renderer. Only build a texture when the player sees that airframe.
   const finishes=[];
-  function livery(id){
-    if(finishes[id])return finishes[id];
+  function livery(id,style=0){
+    const key=id+root.WingModels.frames.length*style;
+    if(finishes[key])return finishes[key];
+    const colors=root.WingModels.paints[style]?.swatch.map(code=>[1,3,5].map(i=>parseInt(code.slice(i,i+2),16)));
     const paint=new Uint8ClampedArray(384*512*3);
     for(let v=0,k=0;v<512;v++)for(let u=0;u<384;u++){
       const x=(u-192)/24,z=(v-256)/24;
@@ -952,11 +1012,17 @@
       const seam=min(abs(tx-Math.round(tx)),abs(tz-Math.round(tz)));
       const shade=.96+hash(u,v)*.076-(seam<.018?.102:0);
       const sand=clamp((cam-.417)*27,0,1),sage=clamp((cam-.589)*28,0,1);
+      if(style&&colors){
+        const accent=style>2?(abs(x)>3.36&&abs(x)<3.68||abs(x)>1.4&&abs(x)+z*.39>.24&&abs(x)+z*.39<.6):cam>.61;
+        const color=colors[accent?2:cam>.5?1:0];
+        for(let j=0;j<3;j++)paint[k++]=color[j]*shade;
+        continue;
+      }
       paint[k++]=(id===2?74+cam*34:mix(mix(162,206,sand),134,sage))*shade;
       paint[k++]=(id===2?84+cam*37:mix(mix(117,188,sand),146,sage))*shade;
       paint[k++]=(id===2?95+cam*35:mix(mix(88,157,sand),127,sage))*shade;
     }
-    return finishes[id]=paint;
+    return finishes[key]=paint;
   }
   function aircraftPainter(ctx) {
     const tones=new Float32Array(12);
@@ -1006,7 +1072,7 @@
       const lighting=axis=>item.axes.map(v=>dot(axis,v));
       const sun=lighting(c.sun),camera=lighting(view),vertical=lighting([0,1,0]);
       const flash=item.jet.hit*3.9,lit=item.jet.boost?1.5:1;
-      const paint=item.id<3&&origin<190?livery(item.id):null;
+      const paint=item.id!==3&&origin<190?livery(item.id,item.paint):null;
       function tone(k,n,mat,textured){
         const nx=data[k+3],ny=data[k+4],nz=data[k+5];
         const elevation=vertical[0]*nx+vertical[1]*ny+vertical[2]*nz;

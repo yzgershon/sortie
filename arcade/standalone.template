@@ -11,6 +11,7 @@
 </head>
 <body class="shahak-shell">
 <main tabindex="-1" aria-label="שחק"></main>
+<script src="career.js"></script>
 <script src="sim.js"></script>
 <script src="airframes.js"></script>
 <script src="world.js"></script>

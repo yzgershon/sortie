@@ -69,9 +69,9 @@ async function run(){
       })()`));
       console.log('Local Chrome WebGL',drivers);
     }
-    await click(a,'[data-ak=prev]');await click(b,'[data-ak=next]');
-    await click(b,'[data-ak=start]');await selector(a,'.ak-baseline .ready');
-    check('opponent ready without forced start',r.ready[1]===1&&r.phase==='hangar'&&await b.ev('document.querySelector("[data-ak=next]").disabled'));
+    await click(a,'[data-ak=prev]');await click(a,'[data-ak=next]');await click(b,'[data-ak=next]');
+    await click(b,'[data-ak=start]');await selector(a,'.ak-lobby-status .ready');
+    check('opponent ready without forced start',r.ready[1]===1&&r.phase==='hangar'&&await b.ev('document.querySelector("[data-ak=bay]").disabled&&!document.querySelector("[data-ak=next]")'));
     await click(a,'[data-ak=start]');await phase('count');
     const first=r.id;
     // Track the authoritative snapshots, including transient damage. On a
@@ -93,7 +93,7 @@ async function run(){
     // a known input even when two software renderers saturate the machine.
     await touch(a,'[data-hold=fire]',true);
     await shot(a,'count');await phase('flight');
-    check('shared start and two selected aircraft',r.phase==='flight'&&r.match.planes.join()==='2,1'&&r.match.sides.length===2);
+    check('shared start and two selected aircraft',r.phase==='flight'&&r.match.planes.join()==='0,1'&&r.match.sides.length===2);
     await until(()=>hit!==null,'first impact');
     await shot(b,'hit');
     await until(()=>point!==null,'first point');

@@ -507,6 +507,15 @@ body[data-route="home"] [data-topact="shahak"] svg { transform:rotate(-35deg); w
 .pilot-patch { position:relative; display:inline-flex; align-items:center; min-width:44px; gap:5px; color:var(--fg);
   font:600 var(--t-12) var(--font-display); background:var(--face); padding:2px 3px 2px 10px; border-radius:17px;
   border:1px solid var(--rule-2); cursor:pointer; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-theme=calm]) .pilot-patch.is-promoted .wing-patch { animation:flight-promotion 1.15s cubic-bezier(.22,.78,.28,1) both; }
+  @keyframes flight-promotion {
+    0% { transform:scale(.7) rotateY(74deg); }
+    39% { transform:scale(1.62) rotateY(0); filter:drop-shadow(0 0 6px #ffc57aba); }
+    69% { transform:scale(.96); }
+    100% { transform:scale(1); }
+  }
+}
 .pilot-patch::before { content:""; position:absolute; height:44px; width:100%; right:0; top:50%; transform:translateY(-50%); }
 .wing-patch { width:26px; height:26px; display:block; flex:none; }
 .wing-explain { display:grid; justify-items:center; text-align:center; gap:6px; font-size:var(--t-14); color:var(--fg-mid); }
@@ -605,3 +614,25 @@ html:has(.sheet[open] .sheet__panel--friends){overflow:hidden}
  .sheet__panel--friends .friends__numbers dd{font-size:21px}
  .duel-invite{padding:10px 12px;gap:5px}
 }
+
+/* A live offer stays in the current dialog, including the game's rotated
+   surface. It never takes keyboard focus away from a draft. */
+.sortie-game-invite,.ak .sortie-game-invite {
+ position:fixed;z-index:2000;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;
+ width:min(340px,calc(100% - 24px));padding:12px 14px;transform:translateX(-50%);
+ box-sizing:border-box;direction:rtl;color:#f8fbff;background:linear-gradient(112deg,#1f3345,#0b1723);
+ border:1px solid #a0bed342;border-top:2px solid #ffbf60;border-radius:6px;
+ box-shadow:0 14px 45px #0006;font:600 16px/1.28 var(--ak-ui,var(--font-display,Arial,sans-serif));text-align:right;
+ animation:duel-arrive .24s ease-out both;
+}
+.ak .sortie-game-invite {position:absolute;top:calc(6px + var(--ak-safe-t));}
+.sortie-game-invite>div {display:flex;align-items:center;gap:10px;}
+.sortie-game-invite>div+div,.ak .sortie-game-invite>div+div {margin-top:9px;}
+.sortie-game-invite svg,.ak .sortie-game-invite svg {width:26px;height:26px;color:#ffca70;flex:none;}
+.sortie-game-invite span {overflow-wrap:anywhere;}
+.sortie-game-invite bdi {font-weight:800;color:#ffca70;}
+.sortie-game-invite button,.ak .sortie-game-invite button {appearance:none;border:0;min-height:44px;
+  background:#294052;border-radius:3px;color:white;font-family:inherit;font-weight:650;font-size:15px;line-height:1.1;flex:1;cursor:pointer;text-align:center;justify-content:center;}
+.sortie-game-invite button:first-child,.ak .sortie-game-invite button:first-child {background:#ffca70;color:#13212e;}
+@keyframes duel-arrive {from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){.sortie-game-invite {animation:none;}}

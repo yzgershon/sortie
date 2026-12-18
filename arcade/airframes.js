@@ -4,15 +4,30 @@
   'use strict';
   const {PI,TAU,add,sub,unit,cross,dot,mix}=root.WingSim;
   const frames=[
-    {key:'raam',name:'רעם',model:'F-15I',span:6.60,off:1.06,jet:.82,tail:-8.84,wing:-3.50,serial:71},
-    {key:'sufa',name:'סופה',model:'F-16I',span:4.94,off:0,jet:.75,tail:-7.37,wing:-2.65,serial:36},
-    {key:'adir',name:'אדיר',model:'F-35I',span:5.36,off:0,jet:.89,tail:-7.43,wing:-2.96,serial:18},
-    {key:'kite',name:'KITE',model:'K-7',span:5.58,off:.79,jet:.67,tail:-7.23,wing:-2.81,serial:7}
+    {key:'raam',name:'רעם',model:'F-15I',span:6.60,off:1.06,jet:.82,tail:-8.84,wing:-3.50,serial:71,unlock:0},
+    {key:'sufa',name:'סופה',model:'F-16I',span:4.94,off:0,jet:.75,tail:-7.37,wing:-2.65,serial:36,unlock:0},
+    {key:'adir',name:'אדיר',model:'F-35I',span:5.36,off:0,jet:.89,tail:-7.43,wing:-2.96,serial:18,unlock:10},
+    {key:'kite',name:'KITE',model:'K-7',span:5.58,off:.79,jet:.67,tail:-7.23,wing:-2.81,serial:7},
+    {key:'ayit',name:'עיט',model:'A-4N',span:4.29,off:0,jet:.66,tail:-6.94,wing:-2.92,serial:52,unlock:2},
+    {key:'kfir',name:'כפיר',model:'Kfir C.2',span:4.72,off:0,jet:.92,tail:-7.62,wing:-4.30,serial:83,unlock:4},
+    {key:'kurnass',name:'קורנס',model:'F-4E',span:6.08,off:.94,jet:.755,tail:-8.28,wing:-2.51,serial:27,unlock:7},
+    {key:'lavi',name:'לביא',model:'IAI Lavi',span:4.53,off:0,jet:.8,tail:-7.44,wing:-3.33,serial:12,unlock:13}
   ];
+  const roster=frames.map((_,i)=>i).filter(i=>frames[i].unlock!=null).sort((a,b)=>frames[a].unlock-frames[b].unlock);
+  const paints=[
+    {name:'מקורי',unlock:0,swatch:['#e6c396','#80604a','#949577']},
+    {name:'מדבר',unlock:0,swatch:['#e9cc9d','#bc7148','#653e2e']},
+    {name:'ים',unlock:1,swatch:['#8bafc0','#375977','#243545']},
+    {name:'חצות',unlock:3,swatch:['#292d37','#131b29','#c4ad78']},
+    {name:'ברק',unlock:15,swatch:['#d3dae4','#1e4a96','#f8faf4']},
+    {name:'להבה',unlock:18,swatch:['#191a24','#6c2425','#ff7138']}
+  ];
+  const unlocked=(id,rank)=>roster.includes(id)&&frames[id].unlock<=rank;
   const rgb=n=>[(n>>16)/255,((n>>8)&255)/255,(n&255)/255];
   function build(id,distant=false) {
     const spec=frames[id], positions=[];
     const raam=id===0,sufa=id===1,adir=id===2,enemy=id===3;
+    const ayit=id===4,kfir=id===5,kurnass=id===6,lavi=id===7,delta=kfir||lavi;
     const grey=adir||enemy;
     const sand=enemy?0x563544:adir?0x657382:0xd7bf91, sand2=enemy?0x993c35:adir?0x6c7985:0xe5cfa4;
     const brown=enemy?0xec5935:adir?0x535f6d:0xad805e, moss=enemy?0x302d38:adir?0x404e60:0x889079;
@@ -92,7 +107,8 @@
       }
     }
     function interpolate(a,b,f) {return a.map((s,i)=>mix(s,b[i],f));}
-    const f=raam?1:sufa?.82:adir?.86:.8, body=adir?1.45:raam?1.28:1.01;
+    const f=raam?1:sufa?.82:adir?.86:ayit?.685:kfir?.86:kurnass?1.035:lavi?.815:.8;
+    const body=adir?1.45:raam?1.28:kurnass?1.17:ayit?.81:1.01;
     loft(0,[[-8.04*f,.31,.33,0],[-6.66*f,body*.86,.67,-.05,moss],[-4.5*f,body*1.33,.77,0,brown],
       [-2*f,body*1.4,.94,.03,sand],[.22*f,body*1.19,.94,.07,moss],[2.8*f,body*.81,1.03,.07,sand],
       [4.86*f,body*.715,.961,.06,brown],[6.09*f,.835*f,.859*f,.025,sand],[6.96*f,.78*f,.79*f,0,sand],
@@ -109,6 +125,12 @@
       hoop(4.86,body*.715,.961,.06,.017,seam);
       hoop(2.8,body*.81,1.03,.07,.017,seam);
     }
+    if(ayit){
+      // Raised avionics spine, stubby nose and offset probe.
+      loft(0,[[-5.1,.17,.24,.71],[-2.8,.55,.52,.9],[.4,.55,.59,.95],[1.8,.24,.16,1]],16,sand,0,true);
+      loft(.67,[[2.8,.085,.085,.52],[5.2,.088,.088,.70],[6.15,.062,.062,.74]],8,graphite);
+    }
+    if(kfir)loft(0,[[8.78,.062,.061,-.18],[10.01,.013,.012,-.18]],8,steel);
     if(sufa)loft(0,[[8.54,.06,.06,-.19],[9.46,.008,.008,-.19]],6,steel);
     // Cockpit sill, smoked canopy, two arched frame bands.
     const glass=adir?[[.45,.10,.11,.98],[1.22,.5,.34,1.02],[2,.72,.68,1.04],[3.24,.76,.79,1],
@@ -138,15 +160,15 @@
     if(!raam) {
       loft(0,[[-6.79,.88,.84,-.06],[-4.93,1.03,1.05,-.04],[-1.9,1.12,1.08,.02],[-.58,.91,.91,0]],14,sand,0,true);
     }
-    if(sufa) {
+    if(sufa||lavi) {
       loft(0,[[-3.9,.85,.61,-.53],[-1.9,.99,.64,-.69],[1.87,.95,.63,-.78],[2.2,.88,.54,-.75,edge]],12,sand,0,true);
       loft(0,[[2.2,.84,.47,-.76],[2.23,.001,.001,-.74]],12,black);
       loft(0,[[-6.08,.43,.38,.75],[-2.1,.44,.34,.91],[.8,.37,.30,.89]],16,moss);
     }
     for(const side of [-1,1]) {
       const x=side;
-      if(!sufa) {
-        const w=raam?1.05:adir?1:.82,off=raam?1.17:adir?1.08:.94;
+      if(!sufa&&!lavi) {
+        const w=raam?1.05:adir?1:ayit?.555:kfir?.62:kurnass?.96:.82,off=raam?1.17:adir?1.08:ayit?.87:kurnass?1.07:.94;
         loft(x*off,[[-7.8*f,.7*w,.72,-.06],[-5.6*f,w,.86,-.04,moss],
           [-2.31*f,1.21*w,.92,0,sand],[1.6*f,1.15*w,.87,.02,brown],[3.89*f,.82*w,.78,.07,sand]],adir?8:22,sand,0,true);
         const a=[x*(off-.55*w),.66,4.1*f],b=[x*(off+(adir?.65:.84)*w),.66,4.1*f],
@@ -221,6 +243,20 @@
       const p=[x*(raam?1.56:1.06),.32,raam?2.28:sufa?2.0:2.31];
       const q=[x*span,.11,spec.wing+(adir?1.9:.72)], r=[x*span,.1,spec.wing-(adir?.38:.68)];
       const k=[x*(raam?4.49:3.25),.19,raam?-4.76:adir?-4.1:-3.27], t=[x*1.1,.24,raam?-4.68:adir?-4.91:-3.94];
+      if(delta){
+        p[2]=lavi?2.42:2.78;t[2]=spec.tail+1.23;k[2]=t[2]+.33;
+        q[2]=spec.wing+.69;r[2]=spec.wing-1.02;
+        // Forward foreplanes have their own distinct sweep and incidence.
+        const tip=lavi?3.28:2.45,root=lavi?3.33:3.18;
+        slab([[x*.75,.54,root+1.05],[x*tip,.65,root-.41],[x*tip,.62,root-.94],
+          [x*.85,.53,root-.72]],.095,moss);
+        poly([[x*.78,.57,root+1.05],[x*tip,.68,root-.41],[x*tip,.68,root-.52],[x*.78,.57,root+.94]],edge);
+      }else if(kurnass){
+        p[2]=1.57;k[0]=x*4.33;k[2]=-4.42;t[2]=-4.63;
+        q[1]=.52;r[1]=.52;q[2]=-.81;r[2]=-2.85;
+      }else if(ayit){
+        p[2]=1.24;t[2]=-4.36;k[2]=-4.06;r[2]=-3.83;
+      }
       slab([p,q,r,k,t],.186,sand2);
       const wing=(a,b,y=.036)=>{
         const v=interpolate(interpolate(p,q,a),interpolate(t,r,a),b);
@@ -255,11 +291,13 @@
       const light=[span*x,.14,spec.wing-.19];
       disc(light,up,6,.105,x>0?0x4ef4ab:0xff3737,2);
       // Tailplane.
-      const tail=spec.tail,rootX=spec.off+spec.jet+.025;
-      slab([[x*rootX*.86,.05,tail+4.45],[x*3.99*f,-.04,tail+1.53],[x*3.86*f,-.07,tail-.11],
+      if(!delta){
+      const tail=spec.tail,rootX=spec.off+spec.jet+.025,drop=kurnass?.77:0;
+      slab([[x*rootX*.86,.05,tail+4.45],[x*3.99*f,-.04-drop,tail+1.53],[x*3.86*f,-.07-drop,tail-.11],
         [x*rootX,.04,tail+.19]],.115,moss);
-      poly([[x*rootX,.1,tail+2.04],[x*3.75*f,.05,tail+1.31],[x*3.77*f,.05,tail+.13],[x*(rootX+.08),.1,tail+.39]],sand);
-      if(!adir&&!enemy&&!distant) {
+      poly([[x*rootX,.1,tail+2.04],[x*3.75*f,.05-drop,tail+1.31],[x*3.77*f,.05-drop,tail+.13],[x*(rootX+.08),.1,tail+.39]],sand);
+      }
+      if(!adir&&!enemy&&!distant&&!delta) {
         // Underwing tanks and tip rails give the aircraft depth from behind.
         const tank=wing(.32,.5),tx=tank[0],ty=tank[1]-.9,tz=tank[2]+.29;
         loft(tx,[[-2.89,.055],[-2.37,.26],[-1.57,.381],[.85,.4],[1.67,.36],[2.32,.21],[2.86,.02]]
@@ -309,13 +347,13 @@
     }
     // Vertical stabilizers, fin flash and a two digit side number.
     const digits=[119,36,93,109,46,107,123,37,127,111];
-    for(const side of sufa?[0]:[-1,1]) {
-      const h=raam?3.77:sufa?3.96:3.28,xc=side*(raam?1.61:1.37);
+    for(const side of (sufa||id>=4)?[0]:[-1,1]) {
+      const h=raam?3.77:sufa?3.96:kurnass?4.47:kfir?4.01:ayit?3.71:3.28,xc=side*(raam?1.61:1.37);
       const rake=adir?.56:enemy?.31:raam?.054:0;
       const base=spec.tail+(sufa?1.66:adir?1.08:1.21);
-      const aft=adir?-1.35:sufa?-1.28:-.84;
+      const aft=adir?-1.35:sufa?-1.28:kurnass?-2.06:kfir?-1.29:ayit?-.4:-.84;
       const tip=adir?1.78:sufa?1.61:1.88;
-      const rootLength=raam?4.9:sufa?4.39:4.07;
+      const rootLength=raam?4.9:sufa?4.39:kurnass?5.63:delta?5.24:4.07;
       const left=y=>aft*y/h,right=y=>mix(rootLength,aft+tip,y/h);
       const chords=[[0,0],[aft,h],[aft+tip,h],[rootLength,0]];
       for(const dir of [-1,1]){
@@ -365,5 +403,5 @@
     }
     return {spec,vertices:new Float32Array(positions),engines};
   }
-  root.WingModels={frames,build};
+  root.WingModels={frames,build,roster,paints,unlocked};
 })(typeof window==='undefined'?globalThis:window);

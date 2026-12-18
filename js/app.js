@@ -6,9 +6,9 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v42';   // keep in step with VERSION in sw.js
+  var BUILD = 'v43';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
-  var ANNOUNCEMENT = 'v38';
+  var ANNOUNCEMENT = 'v43';
 
   var appEl, viewEl, topbarEl, tabbarEl, toasterEl, sheetEl, lockEl;
   var route = { name: 'home', param: null };
@@ -255,10 +255,39 @@
     'next', 'scan', 'notebook', 'progress', 'feedback', 'whatsnew', 'recovery', 'profile', 'cloud', 'instructor'];
 
   var pendingInvite = '';
-  function friendTotals() {
+  function journalStats() {
     var minutes = loggedMinutes() + (+Store.settings().hoursAdjust || 0);
     return {tenths:Math.round(Math.max(0,minutes)/6), briefs:Store.count()};
   }
+  Insignia.totals(journalStats);
+  function friendTotals() {
+    return Object.assign(journalStats(),{rank:Insignia.info(Insignia.current()).index});
+  }
+  // Animate a new division once within the current account. The first
+  // render (including a sign-in) is a baseline, never a promotion.
+  var lastPilotRank;
+  function showRankProgress(total){
+    var owner=Cloud.careerOwner(), rank=Insignia.info(total);
+    var promoted=owner && lastPilotRank && lastPilotRank.owner===owner && rank.index>lastPilotRank.index;
+    lastPilotRank={owner:owner,index:rank.index};
+    if(promoted&&!global.Arena?.active()){
+      var patch=document.querySelector('[data-patch]');
+      if(!patch)return;
+      patch.classList.add('is-promoted');
+      patch.addEventListener('animationend',function(){patch.classList.remove('is-promoted');},{once:true});
+    }
+  }
+  function updateRank(){
+    var patch = document.querySelector('[data-patch]');
+    if (patch) {
+      var xp=Insignia.current(), name=Insignia.info(xp).name;
+      patch.innerHTML=Insignia.patch(xp)+'<bdi>'+name+'</bdi>';
+      patch.setAttribute('aria-label',T.patchTitle+' · '+name);
+      showRankProgress(xp);
+    }
+    if (Cloud.status().phase==='synced') Friends.refresh(friendTotals);
+  }
+  global.addEventListener('sortie:rank-change', updateRank);
   function showFriends(token, game) {
     Friends.open({openSheet:openSheet, esc:esc, totals:friendTotals, game:game}, token);
   }
@@ -274,7 +303,7 @@
       }
     }
     var h = (location.hash || '#/').replace(/^#\/?/, '').split('/');
-    if (h[0] === 'friend') {
+    if (h[0] === 'friend' || h[0] === 'play') {
       pendingInvite = /^[a-f0-9]{32}$/.test(h[1]) && h.length === 2 ? h[1] : 'invalid';
       history.replaceState(null, '', '#/');
       h = [];
@@ -592,7 +621,7 @@
     // is actually recorded, plus any correction made in הגדרות
     var mins = loggedMinutes(), adjust = +s.hoursAdjust || 0;
     var hours = hoursOf(mins + adjust);
-    var tenths = Math.round(Math.max(0,mins+adjust)/6);
+    var pilotXP = Insignia.current();
     Friends.badge();
     var hide = s.homeHide || [];
     function shown(part) { return hide.indexOf(part) === -1; }
@@ -698,8 +727,8 @@
             esc(new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span>' +
           '<h1 class="pilot-greet">' + esc(T.greeting(new Date().getHours(), pilot.name)) + '</h1>' +
           '<div class="pilot-identity__meta"><span>' + esc(Store.course().label) + '</span>' +
-          '<button type="button" class="pilot-patch" data-patch aria-label="' + esc(T.patchTitle + ' · ' + Insignia.info(tenths).name) + '">' +
-            Insignia.patch(tenths) + esc(Insignia.info(tenths).name) + '</button>' +
+          '<button type="button" class="pilot-patch" data-patch aria-label="' + esc(T.patchTitle + ' · ' + Insignia.info(pilotXP).name) + '">' +
+            Insignia.patch(pilotXP) + '<bdi>' + esc(Insignia.info(pilotXP).name) + '</bdi>' + '</button>' +
           (pilot.callsign ? '<b dir="auto">' + esc(pilot.callsign) + '</b>' : '') + '</div></div>' +
         '<a class="pilot-avatar" href="#/profile" aria-label="' + esc(T.myProfile) + '">' +
           '<span class="pilot-avatar__ring" aria-hidden="true"></span>' +
@@ -836,9 +865,10 @@
 
     h += '</div>';
     viewEl.innerHTML = h;
+    showRankProgress(pilotXP);
     if (planned.length) watchDeparture(planned[0]);
     if (global.Motion) Motion.decode($('.pilot-greet', viewEl));
-    on(viewEl,'[data-patch]','click',function () {Insignia.explain(tenths,openSheet);});
+    on(viewEl,'[data-patch]','click',function () {Insignia.explain(Insignia.current(),openSheet);});
 
     on(viewEl, '[data-quickscan]', 'click', scanBrief);
     on(viewEl, '[data-new]', 'click', function () { go('brief'); });
@@ -3740,9 +3770,9 @@
     global.addEventListener('sortie:cloud-status', function () {
       $$('[data-instructor-only]').forEach(function (el) { el.hidden = !instructorToolsVisible(); });
       var sync = $('[data-account-sync]'), state = Cloud.status();
-      if (state.phase === 'synced') Friends.refresh(friendTotals);
+      if (state.phase === 'synced') { Insignia.sync(); Friends.refresh(friendTotals); }
       if (['account-mismatch','not-enrolled'].includes(state.phase)) global.OnlineDuel?.revoke();
-      if (['offline','account-mismatch','not-enrolled','error'].includes(state.phase)) Friends.disconnect();
+      if (['offline','account-mismatch','not-enrolled','error'].includes(state.phase)) { Friends.disconnect(); Insignia.disconnect(); }
       var personal = $('[data-instructor-only] [data-act="cloud"] .item__s');
       if (personal) {
         personal.closest('[data-instructor-only]').dataset.phase = state.phase;

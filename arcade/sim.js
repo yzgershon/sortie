@@ -134,13 +134,15 @@
     for(let i=s.gates.length-1;i>0;i--)s.gates[i-1].p[1]=max(s.gates[i-1].p[1],s.gates[i].p[1]-172);
     s.goal=s.gates.length;s.limit=levels[level].limit;
   }
-  function start(seed=1,mode='combat',difficulty=0) {
+  function start(seed=1,mode='combat',difficulty=0,format='timed') {
     const rand=rng(seed);
     const u=jet(-1,[-310,640,-1320],0);
     Object.assign(u,{heat:0,cooling:false,gas:1,ammo:300,missiles:4,flareCount:5,flareWait:0,
       lock:0,locked:null,missileWait:0,reload:0,support:0,shield:0,turn:0,climb:0,spin:0,rollWait:0,rollRate:0});
     const level=difficulty===2?2:difficulty===1?1:0;
-    const s = {seed,mode,level,rand,u,time:0,tick:0,limit:ROUND,goal:GOAL,score:0,streak:0,dead:0,
+    const race=mode==='combat'&&(format==='quick'||format==='dogfight');
+    const s = {seed,mode,level,format:race?format:mode==='circuit'?'circuit':'timed',rand,u,time:0,tick:0,
+      limit:race?0:ROUND,goal:race?(format==='quick'?10:3):GOAL,incoming:[],score:0,streak:0,dead:0,
       shots:0,hits:0,missilesFired:0,dodges:0,combo:0,ended:false,win:false,reason:'',
       enemies:[],rockets:[],traces:[],bursts:[],flares:[],alerts:[],events:[],
       rumble:0,hitMark:0,warning:null,threatIn:11,near:0,elapsed:0,auto:false,
@@ -162,6 +164,7 @@
     } else {
       const entry=[[12,3,625,.05],[1150,260,1740,1.12],[-1340,-120,1590,-.97],
         [2040,580,-520,-.9],[-1170,275,-1850,1.1]];
+      if(s.format==='dogfight')entry.length=1;
       entry.forEach((d,id)=>{
         const offset=id?[720*(rand()-.5),215*(rand()-.5),600*(rand()-.5)]:[0,0,0];
         const bot=jet(id,add(add(u.p,d),offset),d[3]+(rand()-.5)*(id?.67:.09));
@@ -178,8 +181,11 @@
           bot.counter=(!id?7:level===2||id%2===0?0:8);
           bot.launch=3+rand()*5;bot.cool=2.5+rand()*2;
           bot.persona=(id%2?1:-1);bot.wary=0;
-          // Keep pressure on the player even when the leaders are close.
           s.threatIn=level===2?4:6;
+        }
+        if(s.format==='dogfight'){
+          bot.p=add(u.p,[rand()<.5?340:-340,100,1910]);
+          bot.yaw=PI+(rand()-.5)*.6;bot.v=mul(axesOf(bot)[2],bot.speed);
         }
         s.enemies.push(bot);
       });
@@ -192,8 +198,8 @@
     s.alerts.unshift({key,arg,good,life:1.95});
     if (s.alerts.length>3) s.alerts.pop();
   }
-  function burst(s,p,size,kind='fire') {
-    s.bursts.push({p:p.slice(),size,kind,life:1});
+  function burst(s,p,size,kind='fire',motion=null) {
+    s.bursts.push({p:p.slice(),size,kind,life:1,motion});
     if (s.bursts.length>38) s.bursts.shift();
   }
   function finish(s,reason) {
@@ -205,7 +211,7 @@
   }
   function down(s,target,attacker,method) {
     if(target.respawn || s.ended) return;
-    burst(s,target.p,50);
+    burst(s,target.p,50,'fire',target.v.slice());
     target.health=0;target.respawn=target===s.u?2.1:4.6;
     target.trail=[]; event(s,'boom',target===s.u);
     if(attacker && attacker!==target) {
@@ -214,7 +220,7 @@
         s.streak++; s.combo=min(4,s.combo+1);
         const bonus=500+60*(s.combo-1)+(method==='gun'?80:0);
         s.score+=bonus; s.boostTime=10;
-        notify(s,'kill',bonus);
+        notify(s,'kill',bonus);s.confirmed={at:s.time,name:target.name,method,bonus};event(s,'kill');
         if(s.streak===2||s.streak===4) {
           s.u.support=min(2,s.u.support+1);notify(s,'supply',s.streak);event(s,'earned');
         }
@@ -242,6 +248,7 @@
         target.evasion=1.4;target.cooldown=5;target.breakSide=s.rand()>.5?1:-1;
       }
     }
+    if(target===s.u&&owner&&method==='gun')owner.firingAtYou=s.time+1.18;
     if(target===s.u) { s.rumble=.18; event(s,'damage'); }
     if(target.health<=0)down(s,target,owner,method);
   }
@@ -271,7 +278,7 @@
       p=add(anchor,basis(a,0)[2],1590+s.rand()*460);
       yaw=atan2(-p[0],-p[2])+.72*(s.rand()-.5);
       if(s.level){j.counter=3;j.wary=0;}
-      j.phase=TAU*s.rand();j.pursuit=0;j.launch=4+s.rand()*4;j.evasion=0;j.cooldown=0;
+      j.tracking=null;j.seen=null;j.phase=TAU*s.rand();j.pursuit=0;j.launch=4+s.rand()*4;j.evasion=0;j.cooldown=0;
     }
     Object.assign(j,{p,yaw,pitch:0,bank:0,speed:170,v:mul(basis(yaw,0)[2],170),
       safe:player?2.5:1.1,health:100,hit:0,cool:2,respawn:0,trail:[]});
@@ -310,6 +317,7 @@
   }
   function player(s,i) {
     const j=s.u,t=STEP;
+    s.steering=!!(i.x||i.y);
     j.shield=max(0,j.shield-t);
     if(i.reward)support(s,i.reward);
     const radius=hypot(j.p[0],j.p[2]),home=wrap(atan2(-j.p[0],-j.p[2])-j.yaw);
@@ -432,6 +440,22 @@
     if(owner===s.u||target===s.u)event(s,owner===s.u?'launch':'warning');
     if(owner===s.u){ s.missilesFired++;s.shots++; }
   }
+  // HUD only. Extrapolate closing speed along the current line of sight
+  // to the collision radius. Re-evaluate after every turn or fresh packet.
+  function threat(u,p,velocity,source,live=false){
+    const delta=sub(p,u.p),dist=length(delta),normal=unit(delta);
+    const closing=dot(sub(u.v,velocity),normal);
+    const speed=length(velocity),accel=live?83:103,cap=live?620:435;
+    const left=max(0,dist-24),ramp=max(0,(cap-speed)/accel);
+    const accelerated=closing*ramp+.5*accel*ramp*ramp;
+    const eta=closing<=1?null:left<=accelerated?(sqrt(closing*closing+2*accel*left)-closing)/accel:
+      ramp+(left-accelerated)/(closing+accel*ramp);
+    return {dist,eta,source:source.name,angle:wrap(atan2(delta[0],delta[2])-u.yaw)};
+  }
+  function soonest(a,b){
+    if(!a)return b;
+    return (a.eta??Infinity)===(b.eta??Infinity)?(a.dist<b.dist?a:b):(a.eta??Infinity)<(b.eta??Infinity)?a:b;
+  }
   function flyMissiles(s) {
     s.warning=null;
     for(let n=s.rockets.length-1;n>=0;n--) {
@@ -446,17 +470,15 @@
           decoy(s,e);m.target=null;m.life=.59;
           m.dir=unit(add(m.dir,[.51,-.48,0]));
         } else if(dist<24) {
-          damage(s,e,friendly?105:36,m.owner,'missile');
+          damage(s,e,e===s.u?36:105,m.owner,'missile');
           burst(s,m.p,19);s.rockets.splice(n,1);continue;
         }
         const est=unit(add(d,e.v,min(.85,dist/m.speed*.6)));
         if(m.target){
-          const turn=s.level&&friendly?clamp(4.9-dot(est,m.dir)*.6,3,6):8.6;
+          const turn=e!==s.u?(s.level?clamp(4.9-dot(est,m.dir)*.6,3,6):8.6):3.3;
           m.dir=unit(add(m.dir,sub(est,m.dir),min(.45,STEP*turn)));
         }
-        if(e===s.u&&(!s.warning||s.warning.dist>dist))s.warning={dist,angle:wrap(atan2(-d[0],-d[2])-e.yaw)};
-        if(e===s.u&&dist<130&&e.spin>.2&&e.spin<.77) {
-          s.warning=null;
+        if(e===s.u&&((dist<130&&e.spin>.2&&e.spin<.77)||(dist<200&&!s.auto&&s.steering&&dot(unit(d),m.dir)<.64&&(abs(e.turn)>.45||abs(e.climb)>.45)))) {
           m.target=null;m.life=.8; s.dodges++;s.score+=55;notify(s,'dodge',55);
         }
       }
@@ -465,7 +487,7 @@
       m.speed=min(friendly?720:435,m.speed+STEP*103);
       if(m.life<=0||m.p[1]<floor(m.p[0],m.p[2])) {
         burst(s,m.p,7);s.rockets.splice(n,1);
-      }
+      }else if(m.target===s.u&&!s.u.respawn)s.warning=soonest(s.warning,threat(s.u,m.p,mul(m.dir,m.speed),m.owner));
     }
   }
   function flare(s) {
@@ -542,26 +564,104 @@
       const other=s.actors[i];
       if(other===j||other.respawn||other.safe)continue;
       const d=sub(other.p,j.p),range=length(d),heading=dot(unit(d),f);
-      const bias=other===s.u?(s.level?(j.id===4?-1280:j.id===3?-660:-130*s.level):(j.id===4?-950:250)):0;
-      const priority=range+680*(1-heading)+bias+s.rand()*770-other.kills*90;
+      // Evaluate the same distance, heading and crowding cost for every
+      // pilot. Neither the leader nor the human gets a hidden bounty.
+      const chased=s.enemies.filter(e=>e!==j&&!e.respawn&&e.mark===i&&e.pursuit>0).length;
+      const priority=range+680*(1-heading)+s.rand()*690+chased*1250;
       if(priority<best){choice=other;j.mark=i;best=priority;}
     }
     j.pursuit=4+s.rand()*5;
     return choice;
+  }
+  // Pilots take discrete looks at an opponent. A new sighting reaches
+  // the controls after a reaction delay. Even on elite, a bank or break
+  // during that delay cannot be known to the shooter.
+  function observe(s,j,target) {
+    if(!target||target.id!==j.tracking){
+      j.tracking=target?.id;j.snapshots=[];j.seen=null;j.squeeze=0;j.salvo=0;
+      j.nextLook=0;j.missileLock=0;
+    }
+    if(!target)return null;
+    if(s.tick>=j.nextLook){
+      const visible=lineOfSight(j.p,target.p);
+      j.snapshots.push({at:s.tick,visible,p:target.p,v:target.v});
+      j.nextLook=s.tick+5+Math.floor(s.rand()*5);
+    }
+    const delay=[24,17,12][s.level]+(j.id%3)*2;
+    while(j.snapshots.length&&j.snapshots[0].at<=s.tick-delay)j.seen=j.snapshots.shift();
+    if(!j.seen?.visible)return null;
+    const age=(s.tick-j.seen.at)*STEP;
+    return {p:add(j.seen.p,j.seen.v,age),v:j.seen.v};
+  }
+  const MUZZLE=1250;
+  function shoot(s,j,target,seen){
+    const level=s.level;
+    if(!seen||!target||target.respawn||target.safe||j.evasion>0||j.respawn||j.safe){
+      j.squeeze=0;j.salvo=0;j.missileLock=0;return;
+    }
+    const axes=axesOf(j),d=sub(seen.p,j.p),range=length(d);
+    const forward=dot(unit(d),axes[2]);
+    const human=target===s.u;
+    const canLock=range>565&&range<1700&&forward>.961&&j.launch<=0&&(!human||s.threatIn<=0);
+    j.missileLock=canLock?j.missileLock+STEP:0;
+    if(!j.cool&&j.missileLock>[1.3,1.06,.89][level]&&!j.salvo){
+      rocket(s,j,target);
+      if(human)s.threatIn=[13,10,8][level]+s.rand()*2;
+      j.launch=10+s.rand()*7;j.cool=1.15;j.missileLock=0;j.squeeze=0;return;
+    }
+    if(range>1080||range<100||forward<[.936,.962,.97][level]){
+      j.squeeze=0;j.salvo=0;return;
+    }
+    j.squeeze+=STEP;
+    if(j.cool||j.squeeze<[.46,.34,.25][level])return;
+    if(!j.salvo){
+      // Pick a lead once per burst, then commit to it. Bounded convergence
+      // prevents shots going sideways when the target crosses the nose.
+      const leadScale=1+(s.rand()-.56)*[.71,.47,.33][level];
+      const sight=unit(add(d,seen.v,range/MUZZLE*leadScale));
+      if(dot(sight,axes[2])<.974)return;
+      const scatter=[.063,.043,.031][level]*(1+.22*abs(j.bank));
+      j.boresight=unit(add(add(sight,axes[0],(s.rand()-.5)*scatter*2),axes[1],(s.rand()-.5)*scatter*2));
+      j.salvo=2+(s.rand()<.35?1:0)+(level===2?1:0);
+    }
+    if(dot(j.boresight,axes[2])<.956){j.salvo=0;j.squeeze=0;return;}
+    const dir=unit(add(add(j.boresight,axes[0],(s.rand()-.5)*.018),axes[1],(s.rand()-.5)*.018));
+    if(human)j.firingAtYou=s.time+1.12;
+    s.incoming.push({p:local(j.p,axes,0,-.35,7),dir,life:.99,owner:j,damage:level?10:8});
+    j.salvo--;
+    j.cool=j.salvo?.095:[1.04,.79,.71][level]+s.rand()*.55;
+    if(!j.salvo)j.squeeze=0;
+  }
+  function incoming(s){
+    for(let n=s.incoming.length-1;n>=0&&!s.ended;n--){
+      const a=s.incoming[n],from=a.p;
+      a.p=add(a.p,a.dir,MUZZLE*STEP);
+      if((a.life-=STEP)<=0||a.p[1]<floor(a.p[0],a.p[2])){s.incoming.splice(n,1);continue;}
+      for(const j of s.actors){
+        if(j===a.owner||j.respawn||j.safe)continue;
+        // Closest approach over this tick, including both moving bodies.
+        const delta=add(sub(from,j.p),j.v,STEP);
+        const step=mul(sub(mul(a.dir,MUZZLE),j.v),STEP);
+        const miss=add(delta,step,clamp(-dot(delta,step)/dot(step,step),0,1));
+        if(dot(miss,miss)>17*17)continue;
+        damage(s,j,a.damage,a.owner,'gun');burst(s,a.p,4,'spark');
+        s.incoming.splice(n,1);break;
+      }
+    }
   }
   // Rivals take different arcs across the arena. They can only see locks
   // after a reaction delay and have a finite cooldown on each response.
   function rival(s,j) {
     const hard=s.level===2,t=s.time,phase=j.phase,side=j.persona;
     j.pursuit-=STEP;j.launch-=STEP;j.cooldown-=STEP;j.evasion-=STEP;j.counter-=STEP;
-    const target=quarry(s,j),v=target?.p||[0,710,0];
+    const target=quarry(s,j),seen=observe(s,j,target),v=seen?.p||[0,710,0];
     const d=sub(v,j.p),dist=length(d),facing=dot(unit(d),axesOf(j)[2]);
     const toPlayer=sub(j.p,s.u.p);
     const nearAim=dot(unit(toPlayer),axesOf(s.u)[2])>.986;
     const watched=nearAim&&!s.u.respawn&&(s.u.locked===j||s.u.cool>0);
     j.wary=clamp(j.wary+STEP*(watched?1:-2.8),0,2);
     if(j.cooldown<=0&&j.wary>(hard?.52:.82)&&t>1.95)evade(s,j);
-    const leadTarget=add(d,target?.v||[0,0,0],min(.92,dist*.00069));
+    const leadTarget=add(d,seen?.v||[0,0,0],min(.92,dist*.00069));
     const heading=atan2(leadTarget[0],leadTarget[2]);
     const reach=max(1,hypot(d[0],d[2]));
     const wave=sin(t*.83+phase);
@@ -570,7 +670,7 @@
     let up=clamp(atan2(leadTarget[1],reach)+wave*.093,-.69,.73);
     let speed=dist>1500?249:dist<540?142:184+wave*30;
     const radius=hypot(j.p[0],j.p[2]);
-    if(t<1.65&&j.id===0) {
+    if(s.format!=='dogfight'&&t<1.65&&j.id===0) {
       yaw=.08*side;up=-.04;speed=193;
     }else if(radius>3870) {
       yaw=atan2(-j.p[0],-j.p[2]);up=clamp((680-j.p[1])/470,-.5,.6);
@@ -594,31 +694,17 @@
     j.bank=mix(j.bank,steer*1.05,STEP*4.4);
     j.speed=mix(j.speed,speed,STEP*1.6);j.boost=j.speed>228;
     move(s,j);
-    if(!target||j.respawn||j.safe||j.cool||j.evasion>0||!lineOfSight(j.p,target.p))return;
-    const human=target===s.u;
-    if(dist>540&&dist<1780&&facing>.87&&j.launch<=0&&(!human||s.threatIn<=0)) {
-      rocket(s,j,target);
-      if(human)s.threatIn=(hard?5.2:7.7)+s.rand()*2.1;
-      j.launch=7+s.rand()*6;j.cool=1.1;return;
-    }
-    if(facing>.975&&dist<1070) {
-      const dodging=human&&(target.spin||abs(target.turn)>.74||abs(target.climb)>.72);
-      const hit=(!dodging||s.rand()<.22)&&s.rand()<(hard?.85:.73);
-      const to=hit?target.p:add(target.p,[47*side,39,-18]);
-      s.traces.push({from:j.p,to,life:.13,friendly:false});
-      j.cool=(hard?.33:.44)+s.rand()*.29;
-      if(hit)damage(s,target,human?(hard?14:11):15,j,'gun');
-    }
+    shoot(s,j,target,seen);
   }
   function bot(s,j) {
     const age=s.time,phase=j.phase;
     j.pursuit-=STEP;j.launch-=STEP;j.cooldown-=STEP;j.evasion-=STEP;
-    const target=quarry(s,j);
-    const d=sub(target?target.p:[0,680,0],j.p),dist=length(d);
+    const target=quarry(s,j),seen=observe(s,j,target);
+    const d=sub(seen?.p||[0,680,0],j.p),dist=length(d);
     const edge=hypot(j.p[0],j.p[2]);
     const facing=dot(unit(d),axesOf(j)[2]);
     const pattern=sin(age*.46+phase);
-    const entering=age<(j.id===0?3.8:2.4)&&j.id<3;
+    const entering=s.format!=='dogfight'&&age<(j.id===0?3.8:2.4)&&j.id<3;
     let wish=j.yaw,up=0;
     if(entering) {
       wish=(j.id===0?0:j.id===1?.62:-.63)+.12*sin(age*1.2+phase);
@@ -628,7 +714,7 @@
       else if(dist<330)wish=j.yaw+.78*(j.id%2?1:-1);
       else if(dist<790&&facing<-.60&&j.id!==4)wish=j.yaw+.53*sin(age*1.2+phase);
       else wish=atan2(d[0],d[2])+pattern*(dist>1300?.14:.34);
-      const h=clamp((target?.p[1]||670)+sin(age*.55+phase)*155,425,1550);
+      const h=clamp((seen?.p[1]||670)+sin(age*.55+phase)*155,425,1550);
       up=clamp((h-j.p[1])/500,-.49,.53);
     }
     if(j.evasion>0){
@@ -643,20 +729,7 @@
     j.speed=mix(j.speed,j.evasion>0?277:entering?156:dist>1580?239:174+pattern*34,STEP);
     j.boost=j.speed>205;
     move(s,j);
-    if(!target||j.evasion>0||j.respawn||j.safe||j.cool||!lineOfSight(j.p,target.p))return;
-    const player=target===s.u;
-    if(dist>550&&dist<1820&&facing>.74&&j.launch<=0&&(!player||s.threatIn<=0)) {
-      rocket(s,j,target);
-      if(player)s.threatIn=10+s.rand()*4;
-      j.launch=8+s.rand()*7;j.cool=1.1;return;
-    }
-    if(facing>.93&&dist<1050){
-      const hit=player?!target.spin&&abs(target.turn)<.76&&s.rand()>.28:s.rand()>.19;
-      const to=hit?target.p:add(target.p,[55,40,-20]);
-      s.traces.push({from:j.p,to,life:.13,friendly:false});
-      j.cool=.50+s.rand()*.47;
-      if(hit)damage(s,target,player?10:17,j,'gun');
-    }
+    shoot(s,j,target,seen);
   }
   function circuit(s,prior) {
     const g=s.gates[s.gate],f=basis(g.yaw,0)[2],d=sub(s.u.p,g.p),distance=length(d);
@@ -716,14 +789,15 @@
       } else if(s.level)rival(s,j);else bot(s,j);
     }
     if(s.shotsInAir.length)rounds(s);
+    if(s.incoming.length)incoming(s);
     if(!s.ended)flyMissiles(s);
-    if(s.time>=s.limit) {
+    if(s.limit&&s.time>=s.limit) {
       const rival=s.enemies.reduce((v,e)=>max(v,e.kills),0);
       if(s.mode==='circuit')finish(s,'time');
       else finish(s,s.u.kills>rival?'victory':s.u.kills===rival?'draw':'defeat');
     }
   }
-  const api={PI,TAU,STEP,ROUND,GOAL,levels,lead,clamp,mix,wrap,add,mul,dot,sub,length,unit,cross,basis,
+  const api={PI,TAU,STEP,ROUND,GOAL,levels,lead,threat,soonest,clamp,mix,wrap,add,mul,dot,sub,length,unit,cross,basis,
     axesOf,local,rng,noise,hash,ground,coast,field,sheds,rollAngle,start,tick,contact,canUse,player,floor,grid,terrainVertex,surface};
   root.WingSim=api;
   if(typeof module!=='undefined')module.exports=api;

@@ -22,7 +22,7 @@ function build(){
   const html=('<style>'+style+'</style>'+view+pane).replace(/\r\n?/g,'\n');
   const js=require('esbuild').buildSync({
     stdin:{resolveDir:root,contents:[
-      'require("./arcade/sim.js");',
+      'require("./arcade/career.js");','require("./arcade/sim.js");',
       'document.addEventListener("DOMContentLoaded",()=>{',
       ' if(!window.Shahak||!window.DuelScreen||!window.WingSound||!window.WingWorld||!window.WingHUD)return;',
       ' document.body.innerHTML='+JSON.stringify(html)+';',

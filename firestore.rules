@@ -45,9 +45,22 @@ service cloud.firestore {
       return name is string && name.size() <= 40 && name.matches('[^@\\s][^@\\r\\n]*');
     }
     function count(n) { return n is int && n >= 0 && n <= 1000000; }
+    // A pilot may only see their own game counters, including across devices.
+    // A friend can see a division on a shared card, never its components.
+    match /shahakCareers/{uid}/devices/{device} {
+      function ownPilot() { return participant() && request.auth.uid == uid; }
+      function validXP(d) {
+        return device.matches('[a-f0-9]{32}') && d.keys().hasOnly(['xp'])
+          && d.xp is int && d.xp >= 1 && d.xp <= 100000000;
+      }
+      allow read: if ownPilot();
+      allow create: if ownPilot() && validXP(request.resource.data);
+      allow update: if ownPilot() && validXP(request.resource.data) && request.resource.data.xp >= resource.data.xp;
+    }
     match /friendCards/{uid} {
       function validCard(c) {
-        return c.keys().hasOnly(['name','tenths','briefs','best']) && validName(c.name)
+        return c.keys().hasOnly(['name','tenths','briefs','best','rank']) && validName(c.name)
+          && (!('rank' in c) || (count(c.rank) && c.rank < 21))
           && count(c.tenths) && count(c.briefs) && count(c.best) && c.best <= 99999;
       }
       allow get: if participant() && (request.auth.uid == uid ||
@@ -56,7 +69,8 @@ service cloud.firestore {
     }
     match /friendInvites/{token} {
       function ownInvite(i) {
-        return i.keys().hasOnly(['owner','name','createdAt','closed']) && i.owner == request.auth.uid
+        return i.keys().hasOnly(['owner','name','createdAt','closed','play']) && i.owner == request.auth.uid
+          && (!('play' in i) || i.play == true)
           && i.closed == false && i.createdAt == request.time && validName(i.name)
           && getAfter(cardPath(i.owner)).data.name == i.name;
       }
@@ -80,11 +94,21 @@ service cloud.firestore {
         return uid != peer && token.matches('[0-9a-f]{32}') && openInvite(invite)
           && invite.owner == other && enrolled(other)
           && getAfter(invitationPath(token)).data.closed == true
-          && getAfter(peerPath(peer,uid)).data.token == token
-          && existsAfter(cardPath(request.auth.uid));
+          && getAfter(peerPath(peer,uid)).data == request.resource.data
+          && existsAfter(cardPath(request.auth.uid))
+          && (('play' in invite) ? invitedGame(request.resource.data, invite) :
+                request.resource.data.keys().hasOnly(['token']));
+      }
+      // Both players opt in. A signed-in recipient cannot start a live
+      // room with a plain friend link or add an unsolicited game record.
+      function invitedGame(d, i) {
+        return i.play == true && d.live.keys().hasOnly(['key','action','from','at'])
+          && d.live.from == i.owner && d.live.action == 'accept'
+          && d.live.key is string && d.live.key.matches('[0-9a-f]{32}')
+          && d.live.at == request.time;
       }
       allow read: if participant() && request.auth.uid == uid;
-      allow create: if participant() && endpoint() && request.resource.data.keys().hasOnly(['token'])
+      allow create: if participant() && endpoint() && request.resource.data.keys().hasOnly(['token','live'])
         && mutual(request.resource.data.token);
       // A pair shares at most one game at a time. Both copies change in the
       // same transaction, on this friendship's existing token. A replacement

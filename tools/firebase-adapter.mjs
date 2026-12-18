@@ -112,7 +112,7 @@ function friendService(db, auth, uid) {
       return result;
     });
   };
-  const values = ({tenths, briefs}) => ({tenths, briefs});
+  const values = ({tenths, briefs, rank}) => ({tenths, briefs, ...(Number.isInteger(rank)&&rank>=0&&rank<21?{rank}:{})});
   // Project only the current display fields. A pre-game preview card may
   // still have the retired count. Rewrite just that aggregate document.
   const badge = data => ({name:data.name,...values(data),best:data.best || 0});
@@ -205,6 +205,21 @@ function friendService(db, auth, uid) {
   return {
     uid,
     liveInvite, liveTicket,
+    watchProgress(fn,failed) {
+      check();
+      return onSnapshot(collection(db,'shahakCareers',uid,'devices'),snapshot=>{
+        if(auth.currentUser?.uid!==uid||snapshot.metadata.hasPendingWrites)return;
+        fn(Object.fromEntries(snapshot.docs.map(row=>[row.id,row.data().xp])));
+      },failed);
+    },
+    postProgress(id,xp) {
+      return transact(async tx=>{
+        if(!/^[a-f0-9]{32}$/.test(id)||!Number.isSafeInteger(xp)||xp<1||xp>100000000)throw Error('INVALID_XP');
+        const ref=doc(db,'shahakCareers',uid,'devices',id);
+        const old=(await tx.get(ref)).data()?.xp||0;
+        if(xp>old)tx.set(ref,{xp});
+      });
+    },
     challenge: (other,token,seed,score,mode)=>duel(other,token,seed,score,false,mode),
     respond: (other,token,seed,score)=>duel(other,token,seed,score,true),
     watchIncoming(fn) {
@@ -253,7 +268,7 @@ function friendService(db, auth, uid) {
         }
       }));
       check();
-      const pending = invites.docs.map(d => ({token:d.id, name:d.data().name, expires:d.data().createdAt.toMillis()+86400000}))
+      const pending = invites.docs.map(d => ({token:d.id, ...(d.data().play?{play:true}:{}),name:d.data().name, expires:d.data().createdAt.toMillis()+86400000}))
         .filter(i => i.expires > Date.now()).sort((a,b) => b.expires-a.expires);
       return {name:self.data()?.name || '', best:self.data()?.best || 0, friends, pending};
     },
@@ -262,27 +277,32 @@ function friendService(db, auth, uid) {
       const target = await read(null,token);
       const [mine, linked] = await Promise.all([getDocFromServer(card(uid)), getDocFromServer(edge(uid,target.owner))]);
       check();
+      if (linked.exists()&&target.play)return {linked:target.owner,play:true};
       if (linked.exists()) throw Error('ALREADY_FRIENDS');
-      return {inviter:target.name, name:mine.data()?.name || '', best:mine.data()?.best || 0};
+      return {inviter:target.name,...(target.play?{play:true}:{}), name:mine.data()?.name || '', best:mine.data()?.best || 0};
     },
-    create(name, stats) {
+    create(name, stats, play=false) {
       const token = randomKey();
       return transact(async tx => {
         const best=(await tx.get(card(uid))).data()?.best || 0;
         tx.set(card(uid), {name, ...values(stats),best});
-        tx.set(invite(token), {owner:uid, name, createdAt:serverTimestamp(), closed:false});
+        tx.set(invite(token), {owner:uid, name, createdAt:serverTimestamp(), closed:false,...(play===true?{play:true}:{})});
         return token;
       });
     },
-    accept(token, name, stats) {
+    accept(token, name, stats, play=false) {
+      const key=play?randomKey():'';
       return transact(async tx => {
-        const {owner} = await read(tx,token);
+        const {owner,play:proposed} = await read(tx,token);
+        if(!!proposed!==play) throw Error('INVALID_INVITE');
         if ((await tx.get(edge(uid, owner))).exists()) throw Error('ALREADY_FRIENDS');
         const best=(await tx.get(card(uid))).data()?.best || 0;
         tx.set(card(uid), {name, ...values(stats),best});
-        tx.set(edge(uid, owner), {token});
-        tx.set(edge(owner, uid), {token});
+        const entry=play?{token,live:{key,action:'accept',from:owner,at:serverTimestamp()}}:{token};
+        tx.set(edge(uid, owner), entry);
+        tx.set(edge(owner, uid), entry);
         tx.set(invite(token), {closed:true});
+        if(play)return {owner,key};
       });
     },
     revoke: token => transact(tx => { tx.set(invite(token), {closed:true}); }),

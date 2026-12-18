@@ -8,8 +8,9 @@ const sizes=[[320,440],[320,480],[320,528],[320,568],[330,650],[360,610],[360,68
    await b.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
    await b.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
    await b.click('[data-topact=shahak]'); await b.until("!!document.querySelector('.ak[data-phase=hangar]')");
+   await b.ev("document.querySelector('.ak-phone-hint')?.click()");
    const info=`(()=>{
-    const details=[...document.querySelectorAll('.ak-title,.ak-callsign,.ak button,.ak-lede,.ak-baseline>span,.ak-stick,.ak-crest,.ak input')].filter(n=>n.offsetWidth);
+    const details=[...document.querySelectorAll('.ak-wordmark strong,.ak-wordmark h1,.ak button,.ak-lede,.ak-baseline>span,.ak-stick,.ak-crest,.ak input')].filter(n=>n.offsetWidth);
     const p=details.map(n=>[n.dataset.ak||n.dataset.hold||n.classList[0]||'best',n.getBoundingClientRect()]);
     const issues=[];
     for(let i=0;i<p.length;i++){
@@ -26,7 +27,7 @@ const sizes=[[320,440],[320,480],[320,528],[320,568],[330,650],[360,610],[360,68
    for(const mode of ['menu','combat','circuit']){
      if(mode!=='menu'){
        if(mode==='circuit'){await b.click('[data-ak=pause]');await b.click('[data-ak=menu]');await b.click('[data-ak=circuit]');}
-       await b.click('[data-ak=start]');
+       else await b.click('[data-ak=start]');
      }
      for(const [w,h,notch] of sizes){
        await b.send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:true});

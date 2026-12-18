@@ -34,7 +34,10 @@
     }
     function level(play) {
       active=play;
-      if(audio)volume.gain.setTargetAtTime(enabled&&active?.51:0,audio.currentTime,.038);
+      if(audio){
+        volume.gain.cancelScheduledValues(audio.currentTime);
+        volume.gain.setTargetAtTime(enabled&&active?.51:0,audio.currentTime,.038);
+      }
     }
     function blip(hz,end,duration,amp,wave='sine',offset=0) {
       if(!enabled||!active||!audio)return;
@@ -59,6 +62,9 @@
     function play(k) {
       if(!enabled||!active)return;
       switch(k){
+        case 'encounter':rush(2300,190,.94,.52);blip(180,31,.96,.44,'triangle');blip(88,46,.64,.24,'sine',.26);break;
+        case 'kill':rush(2700,390,.5,.24);blip(870,580,.16,.12);blip(1060,1450,.26,.1,'sine',.105);break;
+        case 'end':blip(184,42,.58,.35,'triangle');break;
         case 'gun': rush(2850,130,.155,.38);blip(148,42,.14,.28,'triangle');break;
         case 'boom': rush(1520,160,1.48,1);blip(125,24,1.27,.6);break;
         case 'warning': blip(860,600,.27,.15);break;
@@ -79,13 +85,25 @@
     }
     return {
       set,level,play,
+      finish(win,tied,promoted){
+        if(!enabled||!audio)return;
+        level(true);
+        const now=audio.currentTime;
+        wind.frequency.setTargetAtTime(130,now,.19);
+        motor.frequency.setTargetAtTime(36,now,.22);
+        const phrase=tied?[294,392]:win?[294,440,587,740]:[330,294,220];
+        phrase.forEach((n,i)=>blip(n,n,.39,.12,'triangle',.18+.105*i));
+        if(promoted)[587,740,880,1175].forEach((n,i)=>blip(n,n,.42,.092,'sine',.96+i*.081));
+        volume.gain.setTargetAtTime(0,now+(promoted?1.61:1.05),.08);
+        active=false;
+      },
       engine(s) {
         if(!audio||!enabled||!active)return;
         const t=audio.currentTime;
         motor.frequency.setTargetAtTime(47+s.u.speed*.38,t,.14);
         wind.frequency.setTargetAtTime((s.u.boost?600:185)+s.u.speed*2.6,t,.18);
         if(s.warning&&t>alarm){
-          alarm=t+(s.warning.dist<450?.205:.43);play('warning');
+          alarm=t+(s.warning.eta!=null&&s.warning.eta<1.4?.165:.42);play('warning');
         }
       },
       close(){if(audio){audio.close().catch(()=>{});audio=null;}}

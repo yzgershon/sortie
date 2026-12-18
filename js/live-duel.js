@@ -92,7 +92,7 @@
           plane:state.ready?.[seat],otherGone:state.closed?.[other],asked:state.again?.[seat],
           invited:state.again?.[other],over:recent?.ended};
       },
-      ready:plane=>send('ready',{plane}),again:()=>send('again'),leave,
+      ready:(plane,outfit)=>send('ready',{plane:plane>2?(plane===6?0:1):plane,outfit}),again:()=>send('again'),leave,
       neutral(){held=null;lastPad='';send('neutral');},
       input(i,immediate=false){
         if(!connected||state.waiting||document.hidden||!['count','flight'].includes(state.phase))return;

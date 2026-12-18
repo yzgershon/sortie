@@ -82,7 +82,7 @@ async function run(){
     check('narrow screens can switch sides and accept an invite',r.phase==='hangar');
     await size(1165,665);await delay(300);
     await click(1,'[data-ak=next]');await click(1,'[data-ak=start]');
-    await until(()=>exists(0,'.ak-baseline .ready'),'other side ready');
+    await until(()=>exists(0,'.ak-lobby-status .ready'),'other side ready');
     await shot('current-wait');
     await click(0,'[data-ak=start]');await both('.ak[data-phase=count]');
     // Both triggers must be held BEFORE the first server tick to test

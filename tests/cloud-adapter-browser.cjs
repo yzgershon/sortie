@@ -95,7 +95,7 @@ function bundle(legacy){
    const other=await recipient.ev("document.querySelector('[data-friend-name]').value");
    await recipient.click('[data-friend=submit]');
    await recipient.until("!!document.querySelector('[data-friend=remove0]')");
-   assert.deepEqual((await card.get()).data(),{name:alias,briefs:1,best:0,tenths:12});
+   assert.deepEqual((await card.get()).data(),{name:alias,briefs:1,best:0,tenths:12,rank:0});
    pass('two accounts join without a typed name or private profile',other.length>2&&(await db.doc('friendCards/sdk-friend').get()).data().name===other);
    pass('friend gets correct rounded hours from adjustment and no journal data',await recipient.ev("Store.count()===0&&document.querySelector('.friends dd').textContent==='1.2'"));
    await recipient.click('.friends__close');
@@ -122,7 +122,11 @@ function bundle(legacy){
    assert.deepEqual(sent,(await bSide.get()).data().duel);
    assert.deepEqual(Object.keys(sent).sort(),['answer','createdAt','from','mode','score','seed','series']);
    pass('explicit share updates both edges and an already open Friends list',sent.score===first.score&&sent.seed===first.seed&&sent.answer===-1&&sent.mode==='combat');
-   assert.deepEqual((await card.get()).data(),{name:alias,briefs:1,best:first.score,tenths:15});
+   await second.until('Insignia.current()>115',12000);
+   const rank=await b.ev('Insignia.info(Insignia.current()).index');
+   await b.until("Cloud.friends().list().then(()=>true)");
+   assert.deepEqual((await card.get()).data(),{name:alias,briefs:1,best:first.score,tenths:15,rank});
+   pass('game XP follows this account to a second browser only',await b.ev('Insignia.current()')===await second.ev('Insignia.current()')&&await recipient.ev('Insignia.current()')===0);
    await recipient.click('[data-friend=pilot0]');await recipient.click('[data-friend=fly]');
    const reply=await finishRound(recipient,false);
    pass('recipient gets the same seed and a private choice to share',reply.seed===first.seed&&reply.score===0&&(await aSide.get()).data().duel.answer===-1);

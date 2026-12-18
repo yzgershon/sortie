@@ -14,11 +14,11 @@
     function event(e) {
       const mine=e.id===seat,j=pilots[e.id];
       const cue=k=>sounds.push(k);
-      const puff=(p,size,kind='fire')=>s.bursts.push({p,size,kind,life:1});
+      const puff=(p,size,kind='fire',motion=null)=>s.bursts.push({p,size,kind,life:1,motion});
       switch(e.kind){
         case 'gun':
           s.traces.push({from:e.from,to:e.to,friendly:mine,life:mine?.075:.13});
-          if(mine){cue('gun');s.shots++;}
+          if(mine){cue('gun');s.shots++;}else j.firingAtYou=s.time+1.12;
           if(e.hit)puff(e.to,5,'spark');
           break;
         case 'damage':
@@ -27,7 +27,8 @@
           else{s.hitMark=.16;cue('hit');}
           break;
         case 'boom':
-          puff(e.p,55);cue('boom');if(mine)s.rumble=.58;
+          puff(e.p,55,'fire',j.v.slice());cue('boom');if(mine)s.rumble=.58;
+          else if(s.u.health){s.confirmed={at:s.time,name:j.name};cue('kill');}
           break;
         case 'impact':puff(e.p,23);break;
         case 'launch':
@@ -51,7 +52,7 @@
       s.goal=frame.goal;s.limit=frame.limit;s.tick=frame.tick;s.time=s.tick*S.STEP;
       if(cut){
         for(const list of [s.traces,s.flares,s.rockets,s.alerts,s.bursts,sounds])list.length=0;
-        for(const j of pilots)j.trail=[];
+        for(const j of pilots){j.trail=[];j.firingAtYou=0;}
       }
       for(let n=0;n<2;n++){
         const j=pilots[n],v=frame.pilots[n];
@@ -69,7 +70,11 @@
       s.rockets=frame.rockets.map(v=>{
         const old=s.rockets.find(m=>m.key===v.key),path=old?.path||[];
         path.push(v.p);if(path.length>24)path.shift();
-        return {...v,path,from:old?.to||v.p,to:v.p};
+        const elapsed=(frame.tick-prev.tick)*S.STEP;
+        const v0=old&&elapsed>0?mul(sub(v.p,old.to),1/elapsed):null;
+        const velocity=v0&&S.length(v0)>100&&S.length(v0)<750?v0:old?.velocity||
+          mul(S.unit(sub(pilots[1-v.owner].p,v.p)),412);
+        return {...v,path,velocity,from:old?.to||v.p,to:v.p};
       });
       for(const e of frame.events)event(e);
       if(sounds.length>12)sounds.splice(0,sounds.length-12);
@@ -92,8 +97,7 @@
       for(const r of s.rockets){
         r.p=vec(r.from,r.to,k);
         if(r.owner!==other||!r.homing)continue;
-        const d=sub(r.p,s.u.p),dist=S.length(d);
-        if(!s.warning||dist<s.warning.dist)s.warning={dist,angle:wrap(Math.atan2(d[0],d[2])-s.u.yaw)};
+        s.warning=S.soonest(s.warning,S.threat(s.u,r.p,r.velocity,pilots[other],true));
       }
       for(const f of s.flares){
         f.path.push(f.p);if(f.path.length>24)f.path.shift();

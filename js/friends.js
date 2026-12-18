@@ -6,6 +6,104 @@
   // Subscribe only to the signed-in user's own friend links.
   // No journal or other member directory is queried for this indicator.
   let watcher=null, owner='', expiry=[], alarm, refreshPanel=null, revisionNumber=0;
+  // Invitations are scoped to a reciprocal friend edge. Resolve the name
+  // from its shared pilot card, never from Google, an email or a journal.
+  let notices=new Map(), alertNode=null, alertTimer=null, showingKey='', inviteBusy=false;
+  const issued=new Map();
+  function hideAlert(){
+    clearTimeout(alertTimer);alertNode?.remove();alertNode=null;showingKey='';
+  }
+  function canShow(){
+    if(document.hidden||document.querySelector('#authGate:not([hidden]),#lockScreen:not([hidden]),#app[hidden]'))return;
+    const game=document.querySelector('.shahak-shell[open] .ak');
+    if(game){
+      if(game.hasAttribute('data-duel')||!['hangar','friends','paused','result','more','flight','count'].includes(game.dataset.phase))return;
+      const panel=game.querySelector('.ak-social[open]:not([hidden])');
+      if(panel?.querySelector('[data-friend="acceptLive"]'))return;
+      return panel||game.querySelector('.ak-screen');
+    }
+    const modal=document.querySelector('dialog[open]');
+    if(modal?.querySelector('[data-friend="acceptLive"]'))return;
+    if(modal&&!modal.querySelector('.friends'))return;
+    return modal||document.body;
+  }
+  function renderAlert(){
+    clearTimeout(alertTimer);
+    const now=Date.now();
+    for(const [k,n] of notices)if(n.expires<=now)notices.delete(k);
+    const notice=notices.values().next().value;
+    if(!notice){hideAlert();return;}
+    alertTimer=setTimeout(renderAlert,420);
+    const slot=canShow();
+    if(!slot||!notice.name||inviteBusy){
+      if(!slot||!notice.name){showingKey='';alertNode?.remove();}
+      return;
+    }
+    if(showingKey===notice.key&&alertNode?.parentElement===slot)return;
+    alertNode?.remove();showingKey=notice.key;
+    const node=alertNode=document.createElement('aside');
+    node.className='sortie-game-invite';node.dir='rtl';
+    node.setAttribute('aria-live','polite');node.setAttribute('aria-label','הזמנה למשחק בשחק');
+    node.innerHTML='<div>'+icon('fighter')+'<span><bdi></bdi> '+(notice.join?'הצטרף למשחק':'הזמין אותך למשחק')+'</span></div>'+
+      '<div><button type="button" data-duel-reply="accept">'+(notice.join?'להצטרף':'אישור')+'</button>'+
+      '<button type="button" data-duel-reply="decline">'+(notice.join?'אחר כך':'דחייה')+'</button></div>';
+    node.querySelector('bdi').textContent=notice.name;
+    node.addEventListener('click',async event=>{
+      const btn=event.target.closest('[data-duel-reply]');
+      if(!btn||inviteBusy||notice!==notices.get(notice.key)||notice.expires<=Date.now()||notice.uid!==owner||!canShow())return;
+      const reply=btn.dataset.duelReply;
+      inviteBusy=true;
+      node.querySelectorAll('button').forEach(b=>b.disabled=true);
+      try{
+        const api=Cloud.friends();
+        if(api.uid!==notice.uid)return;
+        if(!notice.join)await api.liveInvite(notice.id,notice.token,reply,notice.key);
+        notices.delete(notice.key);
+        if(notice.join)issued.delete(notice.token);
+        if(reply==='accept'){
+          const c=await api.detail(notice.id);
+          if(owner!==api.uid||!c||c.token!==notice.token||c.live?.key!==notice.key||
+            c.live.action!=='accept'||c.live.expires<=Date.now()||!canShow())return;
+          if(Arena.prepareInvite()){
+            // If acceptance opened the in-game picker, keep that pilot's
+            // card behind the match. Its pending list read must not win.
+            refreshPanel?.(null,c);
+            OnlineDuel.start(api,c,()=>refreshPanel?.());
+          }
+        }
+      }catch(_){
+        if(node.isConnected){
+          node.querySelector('span').textContent='לא ניתן להשיב כרגע. נסו שוב דרך החברים.';
+          notices.delete(notice.key);
+          await new Promise(resolve=>setTimeout(resolve,1800));
+        }
+      }finally{
+        inviteBusy=false;hideAlert();renderAlert();
+      }
+    });
+    slot.appendChild(node);
+  }
+  function receiveOffers(api,links){
+    for(const [token,until] of issued)if(until<Date.now())issued.delete(token);
+    const fresh=new Map();
+    if(links&&api.detail&&api.liveTicket&&g.OnlineDuel)for(const [id,edge] of links){
+      const l=edge.live,join=l?.mine&&l.action==='accept'&&issued.has(edge.token);
+      if(!l||l.expires<=Date.now()||!join&&(l.action!=='offer'||l.mine))continue;
+      const previous=notices.get(l.key);
+      if(previous&&previous.id===id&&previous.token===edge.token){fresh.set(l.key,previous);continue;}
+      const notice={id,uid:api.uid,token:edge.token,key:l.key,expires:l.expires,join};
+      fresh.set(l.key,notice);
+      Promise.resolve().then(()=>api.detail(id)).then(c=>{
+        if(owner!==api.uid||notices.get(l.key)!==notice)return;
+        if(!c||c.token!==edge.token||c.live?.key!==l.key||c.live.action!==l.action){notices.delete(l.key);}
+        else notice.name=c.name;
+        renderAlert();
+      }).catch(()=>{if(notices.get(l.key)===notice){notices.delete(l.key);renderAlert();}});
+    }
+    notices=fresh;renderAlert();
+  }
+  g.addEventListener('visibilitychange',renderAlert);
+  g.addEventListener('sortie:session-ended',()=>{issued.clear();disconnect();});
   function pending() {
     return expiry.filter(t=>t>Date.now()).length+Number(!!g.LiveDuel?.incoming());
   }
@@ -24,7 +122,7 @@
   }
   function disconnect() {
     if(watcher)watcher();
-    watcher=null;owner='';expiry=[];last='';badge();
+    watcher=null;owner='';expiry=[];last='';notices.clear();hideAlert();badge();
   }
   function watch(api) {
     if(!api.watchIncoming||owner===api.uid)return;
@@ -33,7 +131,7 @@
     let previous;
     watcher=api.watchIncoming(function (times,revision,links) {
       if(owner!==api.uid)return;
-      if(links!==undefined)g.OnlineDuel?.links(api.uid,links);
+      if(links!==undefined){g.OnlineDuel?.links(api.uid,links);receiveOffers(api,links);}
       expiry=times;badge();
       const key=revision??times.join(',');
       if(key!==previous)revisionNumber++;
@@ -75,8 +173,9 @@
       }
       return temporaryName;
     }
-    const inviteUrl=key=>'https://tachkir.com/#/friend/'+key;
-    function shareData(key){return {title:T.friendShareTitle,url:inviteUrl(key)};}
+    let playToken='';
+    const inviteUrl=key=>'https://tachkir.com/#/'+(playToken===key?'play/':'friend/')+key;
+    function shareData(key){return {title:playToken===key?'הזמנה לדו־קרב בשחק':T.friendShareTitle,url:inviteUrl(key)};}
     function canShare(key='0'.repeat(32)){
       try{return typeof navigator.share==='function'&&(!navigator.canShare||navigator.canShare(shareData(key)));}
       catch(_){return false;}
@@ -144,8 +243,21 @@
       }
       return service.list();
     }
-    async function updateRounds(links) {
-      if(!active()||visiblePeer===null||busy())return;
+    async function updateRounds(links,accepted) {
+      if(!active()||busy())return;
+      if(accepted&&game){
+        generation++;api=apiForAccount();launchKey='';detail(accepted);
+        return;
+      }
+      if(playToken&&links&&root.querySelector('[data-friend="revoke"]')){
+        const c=[...links.values()].find(v=>v.token===playToken&&v.live?.mine&&v.live.action==='accept');
+        if(c&&c.live.expires>Date.now()){
+          issued.delete(playToken);notices.delete(c.live.key);renderAlert();playToken='';
+          launchKey=c.live.key;
+          return load(null,'',c.id);
+        }
+      }
+      if(visiblePeer===null)return;
       const now=++generation, peer=visiblePeer;
       // Change the action at the same time as its badge. A tap during
       // the account refresh must enter the new round, never the old one.
@@ -178,7 +290,8 @@
         if (!active() || generation !== run) return;
         apiForAccount();
         if(result.name)watch(api);
-        if (invitation) consent(result, invitation);
+        if (invitation&&result.linked)load(null,'כבר חברים. אפשר לשלוח הזמנה ישירה למשחק.',result.linked);
+        else if (invitation) consent(result, invitation);
         else {
           const c=peer&&result.friends.find(v=>v.id===peer&&!v.unavailable);
           if(c)detail(c,success);else list(result,success);
@@ -208,8 +321,8 @@
       return {text:me===other?T.friendTie:me>other?T.friendWin:T.friendLoss,action:T.friendAgain,me,other};
     }
     function face(c) {
-      const badge=Insignia.info(c.tenths);
-      return Insignia.patch(c.tenths)+'<div class="friends__identity"><strong dir="auto">'+esc(c.name)+
+      const badge=Insignia.info(Insignia.friendXP(c));
+      return Insignia.patch(Insignia.friendXP(c))+'<div class="friends__identity"><strong dir="auto">'+esc(c.name)+
         '</strong><small>'+esc(badge.name)+'</small></div>';
     }
     function flight(c,answer) {
@@ -305,13 +418,13 @@
       const turnCard=game?'<section class="duel-invite ak-turns'+(status.incoming?' on':'')+'"><header><strong>אתגר בתורות</strong><span dir="ltr">24h</span></header>'+
         (info||'<p>'+T.friendDuelHint+'</p>')+'<div class="ak-match-actions">'+turnActions+'</div></section>':'';
       const liveCard=duel?.html||'';
-      const gameCard=game?'<div class="ak-rival">'+Insignia.patch(c.tenths)+
-        '<div class="friends__identity"><strong>'+esc(Insignia.info(c.tenths).name)+'</strong>'+
+      const gameCard=game?'<div class="ak-rival">'+Insignia.patch(Insignia.friendXP(c))+
+        '<div class="friends__identity"><strong>'+esc(Insignia.info(Insignia.friendXP(c)).name)+'</strong>'+
         '<small>שיא באתגרים · <bdi>'+(c.best||'—')+'</bdi></small></div>'+series(d)+'</div>'+
         '<div class="ak-duels">'+(status.incoming&&!duel?.incoming?turnCard+liveCard:liveCard+turnCard)+'</div>':'';
       paint(game?'מול '+c.name:T.friendGameLabel,(success?note(success):'')+(game?gameCard:
-        '<div class="friends__dossier" data-craft="'+Insignia.info(c.tenths).kind+'"><header>'+face(c)+'</header>'+numbers(c)+
-        '<p>'+esc(Insignia.nextText(c.tenths))+'</p></div>'+(duel?.html||'')+info+series(d)+
+        '<div class="friends__dossier" data-craft="'+Insignia.info(Insignia.friendXP(c)).kind+'"><header>'+face(c)+'</header>'+numbers(c)+
+        '</div>'+(duel?.html||'')+info+series(d)+
         (d?'':'<p>'+T.friendDuelHint+'</p>')+
         turnActions+'<p class="friends__privacy">'+icon('lock')+'<span>'+T.friendShared+'</span></p>'+back()),{
           ...duel?.actions,back:home,
@@ -332,7 +445,7 @@
     }
     function pilotList(data,success,priority){
       const friends=data.friends.filter(c=>!c.unavailable).sort((a,b)=>priority(b)-priority(a));
-      const handlers={add:()=>list(data,'',true)};
+      const handlers={add:()=>list(data,'',true),playLink:()=>invite(publicName(data),ui.totals(),true)};
       const rows=friends.map((c,i)=>{
         const status=roundStatus(c),duel=liveEntry(c);
         const active=status.incoming||duel?.incoming;
@@ -342,11 +455,24 @@
           rosterPosition={peer:c.id,top:root.scrollTop};
           detail(c);
         };
+        const direct=api.liveInvite&&api.liveTicket&&g.OnlineDuel&&!(c.live&&['offer','accept'].includes(c.live.action)&&c.live.expires>Date.now());
+        if(direct){
+          handlers['sendLive'+i]=()=>write(service=>service.liveInvite(c.id,c.token,'offer'),key=>{
+            launchKey=key;load(null,'',c.id);
+          });
+          return '<div class="ak-invite-row"><button class="ak-pilot" type="button" data-friend="sendLive'+i+'">'+
+            Insignia.patch(Insignia.friendXP(c))+'<span><strong dir="auto">'+esc(c.name)+'</strong><small>'+
+            (active?esc(hint):esc(Insignia.info(Insignia.friendXP(c)).name))+'</small></span><em>הזמנה</em></button>'+
+            '<button class="ak-duel-details" type="button" data-friend="pilot'+i+'" aria-label="'+esc('כרטיס טייס ואתגר בתורות · '+c.name)+'">'+icon('chevLeft')+'</button></div>';
+        }
         return '<button type="button" class="ak-pilot'+(active?' ak-incoming':'')+'" data-friend="pilot'+i+'">'+
-          Insignia.patch(c.tenths)+'<span><strong dir="auto">'+esc(c.name)+'</strong><small>'+esc(hint)+'</small></span>'+icon('chevLeft')+'</button>';
+          Insignia.patch(Insignia.friendXP(c))+'<span><strong dir="auto">'+esc(c.name)+'</strong><small>'+esc(hint)+'</small></span>'+icon('chevLeft')+'</button>';
       });
       const add=api.create?button('add','הוספת חבר','personPlus','glass'):'';
-      paint('אתגר חבר',(success?note(success):'')+
+      const play=api.create&&api.liveInvite&&api.liveTicket&&g.OnlineDuel?
+        '<section class="ak-invite-link">'+button('playLink','שיתוף קישור למשחק','share','lit')+
+          '<p>קישור חד־פעמי לחניכי תחקיר. אישור הקישור מוסיף אתכם כחברים ופותח דו־קרב חי.</p></section>':'';
+      paint('משחק אונליין',(success?note(success):'')+play+
         (rows.length?'<div class="ak-pilots">'+rows.join('')+'</div>':
           '<div class="ak-no-pilots">'+icon('fighter')+'<h3>עוד אין חברים לטיסה</h3><p>שתפו קישור לחברות כדי לטוס יחד או להתחרות בתורות.</p></div>')+add,handlers);
       root.classList.add('ak-roster');visiblePeer='';
@@ -369,7 +495,7 @@
       var body = success ? note(success) : '';
       body+='<section class="friends__quick">'+
         '<button type="button" class="friends__alias" data-friend="edit" aria-label="'+esc(T.friendAlias+' · '+alias)+'">'+
-        Insignia.patch(stats.tenths)+'<span>'+T.friendName+'<strong dir="auto">'+esc(alias)+'</strong></span>'+icon('pencil')+'</button>'+
+        Insignia.patch(Insignia.current())+'<span>'+T.friendName+'<strong dir="auto">'+esc(alias)+'</strong></span>'+icon('pencil')+'</button>'+
         (!data.name?numbers({...stats,best:data.best})+privacy:'')+
         button('new',native?T.friendSend:T.friendCreate,native?'share':'personPlus','lit')+
         '<p>'+T.friendQuickHint+'</p></section>';
@@ -401,7 +527,7 @@
       if (data.pending.length) {
         body += '<h3>' + T.friendPending + '</h3>';
         data.pending.forEach(function (i,index) {
-          actions['pending'+index] = function () { link(i.token); };
+          actions['pending'+index] = function () { link(i.token,false,!!i.play); };
           var until = new Date(i.expires).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
           body += button('pending'+index, T.friendUntil + ' ' + until, 'clock', 'glass');
         });
@@ -412,20 +538,22 @@
     // Only a successful server transaction can hand out a link. Try the
     // native sheet immediately. If the browser has expired the tap during
     // a slow commit, the dedicated share button starts a fresh gesture.
-    function invite(name,stats) {
+    function invite(name,stats,play=false) {
       if(navigator.onLine===false){unavailable(Error('SYNC_REQUIRED'),home);return;}
-      write(service=>service.create(name,stats),key=>{watch(api);link(key,true);});
+      write(service=>play?service.create(name,stats,true):service.create(name,stats),key=>{watch(api);link(key,true,play);});
     }
     function consent(data, invitation) {
       var stats = ui.totals();
       var head = invitation ? '<p>' + T.friendFrom + ' <strong dir="auto">' + esc(data.inviter) + '</strong></p>' : '';
-      paint(invitation ? T.friendJoin : T.friendAlias, head +
+      const play=!!(data.play&&invitation);
+      if(play)head='<p><strong dir="auto">'+esc(data.inviter)+'</strong> הזמין אותך לדו־קרב חי בשחק. האישור יוסיף אתכם כחברים ויפתח את המשחק.</p>';
+      paint(play?'הזמנה למשחק בשחק':invitation ? T.friendJoin : T.friendAlias, head +
         '<label class="friends__field">' + T.friendName +
           '<input class="input" dir="auto" data-friend-name maxlength="40" autocomplete="off" placeholder="' +
           esc(T.friendNameHint) + '" value="' + esc(publicName(data)) + '"></label>' +
         '<div class="friends__row"><h3>' + T.friendYourCard + '</h3>' + numbers({...stats,best:data.best}) + '</div>' + privacy +
         (invitation ? '' : '<p>' + T.friendLinkHint + '</p>') +
-        '<p role="alert" hidden></p>' + button('submit', invitation ? T.friendAccept : canShare()?T.friendSend:T.friendCreate, invitation ? 'check' : canShare()?'share':'personPlus','lit') +
+        '<p role="alert" hidden></p>' + button('submit', play?'אישור חברות והצטרפות':invitation ? T.friendAccept : canShare()?T.friendSend:T.friendCreate, invitation ? 'check' : canShare()?'share':'personPlus','lit') +
         (invitation ? button('decline',T.cancel) : back()), {
           back:home, decline:function () { sheet.close(); },
           submit:function () {
@@ -435,7 +563,10 @@
               error.textContent = T.friendBadName; error.hidden = false; field.focus(); return;
             }
             if (invitation) {
-              write(function (service) { return service.accept(invitation,name,stats); }, function () { load(null,T.friendAdded); }, invitation);
+              if(play)write(service=>service.accept(invitation,name,stats,true),accepted=>{
+                watch(api);launchKey=accepted.key;load(null,'',accepted.owner);
+              },invitation);
+              else write(function (service) { return service.accept(invitation,name,stats); }, function () { load(null,T.friendAdded); }, invitation);
             } else {
               invite(name,stats);
             }
@@ -445,9 +576,11 @@
         if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); root.querySelector('[data-friend=submit]').click(); }
       };
     }
-    function link(key, newlyCreated=false) {
+    function link(key, newlyCreated=false, play=false) {
+      playToken=play?key:'';
+      if(play)issued.set(key,Date.now()+86400000);
       const url=inviteUrl(key),native=canShare(key);
-      paint(T.friendLink,'<p>' + T.friendLinkHint + '</p><input class="input" readonly dir="ltr" aria-label="' + T.friendLink +
+      paint(play?'קישור למשחק':T.friendLink,'<p>' + (play?'השאירו את המסך פתוח. כשהחבר יאשר תעברו להאנגר. הקישור חד־פעמי ותקף ל־24 שעות.':T.friendLinkHint) + '</p><input class="input" readonly dir="ltr" aria-label="' + T.friendLink +
         '" value="' + esc(url) + '"><div class="friends__actions">' +
         (native ? button('share',T.friendShare,'share','lit') : '') +
         button('copy',T.friendCopy,'copy',native ? 'glass' : 'lit') + '</div>' +

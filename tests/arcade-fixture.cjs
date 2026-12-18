@@ -6,7 +6,7 @@ async function finishRound(page,fire) {
   await page.ev(`(()=>{
     const sim=window.WingSim,step=sim.tick;
     sim.tick=(state,input)=>{
-      for(let i=0;!state.ended&&i<120;i++)step(state,{...input,fire:${!!fire}});
+      for(let i=0;!state.ended&&i<(state.format==='quick'?600:120);i++)step(state,{...input,fire:${!!fire}});
       if(state.ended){
         sim.tick=step;
         window.finishedRound={seed:state.seed,mode:state.mode,score:state.score,ticks:state.tick,kills:state.u.kills};

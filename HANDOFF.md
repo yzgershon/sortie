@@ -2,6 +2,14 @@
 
 Updated 2026-12-18. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v43 · Shahak progression, combat and invitations · December 18
+
+The approved destination is **https://tachkir.com/ only** on branch `tachkir`. Leave GitHub Pages and `main` at v41. This release includes hosting, the reviewed Firestore rules and the dedicated `worker/shahak.jsonc` duel service with `GAME_ENABLED:true`. The notebook and reminder Worker, enrollment and sign-in configuration stay unchanged. For actual production status and hashes check the local `dev/v43-receipt.json` and `dev/v43-production-handoff.md`.
+
+Shahak has a new flight deck, aircraft and paint selection, first-to-ten solo play against five bots, solo first-to-three, live and asynchronous challenges, rank and result sequences, hold-only right-side boost and directional threat warnings. The private game totals and logged hours and briefs feed the same 21 divisions. Shared cards expose the current division. Competitive anti-cheat and large-scale capacity are outside the current design. Live rooms remain capped at 90 new rooms per UTC day. The updated Hebrew notice is dismissible on Home.
+
+Run `node tools/test.cjs`, `node tests/notebook-upgrade.cjs --v42` and `node tools/test-cloud-emulators.cjs --duels` in sequence. Use the x64 toolchain on Windows ARM for workerd and Wrangler. See `multiplayer/README.md` for gameplay and operational details.
+
 ## v42 · Phone landscape fix and publishing scope · December 18
 
 Yishai directed that all future Sortie releases go to **https://tachkir.com/ only**. Use Firebase Hosting for project `sortie-7900c` with `--only hosting` and the verified 64-file staging folder. The original GitHub Pages site must stay on v41 at `e3815b8`. Pushing GitHub main would publish the original site, so keep changes on the local tachkir branch and base future work on its latest released commit. The ignored `dev/v42-production-handoff.md` records the deployed commit and checks.

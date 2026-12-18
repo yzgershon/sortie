@@ -95,7 +95,7 @@
     paired,seat,
     keys:DuelControls.help(seat),
     get status(){return {...state,connected,occupied,...DuelControls.view(state,seat),over:recent?.ended};},
-    ready:plane=>command('ready',{plane}),again:()=>command('again'),
+    ready:(plane,outfit)=>command('ready',{plane:plane>2?(plane===6?0:1):plane,outfit}),again:()=>command('again'),
     neutral(){activePad=null;command('neutral');lastInput='';},
     leave(){
       if(!engaged())return;

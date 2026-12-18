@@ -48,11 +48,13 @@ async function test(a,b,edgeA,edgeB,pass) {
     await select(a,'[data-friend=leaveLive]');
     await select(b,'[data-topact=friends].has-incoming');
     pass('invitation reaches Home without opening anything',await b.ev("!document.querySelector('#sheet').open&&!Arena.active()"));
-    await click(b,'[data-topact=friends]');await click(b,'[data-friend=pilot0]');
-    await select(b,'[data-friend=acceptLive]');
+    await select(b,'[data-duel-reply=accept]');
+    pass('named invitation appears on Home',await b.ev("!!document.querySelector('.sortie-game-invite bdi').textContent"));
     pass('receiving a challenge requires no game service access',reads===0&&(await edgeA.get()).data().live.action==='offer');
     await b.shot('v38-live-offer');
-    await click(b,'[data-friend=leaveLive]');
+    await click(b,'[data-duel-reply=decline]');
+    await select(a,'[data-friend=inviteLive]');
+    await click(b,'[data-topact=friends]');await click(b,'[data-friend=pilot0]');
     await both(p=>select(p,'[data-friend=inviteLive]'));
     pass('declining clears the offer on both screens',(await edgeA.get()).data().live.action==='decline');
     await click(a,'[data-friend=inviteLive]');
@@ -60,7 +62,7 @@ async function test(a,b,edgeA,edgeB,pass) {
     await wait('hangar');
     pass('both browser accounts join a single workerd match after explicit acceptance',reads===2);
     await click(a,'[data-ak=next]');await click(a,'[data-ak=start]');
-    await select(b,'.ak-baseline .ready');
+    await select(b,'.ak-lobby-status .ready');
     pass('server waits for both ready signals',await b.ev("document.querySelector('.ak').dataset.phase==='hangar'"));
     await click(b,'[data-ak=start]');await wait('flight');
     pass('synchronized takeoff in the authenticated interface');
@@ -94,15 +96,15 @@ async function test(a,b,edgeA,edgeB,pass) {
       await p.ev("window.gameCanvas=document.querySelector('.ak-world');true");
     });
     await game(a,'start');await select(a,'.ak[data-phase=flight]');await game(a,'pause');
-    await game(a,'challenge');await cardAction(a,'pilot0');await cardAction(a,'inviteLive');
+    await game(a,'challenge');await cardAction(a,'sendLive0');
     await select(b,'[data-ak=challenge].ak-incoming');
     pass('the other pilot sees the offer in the hangar before opening the card',
       reads===4&&await b.ev("!document.querySelector('#sheet').open&&!document.querySelector('.ak-social')"));
-    await game(b,'challenge');await cardAction(b,'pilot0');await cardAction(b,'acceptLive');
+    await click(b,'.ak-screen [data-duel-reply=accept]');
     await both(p=>select(p,'.ak[data-phase=hangar][data-duel]'));
     pass('in-game offer and acceptance each request one seat without closing Shahak',
       reads===6&&(await both(p=>p.ev("Arena.active()&&!Arena.canStartMatch()&&document.querySelector('.ak-screen').dataset.turn==='1'"))).every(Boolean));
-    await game(a,'start');await select(b,'.ak-baseline .ready');
+    await game(a,'start');await select(b,'.ak-lobby-status .ready');
     await game(b,'start');await wait('flight');
     await game(b,'pause');await game(b,'landscape');await game(b,'keep');await wait('flight');
     pass('live pilots can change their orientation independently',
@@ -132,10 +134,36 @@ async function test(a,b,edgeA,edgeB,pass) {
     await select(a,'.ak[data-phase=paused]');await select(b,'.ak[data-phase=hangar]');
     assert.deepEqual(await both(journal),before);
     pass('both game types preserve the original screens and both personal journals',pages.every(p=>!p.errors.length));
-    await both(async p=>{
-      await game(p,'exit');await click(p,'[data-topact=friends]');await click(p,'#sheet [data-friend=pilot0]');
-      await select(p,'#sheet [data-friend=inviteLive]');
-    });
+    await game(b,'exit');
+    await game(a,'exit');
+    // Recreate the link from scratch. The invitee has no existing peer
+    // record and must consent before a room or a reciprocal edge exists.
+    await a.ev("Cloud.friends().list().then(d=>Cloud.friends().remove(d.friends[0].id))");
+    await click(a,'[data-topact=shahak]');await game(a,'challenge');await cardAction(a,'playLink');
+    await select(a,'.ak-social .friends input[readonly]');
+    const invitation=await a.ev("document.querySelector('.ak-social .friends input[readonly]').value");
+    const {hash}=new URL(invitation);
+    pass('native game link matches the copyable invitation',/^#\/play\/[a-f0-9]{32}$/.test(hash)&&await a.ev('window.sentViaPicker')===invitation);
+    await b.ev("location.hash="+JSON.stringify(hash));
+    await select(b,'#sheet [data-friend=submit]');
+    pass('the game link requires explicit consent before creating a friendship or room',
+      reads===6&&!(await edgeA.get()).exists&&!(await edgeB.get()).exists&&
+      await b.ev("document.querySelector('.friends').innerText.includes('דו־קרב')"));
+    await click(b,'#sheet [data-friend=submit]');
+    await both(p=>select(p,'.ak[data-phase=hangar][data-duel]'));
+    const fresh=(await edgeA.get()).data();
+    assert.deepEqual(fresh,(await edgeB.get()).data());
+    pass('link consent opens one workerd room for the two named pilots',reads===8&&fresh.token===hash.slice(7)&&fresh.live.action==='accept');
+    const refused=await b.ev("Cloud.friends().view("+JSON.stringify(fresh.token)+").then(()=>false,()=>true)");
+    pass('accepted game link cannot be replayed',refused);
+    await game(a,'exit');
+    await select(b,'.ak[data-phase=lost], #sheet [data-friend=inviteLive]');
+    if(await b.ev("Arena.active()"))await game(b,'exit');
+    await select(a,'.ak-social:not([hidden]) [data-friend=inviteLive]');
+    await click(a,'.ak-social .friends__close');await game(a,'exit');
+    await click(a,'[data-topact=friends]');await click(a,'#sheet [data-friend=pilot0]');
+    await both(p=>select(p,'#sheet [data-friend=inviteLive]'));
+    assert.deepEqual(await both(journal),before);
   } catch(error) {
     for(const p of pages)console.error('Local game view',await p.ev("[document.querySelector('.ak')?.innerText,document.querySelector('.friends')?.innerText,Cloud.status().phase]").catch(()=>null),p.errors.slice(0,1));
     throw error;

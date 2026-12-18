@@ -28,6 +28,15 @@ async function test(name,p){await p; console.log('PASS '+name);n++;}
  });
  const token='c'.repeat(32),expired='e'.repeat(32);
  const card={name:'A',tenths:80,briefs:9,best:700};
+ const progress=(c,id='a')=>doc(c,'shahakCareers',id,'devices','2'.repeat(32));
+ await test('private counter created',assertSucceeds(setDoc(progress(a),{xp:30})));
+ await test('pilot increments own counter',assertSucceeds(setDoc(progress(a),{xp:98})));
+ await test('other pilot cannot see XP',assertFails(getDoc(progress(b))));
+ await test('instructor cannot see XP',assertFails(getDoc(progress(teacher))));
+ await test('another pilot cannot award XP',assertFails(setDoc(progress(b),{xp:225})));
+ await test('stale counter cannot overwrite progress',assertFails(setDoc(progress(a),{xp:55})));
+ await test('counter cannot include a note',assertFails(setDoc(progress(a),{xp:150,details:'private'})));
+ await test('fractional XP rejected',assertFails(setDoc(progress(a),{xp:101.1})));
  const invite=()=>({name:'A',owner:'a',createdAt:serverTimestamp(),closed:false});
  const inv=(db,k=token)=>doc(db,'friendInvites',k), profile=(db,id='a')=>doc(db,'friendCards',id);
  const link=(db,id,peer)=>doc(db,'friendLinks',id,'peers',peer);
@@ -35,6 +44,9 @@ async function test(name,p){await p; console.log('PASS '+name);n++;}
  await test('email is not a friend name',assertFails(setDoc(profile(a),{...card,name:'a@example.test'})));
  await test('only card owner can write',assertFails(setDoc(profile(b),card)));
  await test('aggregates only',assertSucceeds(setDoc(profile(a),card)));
+ await test('rank only can be added to a card',assertSucceeds(setDoc(profile(a),{...card,rank:20})));
+ await test('invalid rank rejected',assertFails(setDoc(profile(a),{...card,rank:21})));
+ await test('no exact private XP on shared card',assertFails(setDoc(profile(a),{...card,xp:765})));
  await test('owner can issue a link',assertSucceeds(setDoc(inv(a),invite())));
  await test('no invitation directory',assertFails(getDocs(collection(b,'friendInvites'))));
  await test('no profile directory',assertFails(getDocs(collection(b,'friendCards'))));
@@ -159,6 +171,25 @@ async function test(name,p){await p; console.log('PASS '+name);n++;}
  await test('no game update after removal',assertFails(match(a,game)));
  await test('removal cuts off reads',assertFails(getDoc(profile(b))));
  await test('consumed invite cannot re-link',assertFails(acceptLink(b,token)));
+ const gameKey='3'.repeat(32),gameToken='4'.repeat(32);
+ function acceptGame(k,extra={},other={}){
+   const batch=writeBatch(b),live={key:gameKey,from:'a',action:'accept',at:serverTimestamp(),...extra};
+   batch.set(link(b,'b','a'),{token:k,live});batch.set(link(b,'a','b'),{token:k,live:{...live,...other}});
+   batch.set(inv(b,k),{closed:true});
+   return batch.commit();
+ }
+ const plain='5'.repeat(32);
+ await test('create new friendship link',assertSucceeds(setDoc(inv(a,plain),invite())));
+ await test('ordinary friendship cannot imply a live acceptance',assertFails(acceptGame(plain)));
+ await test('dedicated game invitation',assertSucceeds(setDoc(inv(a,gameToken),{...invite(),play:true})));
+ await test('no forged sender on game link',assertFails(acceptGame(gameToken,{from:'b'})));
+ await test('no extra fields on game link',assertFails(acceptGame(gameToken,{score:3})));
+ await test('no asymmetric room keys',assertFails(acceptGame(gameToken,{},{key:'9'.repeat(32)})));
+ await test('game invitation starts one reciprocal room',assertSucceeds(acceptGame(gameToken)));
+ await test('consumed play link stays private',assertFails(getDoc(inv(b,gameToken))));
+ await test('friend cannot read private XP after linking',assertFails(getDoc(progress(b))));
+ const cleanupGame=writeBatch(b);cleanupGame.delete(link(b,'a','b'));cleanupGame.delete(link(b,'b','a'));
+ await test('unlink after game',assertSucceeds(cleanupGame.commit()));
  const tester=db('tester');
  await test('tester can sync privately',assertSucceeds(getDocs(collection(tester,'cadets','tester','flights'))));
  await test('tester cannot view another cadet',assertFails(getDoc(doc(tester,...path))));

@@ -47,6 +47,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
       localStorage.setItem('sortie:shahak:v1',JSON.stringify({combat:1222,'combat:1':2846,'circuit:2':495}));
     })()`);
     await tap('[data-topact=shahak]');await phase('hangar');
+    await check('upright rotation cue names the gesture in Hebrew',`document.querySelector('.ak-phone-hint')?.textContent.includes('סובבו את הטלפון לרוחב')`);
+    await tap('.ak-phone-hint');
     await ev(`(()=>{
       const camera=WingWorld.camera;
       WingWorld.camera=(s,o,w,h)=>{window.sim=s;window.opts=o;window.bounds=[w,h];return camera(s,o,w,h);};
@@ -63,7 +65,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
       "bounds.join()==='844,390'&&opts.safeLeft===54&&opts.safeRight===34&&opts.safeTop===0&&document.querySelector('.ak').classList.contains('ak-wide')");
     await ak('more');await ak('records');
     await check('earlier scores are shown separately across all three levels',
-      "[...document.querySelectorAll('.ak-records td')].map(t=>t.textContent).join('|')==='1,222|—|2,846|—|—|495'");
+      "[...document.querySelectorAll('.ak-records td')].map(t=>t.textContent).join('|')==='—|—|—|1,222|—|—|—|2,846|—|—|495|—'");
     await esc();await phase('more');await ak('settings');
     await ak('tips');await ak('camera');await ak('sens2');await ak('direction');
     await check('the other landscape direction swaps the safe edges and keeps preferences',

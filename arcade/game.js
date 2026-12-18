@@ -4,7 +4,11 @@
   'use strict';
   const S=root.WingSim, W=root.WingWorld, frames=root.WingModels.frames;
   const {clamp,PI,TAU}=S;
+  const C=root.WingCareer,{roster,paints,unlocked}=root.WingModels;
   const glyphs={
+    hangar:'<path d="M2 21V8l10-5 10 5v13M5 20V10h14v10M6 13h12M6 16h12M1 21h22"/>',
+    padlock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 6v-2"/>',
+    check:'<path d="m5 12 4 4L19 6"/>',
     more:'<path d="M3 6h18M3 12h18M3 18h18"/>',
     pilots:'<path d="M13 11.5V8l-1.5-4L10 8v3.5L4 15v1.5l6-1.5v3l-2 1.5v1l3.5-.7 3.5.7v-1L13 18v-3l6 1.5V15Z" fill="currentColor" stroke="none"/><path d="M5 4v7m-3-3 3-2 3 2M19 4v7m-3-3 3-2 3 2"/>',
     rotate:'<rect x="3" y="7" width="18" height="11" rx="2.5"/><path d="M17.5 11v3M6.5 4A9 9 0 0 1 17 3.5M15.5 1 18 4l-3 .8M18 21a10 10 0 0 1-10.5-.6M8 23l-2-3 3-.7"/>',
@@ -73,6 +77,14 @@
     if(!live?.local)try{storage=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(_){}
     if(!storage||Array.isArray(storage)||typeof storage!=='object')storage={};
     const remember=()=>{if(live?.local)return;try{localStorage.setItem(key,JSON.stringify(storage));}catch(_){}};
+    const career=!live?.paired&&root.Insignia?.pilot?.()||{
+      xp:()=>live?.paired?0:C.clean(storage.xp),
+      equipment:()=>live?.paired?{}:storage,
+      award(amount){const before=this.xp();storage.xp=before+amount;remember();return {amount,before,after:this.xp(),persisted:true};},
+      equip(plane,paint){if(!live?.paired){Object.assign(storage,{plane,paint});remember();}}
+    };
+    const equipment=career.equipment(),rank=C.info(career.xp()).index;
+    let browsing=null;
     // Older clients can still answer invitations. Those competitions use
     // the original fixed rules and never inherit a solo player's difficulty.
     let level=solo?([0,2].includes(storage.difficulty)?storage.difficulty:1):0;
@@ -83,13 +95,14 @@
     // Start in a wide game viewport without relying on sensor permission.
     const phone=!live?.paired&&Math.min(inputWindow.innerWidth,inputWindow.innerHeight)<=550&&
       (touchUI()||navigator.maxTouchPoints>0);
-    const o={t:0,id:[1,2].includes(storage.plane)?storage.plane:0,menu:true,orbit:0,
+    const o={t:0,id:unlocked(equipment.plane,rank)?equipment.plane:0,paint:paints[equipment.paint]?.unlock<=rank?equipment.paint:0,menu:true,orbit:0,
       calm:reduced||document.documentElement.dataset.theme==='calm',input:blank(),
-      cockpit:false,zoom:1,touch:phone||touchUI(),target:args.target,sunset:online?!!(args.seed%2):!!storage.sunset};
+      cockpit:false,zoom:1,touch:phone||touchUI(),target:args.target,sunset:online?!!(args.seed%2):storage.sunset!==false};
+    let format=storage.format==='dogfight'?'dogfight':'quick';
     let netKey='',mode=live?'duel':(online?args.mode:storage.mode)==='circuit'?'circuit':'combat';
     let w=0,h=0,phase='boot',state=S.start(args.seed||1,mode,level),cam;
     let raf=0,last=0,bank=0,countdown=0,closed=false,saved=false,muted=true;
-    let filming=false,zooming=false,rotating=null,stick=null,boostSwitch=false;
+    let filming=false,zooming=false,rotating=null,stick=null;
     let menuClock=0,scale=1,framesCost=0,samples=0,focusGraceUntil=-Infinity;
     let controls={},disp={},held=new Set(),manual=new Map();
     const panels=[];
@@ -97,7 +110,7 @@
     let social=null,parked=null,turn=phone?side:0,rotation=0;
     let sensitivity=[0,2].includes(storage.sensitivity)?storage.sensitivity:1;
     const touchControls=['brake','boost','fire','lock','flare','roll'];
-    const bindings={brake:'בלם אוויר',boost:'מבער',fire:'ירי',lock:'לחיצה ממושכת לנעילה, שחרור לשיגור',flare:'נורים',roll:'גלגול'};
+    const bindings={brake:'בלם אוויר',boost:'לחיצה ממושכת למבער',fire:'ירי',lock:'לחיצה ממושכת לנעילה, שחרור לשיגור',flare:'נורים',roll:'גלגול'};
     host.classList.add('ak');
     host.dir='rtl';
     host.innerHTML='<div class="ak-screen"><canvas class="ak-world" aria-hidden="true"></canvas>'+
@@ -153,6 +166,7 @@
         live?.neutral();last=slowTime=0;
       }
       rotation=next;
+      if(!next)host.querySelector('.ak-phone-hint')?.remove();
       w=rotation?height:width;h=rotation?width:height;
       host.classList.toggle('ak-upright',width<height);
       surface.dataset.turn=String(rotation);
@@ -182,7 +196,7 @@
     }
     function resetKeys() {
       held.clear();manual.clear();
-      boostSwitch=false;zooming=false;filming=false;stick=null;rotating=null;
+      zooming=false;filming=false;stick=null;rotating=null;
       o.input=blank();o.cursor=null;o.lookY=0;o.orbit=0;o.zoom=1;
       if(controls.knob)controls.knob.style.transform='';
     }
@@ -190,6 +204,7 @@
       if(!preserve)panels.length=0;
       phase=next;host.dataset.phase=phase;
       if(next==='hangar')announce.textContent='';
+      if(next!=='count')host.classList.remove('ak-opening');
       host.classList.toggle('ak-live',next==='flight'||next==='count');
       host.classList.toggle('ak-circuit',mode==='circuit');
       layer.innerHTML=html;layer.scrollTop=0;
@@ -268,7 +283,8 @@
       if(!b)return;
       const count=args.incoming?.()||0;
       b.classList.toggle('ak-incoming',count>0);
-      b.setAttribute('aria-label',count?'אתגר חבר · הזמנות חדשות: '+count:'אתגר חבר');
+      const label=b.classList.contains('ak-sortie')?'משחק אונליין':'אתגר חבר';
+      b.setAttribute('aria-label',count?label+' · הזמנות חדשות '+count:label);
     }
     bind(inputWindow,'sortie:challenges-changed',updateInvites);
     function menuButton(){
@@ -295,9 +311,9 @@
     function records(){
       panel('records','<div class="ak-dim"><section class="ak-card ak-records">'+heading('השיאים שלי')+
         '<table><caption>ניקוד השיא במכשיר הזה</caption><thead><tr><th scope="col">רמה</th>'+
-        '<th scope="col">קרב אוויר</th><th scope="col">מסלול שערים</th></tr></thead><tbody>'+
+        '<th scope="col">מהיר</th><th scope="col">דו־קרב</th><th scope="col">שערים</th><th scope="col">אתגר</th></tr></thead><tbody>'+
         S.levels.map((v,n)=>'<tr'+(solo&&level===n?' class="ak-selected"':'')+'><th scope="row">'+v.name+'</th>'+
-          ['combat','circuit'].map(k=>'<td dir="ltr">'+(high(k,n)?high(k,n).toLocaleString('en-US'):'—')+'</td>').join('')+'</tr>').join('')+
+          ['quick','dogfight','circuit','combat'].map(k=>'<td dir="ltr">'+(high(k,n)?high(k,n).toLocaleString('en-US'):'—')+'</td>').join('')+'</tr>').join('')+
         '</tbody></table></section></div>');
     }
     function settings(){
@@ -320,6 +336,104 @@
         $('.ak-card').scrollTop=y;
       }
     }
+    function rankButton(){
+      const p=C.info(career.xp());
+      return '<button type="button" data-ak="rank" class="ak-career" dir="ltr">'+C.patch(p.xp)+
+        '<span><strong>'+p.name+'</strong><b>'+p.xp.toLocaleString('en-US')+' XP</b>'+
+        '<progress max="100" value="'+p.percent+'" aria-label="התקדמות בדרגה"></progress></span></button>';
+    }
+    function careerScreen(){
+      const p=C.info(career.xp());
+      const path=C.steps.map((v,i)=>{
+        const jet=roster.find(n=>frames[n].unlock===i),style=paints.find(n=>n.unlock===i);
+        const reward=i===0?'F-15I · F-16I':jet!=null?frames[jet].model:style?'צבע '+style.name:'';
+        return '<li'+(i===p.index?' aria-current="step"':'')+' class="'+(i<=p.index?'earned':'')+'">'+
+          C.patch(v)+'<b dir="ltr">'+C.names[i]+'</b><span dir="ltr">'+v.toLocaleString('en-US')+' XP</span><em>'+reward+'</em>'+
+          icon(i<=p.index?'check':'padlock')+'</li>';
+      });
+      panel('rank','<div class="ak-dim"><section class="ak-card ak-ranks">'+heading('דרגות טיסה')+
+        '<p dir="ltr">'+p.name+'　/　'+p.xp.toLocaleString('en-US')+' XP</p>'+
+        '<p>'+(root.Insignia?'כל שעת טיסה ביומן מעניקה 60 XP וכל תדריך מעניק 25 XP. ':'')+
+        'נקודות משחק מתקבלות בסוף סיבוב לפי הביצועים ורמת הקושי.</p><ol>'+path.join('')+'</ol></section></div>');
+      const item=layer.querySelector('[aria-current=step]');
+      if(item&&p.index>2)layer.querySelector('ol').scrollTop=item.offsetTop-item.offsetHeight*2;
+    }
+    function equip(id,paint){
+      const rank=C.info(career.xp()).index;
+      if(!unlocked(id,rank)||!paints[paint]||paints[paint].unlock>rank)return false;
+      o.id=id;o.paint=paint;career.equip(id,paint);
+      return true;
+    }
+    function airframe(ready=false){
+      const jet=frames[o.id];
+      return '<div class="ak-tail" dir="ltr">'+(ready?'':small('prev','המטוס הקודם','back','ak-flip'))+
+        '<button type="button" class="ak-nameplate" data-ak="bay" '+(ready?'disabled':'')+'>'+
+        '<span><b>'+jet.model+'</b><small dir="rtl">'+jet.name+'</small></span>'+
+        '<em>'+icon('hangar')+'האנגר</em></button>'+(ready?'':small('next','המטוס הבא','back'))+'</div>';
+    }
+    function bay(){
+      if(live?.status.readyMe)return;
+      const p=C.info(career.xp());
+      if(!browsing)browsing={id:o.id,paint:o.paint};
+      const jet=frames[o.id],ok=unlocked(o.id,p.index),color=paints[o.paint];
+      const showFlight=ok&&color.unlock<=p.index,need=Math.max(jet.unlock,color.unlock);
+      const body='<div class="ak-deck ak-bay">'+
+        '<header class="ak-deck-head">'+small('discard','חזרה','exit')+rankButton()+'</header>'+
+        '<div class="ak-bay-caption" dir="ltr">'+small('prev','המטוס הקודם','back','ak-flip')+
+        '<span><b>'+jet.model+'</b><small>'+jet.name+'　/　'+(roster.indexOf(o.id)+1)+' · '+roster.length+'</small></span>'+
+        small('next','המטוס הבא','back')+'</div>'+
+        '<section class="ak-briefing"><h2>האנגר</h2><div class="ak-fleet" role="group" aria-label="מטוסים">'+roster.map(id=>
+          '<button dir="ltr" type="button" data-ak="craft'+id+'" aria-pressed="'+(o.id===id)+'">'+frames[id].model+
+          (unlocked(id,p.index)?'':icon('padlock'))+'</button>').join('')+'</div>'+
+        '<div class="ak-paint-title">צביעה <strong>'+color.name+'</strong></div>'+
+        '<div class="ak-finishes" role="group" aria-label="צביעה">'+paints.map((v,n)=>
+          '<button type="button" data-ak="paint'+n+'" aria-label="'+v.name+'" title="'+v.name+'" aria-pressed="'+(o.paint===n)+'">'+
+          '<svg viewBox="0 0 44 26" aria-hidden="true"><path fill="'+v.swatch[0]+'" d="M0 0h44v26H0z"/>'+
+          '<path fill="'+v.swatch[1]+'" d="M21 0h23v26H6z"/><path fill="'+v.swatch[2]+'" d="M31 0h5L21 26h-5z"/></svg>'+
+          (v.unlock>p.index?icon('padlock'):'')+'</button>').join('')+'</div>'+
+        (showFlight?btn('equip','בחירה לטיסה','check','ak-launch'):'<div class="ak-locked">'+icon('padlock')+'<span>נפתח בדרגת <bdi>'+C.names[need]+'</bdi></span><bdi>'+C.steps[need].toLocaleString('en-US')+' XP</bdi></div>')+
+        '</section></div>';
+      stage('bay',body);render();
+    }
+    function exitBay(accept){
+      if(!browsing)return;
+      const prior=browsing;
+      if(!accept||!equip(o.id,o.paint))Object.assign(o,prior);
+      browsing=null;hangar();
+    }
+    function homeDeck(){
+      const net=live?.status;
+      const row=(key,ic,name,meta,primary=false)=>'<button type="button" class="ak-sortie'+(primary?' main':'')+(key==='challenge'?' ak-challenge':'')+'" data-ak="'+key+'">'+
+        icon(ic)+'<span>'+name+'<small>'+meta+'</small></span>'+icon('back')+'</button>';
+      const tools=(args.standalone?small('help','איך משחקים','help'):small('exit','סגירה','exit'))+
+        (live?.paired?'':menuButton()+small('settings','הגדרות טיסה','tune'))+
+        (phone?turnButton()+small('direction','סיבוב לצד השני','again','ak-direction'):'')+
+        (live?.paired?'':expandButton());
+      let choices;
+      if(solo){
+        choices='<div class="ak-missions">'+row('start','jet','משחק מהיר','6 טייסים · הראשון ל־10 הפלות',true)+
+          row('dogfight','combat','דו־קרב מול המחשב','אחד על אחד · 3 הפלות')+
+          (args.onFriends?row('challenge','pilots','משחק אונליין','בחירת חבר או שיתוף קישור'):args.onPair?row('pair','split','משחק לשניים','מקלדת משותפת'):'')+
+          row('circuit','circuit','מסלול שערים','18 שערים · '+S.levels[level].limit+' שניות')+'</div>'+
+          '<div class="ak-difficulty" role="group" aria-label="רמת קושי">'+S.levels.map((v,n)=>
+            '<button type="button" data-ak="level'+n+'" aria-pressed="'+(n===level)+'"><i aria-hidden="true">'+('<u></u>').repeat(n+1)+'</i>'+v.name+'</button>').join('')+'</div>';
+      }else{
+        const desc=live?(net.readyMe?'ממתינים ל'+opponent+' לפני ההמראה':'הראשון ל־3 הפלות או המוביל אחרי 90 שניות מנצח.'):
+          (mode==='combat'?'5 הפלות ב־90 שניות':'18 שערים ב־110 שניות');
+        choices='<div class="ak-opponent"><h2>'+(live?'דו־קרב חי':'אתגר בתורות')+'</h2><p class="ak-versus">'+(!live&&args.target!=null?(mode==='circuit'?'מסלול שערים':'קרב אוויר')+' · ':'')+'מול '+opponent+(!live&&args.target!=null?' · יעד '+(args.target+1)+' נק׳':'')+'</p>'+
+          (!live&&args.target==null?'<div class="ak-modes">'+['combat','circuit'].map((k,i)=>'<button type="button" data-ak="'+k+'" aria-pressed="'+(k===mode)+'">'+icon(k)+(i?'מסלול שערים':'קרב אוויר')+'</button>').join('')+'</div>':'')+
+          '<p class="ak-lede">'+desc+'</p>'+
+          (live?btn('start',net.readyMe?'ביטול המוכנות':'מוכן לקרב',net.readyMe?'exit':'jet',net.readyMe?'ak-standby':'ak-launch')+
+            '<div class="ak-lobby-status"><span class="'+(net.readyOther?'ready':'')+'">'+(net.readyOther?'היריב מוכן':'היריב בוחר מטוס')+'</span></div>':
+            btn('start','המראה','jet','ak-launch'))+'</div>';
+      }
+      return '<div class="ak-deck"><header class="ak-deck-head"><div dir="ltr" class="ak-actions">'+tools+'</div>'+
+        (live?.paired?crest:rankButton())+'</header>'+
+        '<div class="ak-wordmark" dir="ltr">'+crest+'<strong>SHAHAK</strong><h1>שחק</h1></div>'+
+        airframe(net?.readyMe)+'<section class="ak-briefing">'+choices+'</section>'+
+        (args.onPair&&solo?btn('pair','שניים על מקלדת אחת','split','ak-shared-key'):'')+
+        (live?.paired?btn('help','איך משחקים','help','ak-shared-key'):'')+'</div>';
+    }
     function hangar(){
       sound.level(false);resetKeys();
       if(!o.menu){
@@ -330,65 +444,101 @@
       o.menu=true;saved=false;
       state=S.start(args.seed||1,mode,level);o.t=menuClock;
       const net=live?.status;
-      if(net?.readyMe)o.id=net.plane;
-      const jet=frames[o.id];
-      const modeSwitch=live?'<p class="ak-versus">'+icon('combat')+'דו־קרב חי מול '+opponent+'</p>':online&&args.target!=null?
-        '<p class="ak-versus">'+icon(mode)+'<span>'+(mode==='combat'?'קרב אוויר':'מסלול שערים')+' מול '+opponent+
-          (args.target!=null?' · יעד '+(args.target+1)+' נק׳':'')+'</span></p>':
-        '<div class="ak-modes">'+['combat','circuit'].map((k,i)=>'<button type="button" data-ak="'+k+'" aria-pressed="'+(k===mode)+'">'+icon(k)+(i?'מסלול שערים':'קרב אוויר')+'</button>').join('')+'</div>';
-      const levelSwitch=solo?'<div class="ak-levels" role="group" aria-label="רמת קושי">'+S.levels.map((v,n)=>
-        '<button type="button" data-ak="level'+n+'" aria-pressed="'+(n===level)+'">'+
-        '<span aria-hidden="true">'+('<i></i>').repeat(n+1)+'</span>'+v.name+'</button>').join('')+'</div>':'';
-      const mission=mode==='combat'?'5 הפלות ב־90 שניות':'18 שערים ב־'+S.levels[level].limit+' שניות'+(level===2?' · נדרש מבער':'');
-      const desc=live?(net.readyMe?'ממתינים ל'+opponent+'. ההמראה תתחיל כששניכם מוכנים.':'הראשון ל־3 הפלות או המוביל אחרי 90 שניות מנצח.'):
-        online&&args.target==null?
-        'אתגר מול '+opponent+' · '+mission:mission+' · הניקוד הגבוה מנצח.';
-      stage('hangar',
-        '<div class="ak-scrim"></div><header class="ak-head"><div class="ak-corner">'+(args.standalone?small('help','איך משחקים','help'):small('exit','סגירה','exit'))+turnButton()+
-          (phone?small('direction','סיבוב לצד השני','again','ak-direction'):'')+'</div>'+
-          '<div class="ak-brand">'+crest+'<span>SORTIE</span></div><div class="ak-head-tools">'+
-          (args.onPair&&solo?btn('pair','שניים על מקלדת אחת','split','ak-pair'):'')+
-          expandButton()+muteButton()+(solo?small('light',o.sunset?'אור יום':'שקיעה',o.sunset?'dusk':'sun'):'')+
-          (live?.paired?'':menuButton())+'</div></header>'+
-        '<div class="ak-title"><div dir="ltr"><i></i> SHAHAK <i></i></div><h1>שחק</h1>'+(solo?'<p class="ak-mission">'+mission+'</p>':'')+'</div>'+
-        '<div class="ak-airframe" dir="ltr">'+small('prev','המטוס הקודם','back','ak-flip')+
-          '<div class="ak-callsign"><strong dir="rtl">'+jet.name+'</strong> <span>'+jet.model+'</span>'+
-          '<div class="ak-pips">'+frames.slice(0,3).map((_,i)=>'<i'+(i===o.id?' class="on"':'')+'></i>').join('')+'</div></div>'+
-          small('next','המטוס הבא','back')+'</div>'+
-        '<section class="ak-select">'+modeSwitch+
-          (levelSwitch||'<p class="ak-lede">'+desc+'</p>')+
-          (live?btn('start',net.readyMe?'ביטול המוכנות':'מוכן לקרב',net.readyMe?'exit':'jet',net.readyMe?'ak-standby':'ak-launch'):
-            '<div class="ak-launch-row">'+btn('start','המראה','jet','ak-launch')+challengeButton()+'</div>')+
-          '<div class="ak-baseline">'+btn('help','איך משחקים','help','ak-link')+
-          (live?'<span class="'+(net.readyOther?'ready':'')+'">'+(net.readyOther?'היריב מוכן':'בחירת מטוס')+'</span>':
-            '<button class="ak-link ak-best" type="button" data-ak="records">'+icon('award')+'שיא במכשיר <b dir="ltr">'+high(mode).toLocaleString('en-US')+'</b></button>')+'</div>'+
-        '</section>');
-      if(net?.readyMe)for(const b of layer.querySelectorAll('.ak-airframe button'))b.disabled=true;
+      if(net?.readyMe&&net.outfits?.[live.seat])Object.assign(o,net.outfits[live.seat]);
+      stage('hangar',homeDeck());
       if(w)render();
     }
-    function playfield(next='flight'){
+    bind(root,'sortie:rank-change',()=>{
+      if(closed||live?.paired)return;
+      if(phase==='bay')bay();
+      else if(phase==='hangar'){
+        const current=$('.ak-career');
+        if(current)current.outerHTML=rankButton();
+      }
+    });
+    let finishTime=0;
+    const granted=new Map();
+    function payout(){
+      const value=C.reward(state,!!live);
+      if(!value||live?.paired)return null;
+      const key=live?live.status.id:state;
+      if(granted.has(key))return granted.get(key);
+      const award=career.award(value);
+      granted.set(key,award);
+      if(granted.size>24)granted.delete(granted.keys().next().value);
+      return award;
+    }
+    function receipt(award){
+      if(!award)return '';
+      const p=C.info(award.after);
+      return '<div class="ak-game-xp" dir="ltr">'+C.patch(p.xp)+'<div><b>'+p.name+'</b><span>+'+award.amount+' XP</span>'+
+        '<progress max="100" value="'+p.percent+'" aria-label="התקדמות בדרגה"></progress></div>'+
+        (!award.persisted?'<small>ההתקדמות נשמרת רק עד סגירת המשחק</small>':'')+'</div>';
+    }
+    function celebration(win,tied,award,fresh=true){
+      const d=$('.ak-dim');
+      d.dataset.outcome=tied?'draw':win?'win':'loss';
+      if(!fresh)return;
+      d.classList.add('ak-arrival');
+      const p=C.info(award?.after),before=C.info(award?.before);
+      sound.finish(win,tied,p.index>before.index);
+      // A final hit gets the same breakup as a mid-round kill. Advance
+      // particles only, never the match clock, standings or XP.
+      finishTime=0;
+      if(!o.calm&&state.bursts.some(b=>b.motion&&b.life>.6)){
+        finishTime=.94;d.classList.add('ak-final-hit');
+      }
+      if(!award||p.index<=before.index)return;
+      const unlocked=v=>v.unlock>before.index&&v.unlock<=p.index;
+      const gained=frames.filter(unlocked).map(j=>j.model).concat(paints.filter(unlocked).map(v=>v.name));
+      const toast=page.createElement('div');
+      toast.className='ak-promoted';toast.setAttribute('role','status');
+      toast.innerHTML='<div>'+C.patch(p.xp)+'<span>עליתם דרגה</span><strong dir="ltr">'+p.name+'</strong>'+
+        (gained.length?'<small>חדש בהאנגר　<bdi>'+gained.join(' · ')+'</bdi></small>':'')+'</div>';
+      layer.appendChild(toast);
+      setTimeout(()=>toast.remove(),3560);
+    }
+    function clash(){
+      const race=mode==='circuit',quick=state.format==='quick';
+      const name=opponent||(race?'מסלול שערים':quick?'טייסת היריבים':safeText(state.enemies[0]?.name||'KITE'));
+      const objective=race?'18 שערים · '+state.limit+' שניות':live?'הראשון ל־3 הפלות · 90 שניות':
+        online?'5 הפלות · 90 שניות':'הראשון ל־'+state.goal+' הפלות';
+      const p=C.info(career.xp());
+      return '<div class="ak-clash" aria-hidden="true" dir="ltr">'+
+        '<div class="ak-clash-you">'+C.patch(p.xp)+'<div><strong>'+frames[o.id].model+'</strong><small>'+p.name+'</small></div></div>'+
+        '<div class="ak-clash-other"><div><strong dir="auto">'+name+'</strong><small dir="rtl">'+objective+'</small></div>'+
+        icon(race?'circuit':quick?'pilots':'jet')+'</div><i>'+(race?'18':'VS')+'</i></div>';
+    }
+    function playfield(next='flight',opening=true){
+      host.querySelector('.ak-phone-hint')?.remove();
       if(next==='count'){focusGraceUntil=performance.now()+150;last=0;}
-      stage(next,'<nav class="ak-flight-nav">'+(live?small('pause','תפריט הקרב','more'):small('pause','השהיה ותפריט','pause'))+small('view','החלפת תצוגה','view')+'</nav>'+
+      stage(next,(state.format==='quick'?'<ol class="ak-leaders" dir="ltr" aria-label="טבלת הפלות בזמן אמת"></ol>':'')+'<nav class="ak-flight-nav">'+(live?small('pause','תפריט הקרב','more'):small('pause','השהיה ותפריט','pause'))+small('view','החלפת תצוגה','view')+'</nav>'+
         '<button type="button" class="ak-reward" data-ak="reward" aria-label="בחירת סיוע" hidden>'+icon('support')+'<b></b></button>'+
         '<div class="ak-mobile" dir="ltr">'+
           '<div class="ak-stick"><span></span></div>'+
           touchControls.map(k=>'<button type="button" aria-label="'+bindings[k]+'" data-hold="'+k+'">'+icon(k)+'<b></b></button>').join('')+
         '</div><div class="ak-shortcuts" dir="ltr"><kbd>W</kbd> BOOST &nbsp; <kbd>S</kbd> BRAKE &nbsp; <kbd>H</kbd> HELP</div>'+
         '<div class="ak-guide" hidden></div><div class="ak-count" role="status" hidden></div><div class="ak-scores" hidden></div>');
-      controls={knob:$('.ak-stick span'),base:$('.ak-stick'),guide:$('.ak-guide'),count:$('.ak-count'),scores:$('.ak-scores'),reward:$('.ak-reward')};
+      if(next==='count'&&opening){
+        layer.insertAdjacentHTML('beforeend',clash());
+        host.classList.add('ak-opening');
+      }else host.classList.remove('ak-opening');
+      controls={leaders:$('.ak-leaders'),knob:$('.ak-stick span'),base:$('.ak-stick'),guide:$('.ak-guide'),count:$('.ak-count'),scores:$('.ak-scores'),reward:$('.ak-reward')};
       disp={};
       for(const k of touchControls)controls[k]=$('[data-hold="'+k+'"]');
       sound.level(true);
+      if(next==='count'&&opening)sound.play('encounter');
     }
     function start(retry=false){
+      if(browsing||!unlocked(o.id,C.info(career.xp()).index)&&!live)return;
       resetKeys();activateSound();
-      if(live){if(phase==='hangar')live.ready(live.status.readyMe?null:o.id);return;}
+      if(live){if(phase==='hangar')live.ready(live.status.readyMe?null:o.id,{id:o.id,paint:o.paint});return;}
       o.menu=false;o.cockpit=storage.cockpit===true;o.t=0;
       // Only keep the fastest run in this series of same-course attempts.
       // A fresh route, closed game or account change drops this reference.
       const repeat=retry&&solo&&mode==='circuit'&&level;
       const last=state;
-      state=S.start(online?args.seed:repeat?last.seed:randomSeed(),mode,level);
+      state=S.start(online?args.seed:repeat?last.seed:randomSeed(),mode,level,solo?format:'timed');
       if(repeat){
         const a=last.splits,b=last.benchmark||[];
         state.benchmark=a.length>b.length||(a.length===b.length&&a.at(-1)<b.at(-1))?a.slice():b;
@@ -396,7 +546,7 @@
       state.events.length=0;
       bank=0;countdown=2.6;
       playfield('count');sizeWorld();
-      announce.textContent=mode==='combat'?'קרב אוויר. המטרה היא חמש הפלות.':'עברו במרכז השערים.';
+      announce.textContent=mode==='combat'?'קרב אוויר. המטרה היא '+state.goal+' הפלות.':'עברו במרכז השערים.';
     }
     function modal(title,body,actions,tag='') {
       return '<div class="ak-dim"><section class="ak-card">'+(tag?'<div class="ak-tag">'+tag+'</div>':'')+
@@ -446,7 +596,7 @@
       if(!['hangar','paused','more'].includes(phase))return;
       const touch=[
         ['היגוי','גררו בצד שמאל כדי לפנות, לטפס או לצלול. שחררו כדי להתיישר.'],
-        ['מבער ובלם','לחיצה על החצים למעלה מפעילה את המבער. לחיצה נוספת מכבה אותו. החזיקו את החצים למטה לפנייה הדוקה.'],
+        ['מבער ובלם','החזיקו את החצים הכפולים מימין להאצה. שחררו כדי לכבות את המבער. החזיקו את החצים למטה לפנייה הדוקה.'],
         ['תותח',level?'כוונו לעיגול התכלת ולחצו על כפתור הירי למטחים קצרים.':'כוונו בעזרת העיגול במרכז והחזיקו את כפתור הירי.'],
         ['טיל','החזיקו את כפתור הטיל כשהיריב בכוונת. שחררו כשהטבעת ירוקה.'],
         ['התחמקות','בהתרעת טיל לחצו על הכוכב לפיזור נורים או על החץ המעגלי לגלגול.'],
@@ -467,7 +617,9 @@
       });
       panel('help',modal('איך משחקים',
         '<div class="ak-tips">'+rows.map(([k,v])=>'<p><bdi dir="'+(o.touch?'rtl':'ltr')+'">'+k+'</bdi><span>'+v+'</span></p>').join('')+
+        (mode!=='circuit'?'<p><bdi>כיוון האיום</bdi><span>כתום מסמן ירי, אדום מסמן טיל. שעה 12 היא לפנים ושעה 6 מאחור. המרחק וזמן הפגיעה המשוער משתנים תוך כדי פנייה. פזרו נורים לפני הפגיעה.</span></p>':'')+
         (level&&mode==='combat'?'<p><bdi>ירי מקדים</bdi><span>כוונו לעיגול התכלת שלפני המטוס וירו במטחים קצרים. הקשת סביב הכוונת מראה את חום התותח. אם היריב פיזר נורים, נסו לנעול עליו שוב.</span></p>':'')+
+        (mode!=='circuit'?'<p><bdi>התראות</bdi><span>קשת כתומה מצביעה על היורה. קשת אדומה מצביעה על טיל. שעה 12 היא מלפנים, 6 מאחור. הזמן המשוער לפגיעה מתעדכן לפי מהירות הסגירה. הפעילו נורים לפני הפגיעה.</span></p>':'')+
         (mode==='combat'?'<p><bdi>סיוע</bdi><span>אחרי שתי הפלות ברצף זוכים בסיוע. לחצו על הכוכב לבחירת תיקון, חימוש או מגן.</span></p>':'')+
         '<p><bdi>ניקוד</bdi><span>'+(live?'הפלה או התרסקות של היריב מזכה בנקודה. הראשון לשלוש נקודות או המוביל בתום 90 שניות מנצח.':mode==='circuit'?(level?'טוסו דרך המרכז כדי לצבור רצף דיוק. שער זהוב מוסיף 40 נקודות. פספוס מוריד 60 נקודות ומבטל את הבונוס בשער הזה. בניסיון חוזר תראו את הפרש הזמן מול הריצה הטובה ביותר באותו מסלול.':'בכל שער אפשר לקבל עד 200 נקודות. פספוס מחזיר אתכם לגישה ומוריד 60 נקודות.'):'פגיעות, התחמקויות ורצף הפלות מוסיפים נקודות. סיום מהיר ומטוס שלם מזכים בבונוס.')+'</span></p>'+
         '<p><bdi>תצוגה</bdi><span>הפס הירוק מציג את שלמות המטוס והכחול את המבער. החץ מראה לאן לפנות כש'+(mode==='circuit'?'השער':'היריב')+' מחוץ למסך.</span></p></div>',
@@ -475,8 +627,10 @@
     }
     function results(){
       resetKeys();sound.level(false);
-      const record=high(mode),score=state.score;
-      if(score>record){storage[recordKey(mode)]=score;remember();}
+      const award=payout();
+      const scoreMode=solo&&mode==='combat'?format:mode;
+      const record=high(scoreMode),score=state.score;
+      if(score>record){storage[recordKey(scoreMode)]=score;remember();}
       const rerun=solo&&level&&mode==='circuit';
       const answer=args.target!=null;
       const headline=answer?(score>args.target?'ניצחת באתגר':score===args.target?'תיקו':'הפסד באתגר'):
@@ -485,18 +639,19 @@
       const stats=mode==='combat'?[['הפלות',state.u.kills],['דיוק',Math.round(state.hits*100/(state.shots||1))+'%'],['התחמקויות',state.dodges]]:
         [['שערים',state.passed+'/'+state.goal],['זמן',root.WingHUD.timeLabel(Math.floor(state.time))],['החטאות',state.missed]];
       if(rerun)stats[1][1]=state.time.toFixed(1)+'s';
-      const sub=online?(answer?'מול '+opponent+' · '+args.target+' נק׳':'לשלוח את התוצאה ל'+opponent+'?'):S.levels[level].name+' · שיא במכשיר '+high(mode);
+      const sub=online?(answer?'מול '+opponent+' · '+args.target+' נק׳':'לשלוח את התוצאה ל'+opponent+'?'):S.levels[level].name+' · שיא במכשיר '+high(scoreMode);
       stage('result',modal(headline,
         '<div class="ak-points" dir="ltr">'+score.toLocaleString('en-US')+'</div><p>'+sub+'</p>'+
         '<dl class="ak-stats">'+stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd dir="ltr">'+v+'</dd></div>').join('')+'</dl>'+
         (rerun?'<p class="ak-precision">'+state.perfect+' במרכז · רצף דיוק מרבי '+state.bestChain+'</p>':'')+
-        '<p class="ak-feedback" role="status" hidden></p>',
+        receipt(award)+'<p class="ak-feedback" role="status" hidden></p>',
         (online?btn('submit',answer?'שיתוף התוצאה':'שליחת האתגר','send','ak-launch'):'')+
           btn('restart',rerun?'שוב באותו מסלול':'טיסה נוספת','again',online?'':'ak-launch')+
           (rerun?btn('start','מסלול חדש','circuit'):'')+
           challengeButton()+btn('menu','בחירת מטוס','jet')+
           '<div class="ak-foot">'+(solo?menuButton():'')+(args.standalone?'':btn('exit','יציאה','exit','ak-link'))+'</div>',
           score>record?'שיא אישי חדש':frames[o.id].name+' · '+frames[o.id].model));
+      celebration(answer?score>args.target:state.win,answer?score===args.target:state.reason==='draw',award);
       announce.textContent=headline+' · '+score+' נקודות';
     }
     async function submit(){
@@ -525,23 +680,31 @@
     }
     function display(){
       const j=state.u;
+      if(controls.leaders){
+        const key=state.actors.map(a=>a.kills).join('.');
+        if(disp.leaders!==key){
+          disp.leaders=key;
+          controls.leaders.innerHTML=state.actors.slice().sort((a,b)=>b.kills-a.kills||a.id-b.id).map((a,i)=>
+            '<li'+(a===j?' class="is-you"':'')+'><span>'+(i+1)+'</span>'+safeText(a.name)+'<b>'+a.kills+'</b></li>').join('');
+        }
+      }
       if(phase==='count'){
         const v=Math.ceil(countdown);
         if(v!==disp.count) {
           sound.play('count');disp.count=v;
           controls.count.hidden=false;controls.count.textContent=v;
-          controls.guide.hidden=false;controls.guide.textContent=live?'ראשון לשלוש הפלות':mode==='circuit'?'עברו במרכז השערים':'ראשון לחמש הפלות';
+          controls.guide.hidden=false;controls.guide.textContent=live?'ראשון לשלוש הפלות':mode==='circuit'?'עברו במרכז השערים':'הראשון ל־'+state.goal+' הפלות';
         }
       }else{
         let msg='';
-        if(!live&&storage.tips!==false&&!j.respawn&&!state.warning&&state.time<16&&!j.lock){
+        if(!live&&storage.tips!==false&&!j.respawn&&!state.warning&&!state.enemies.some(e=>e.firingAtYou>state.time)&&state.time<16&&!j.lock){
           if(mode==='combat'&&level&&state.time<5&&!state.shots)msg='כוונו לעיגול התכלת וירו במטחים קצרים';
           else if(mode==='combat'&&state.time<5&&!state.shots)msg=o.touch?'החזיקו את כפתור הירי האדום':'לחיצה רצופה או Enter לירי';
-          else if(mode==='circuit'&&level===2&&state.time<5&&!j.heat)msg=o.touch?'לחצו על החץ הכפול להפעלת המבער':'החזיקו W להפעלת המבער';
+          else if(mode==='circuit'&&level===2&&state.time<5&&!j.heat)msg=o.touch?'החזיקו את החץ הכפול מימין להאצה':'החזיקו W להפעלת המבער';
           else if(mode==='circuit'&&level&&state.time<5&&!state.missed)msg='טוסו דרך המרכז לבונוס דיוק';
           else if(state.time<7&&Math.abs(j.yaw)<.12)msg=o.touch?'גררו משמאל כדי לכוון':'כוונו בעכבר או בחצים';
           else if(mode==='combat'&&state.time>7&&!state.missilesFired)msg=o.touch?'החזיקו טיל לנעילה ושחררו לשיגור':'החזיקו רווח לנעילה ושחררו לשיגור';
-          else if(mode==='circuit'&&state.time>6&&state.time<10&&!j.heat)msg=o.touch?'החצים למעלה מפעילים מבער':'החזיקו W להפעלת מבער';
+          else if(mode==='circuit'&&state.time>6&&state.time<10&&!j.heat)msg=o.touch?'החזיקו את החץ הכפול מימין להאצה':'החזיקו W להפעלת מבער';
         }
         if(msg!==disp.guide) {controls.guide.hidden=!msg;controls.guide.textContent=msg;disp.guide=msg;}
       }
@@ -562,19 +725,30 @@
       for(const k of touchControls) controls[k].classList.toggle('active',!!o.input[k]);
       controls.lock.classList.toggle('ready',j.lock>=1);
       controls.lock.classList.toggle('spent',!!j.missileWait||!j.missiles);
-      controls.flare.classList.toggle('ready',!!state.warning&&j.flareWait<=0);
+      controls.flare.classList.toggle('ready',!!state.warning&&j.flareWait<=0&&j.flareCount>0);
+      const eta=state.warning?.eta;
+      const flareText=state.warning?(!j.flareCount?'אין נורים':j.flareWait>0?'טעינה '+j.flareWait.toFixed(1):eta==null?'נורים':'≈ '+Math.max(.1,eta).toFixed(1)+'s'):'';
+      if(flareText!==disp.flareText){disp.flareText=flareText;controls.flare.dataset.window=flareText;}
       controls.flare.classList.toggle('spent',!!j.flareWait||!j.flareCount);
       controls.roll.classList.toggle('spent',!!j.rollWait);
       controls.boost.classList.toggle('spent',j.cooling);
       controls.fire.classList.toggle('spent',j.reload>0||!!j.jammed);
     }
     function resume(){
-      activateSound();resetKeys();countdown=Math.max(1,countdown);playfield('count');
+      activateSound();resetKeys();countdown=Math.max(1,countdown);playfield('count',false);
     }
     function action(k,target){
       if(closed)return;
       const keyboard=target?.matches(':focus-visible');
+      if(phase==='bay'&&/^craft[0-7]$/.test(k)){
+        const n=Number(k.slice(-1));if(roster.includes(n)){o.id=n;bay();}return;
+      }
+      if(phase==='bay'&&/^paint[0-5]$/.test(k)){o.paint=Number(k.slice(-1));bay();return;}
       switch(k){
+        case 'rank':careerScreen();break;
+        case 'bay':if(phase==='hangar')bay();break;
+        case 'discard':exitBay(false);break;
+        case 'equip':exitBay(true);break;
         case 'pair':if(phase==='hangar'&&!live&&!online)args.onPair?.();break;
         case 'exit':if(live?.local)live.exit();else close(false);break;
         case 'more':more();break;
@@ -601,7 +775,12 @@
           storage.sensitivity=sensitivity=Number(k.slice(-1));remember();settings();break;
         case 'prev':case 'next':
           if(live?.status.readyMe)return;
-          o.id=(o.id+(k==='next'?1:2))%3;storage.plane=o.id;remember();hangar();break;
+          {
+            const rank=C.info(career.xp()).index;
+            const fleet=browsing?roster:roster.filter(i=>unlocked(i,rank));
+            const id=fleet[(fleet.indexOf(o.id)+fleet.length+(k==='next'?1:-1))%fleet.length];
+            if(browsing){o.id=id;bay();}else{equip(id,o.paint);hangar();}
+          }break;
         case 'sound':case 'audio':
           muted=!sound.set(muted);storage.audio=!muted;remember();
           if(phase==='settings')settings();else syncButtons();
@@ -612,7 +791,11 @@
             if(keyboard)$('[data-ak='+k+']').focus({preventScroll:true});
           }
           break;
-        case 'combat':case 'circuit':
+        case 'dogfight':case 'combat':case 'circuit':
+          if(solo&&phase==='hangar'){
+            mode=k==='circuit'?k:'combat';format=k==='dogfight'?k:'quick';
+            storage.mode=mode;storage.format=format;remember();start();break;
+          }
           if(!online||args.target==null){
             mode=k;if(!online){storage.mode=mode;remember();}
             hangar();
@@ -621,7 +804,7 @@
           break;
         case 'menu':hangar();break;
         case 'restart':start(true);break;
-        case 'start':start();break;
+        case 'start':if(solo&&phase==='hangar'){mode='combat';format='quick';storage.mode=mode;storage.format=format;remember();}start();break;
         case 'reward':rewards();break;
         case 'support1':case 'support2':case 'support3':selectReward(Number(k.slice(-1)));break;
         case 'pause':pause();break;
@@ -644,6 +827,7 @@
       if(saved){close(false);return;}
       if(phase==='friends')social?.querySelector('[data-arena-back]')?.click();
       else if(panels.length)back();
+      else if(phase==='bay')exitBay(false);
       else if(phase==='quit')action('keep');
       else if(phase==='paused'||phase==='reward')resume();
       else if(phase==='flight'||phase==='count')pause();
@@ -661,10 +845,10 @@
     }
     function pointerDown(e) {
       if(e.pointerType==='touch'&&!o.touch){o.touch=true;host.classList.add('ak-touch');}
-      if(phase==='friends'||e.target.closest('[data-ak]'))return;
+      if(phase==='friends'||e.target.closest('[data-ak],.sortie-game-invite'))return;
       const [x,y]=position(e);
-      if(phase==='hangar'){
-        if(e.target.closest('.ak-select'))return;
+      if(phase==='hangar'||phase==='bay'){
+        if(e.target.closest('.ak-briefing'))return;
         rotating={id:e.pointerId,x,y,a:o.orbit};
         host.setPointerCapture(e.pointerId);return;
       }
@@ -674,8 +858,7 @@
       if(e.pointerType!=='mouse'&&!o.touch){o.touch=true;host.classList.add('ak-touch');}
       if(button){
         const k=button.dataset.hold;
-        if(k==='boost')boostSwitch=!boostSwitch;
-        else if(k==='flare')o.input.flare=true;
+        if(k==='flare')o.input.flare=true;
         else if(k==='roll')o.input.roll=o.input.x<0?-1:1;
         else manual.set(e.pointerId,k);
       }else if(e.pointerType==='mouse'){
@@ -740,7 +923,8 @@
       if(closed||!host.isConnected||e.altKey||e.metaKey||e.ctrlKey)return;
       const k=e.code;
       if(k==='Escape'){e.preventDefault();if(!e.repeat)escape();return;}
-      if(phase==='friends'||e.isComposing)return;
+      if(phase==='friends'||e.isComposing||e.target.closest?.('.sortie-game-invite'))return;
+      if(host.querySelector('.ak-phone-hint')){host.querySelector('.ak-phone-hint').remove();e.preventDefault();return;}
       if(k==='KeyM'&&!e.repeat&&!live?.paired){
         e.preventDefault();
         if(phase==='flight'||phase==='count')pause();
@@ -753,11 +937,11 @@
       if(k==='KeyH'&&!e.repeat){
         e.preventDefault();if(phase==='help')action('return');else if(phase!=='result')help();return;
       }
-      if(phase==='hangar'&&['ArrowLeft','ArrowRight'].includes(k)) {
+      if((phase==='hangar'||phase==='bay')&&['ArrowLeft','ArrowRight'].includes(k)) {
         e.preventDefault();if(!e.repeat)action(k==='ArrowLeft'?'prev':'next');return;
       }
       if(phase==='hangar'&&k==='Enter'&&!e.target.closest('button')){
-        e.preventDefault();if(!e.repeat)start();return;
+        e.preventDefault();if(!e.repeat)action('start');return;
       }
       if(!['flight','count'].includes(phase))return;
       if(!['ArrowRight','ArrowLeft','ArrowDown','ArrowUp','KeyW','KeyS','KeyA','KeyD','Space','Enter','KeyF','KeyC','KeyV','Tab','KeyP','ShiftLeft','ShiftRight'].includes(k))return;
@@ -790,7 +974,7 @@
         i.y=Number(held.has('ArrowUp'))-Number(held.has('ArrowDown'));
       }
       const actions=Array.from(manual.values());
-      i.boost=boostSwitch||held.has('KeyW');
+      i.boost=actions.includes('boost')||held.has('KeyW');
       i.brake=held.has('KeyS')||actions.includes('brake');
       i.fire=filming||held.has('Enter')||actions.includes('fire');
       i.lock=held.has('Space')||actions.includes('lock');
@@ -828,6 +1012,12 @@
       const lost=!n.connected||n.waiting;
       const key=[n.id,n.phase,n.failed,n.lastRound,lost,n.readyMe,n.readyOther,n.asked,n.invited,n.otherGone,n.over,lost?n.left:0].join('|');
       if(key===netKey)return;
+      // A disconnect or a ready acknowledgement supersedes an open
+      // aircraft preview. A locked preview is never an equipped loadout.
+      if(browsing&&(lost||n.failed||n.phase!=='hangar'||n.readyMe)){
+        Object.assign(o,browsing);browsing=null;
+        panels.length=0;
+      }
       if(n.failed){
         resetKeys();sound.level(false);
         const messages={network:'החיבור לזירה נקטע. אפשר לנסות לחזור דרך כרטיס החבר.',
@@ -847,23 +1037,29 @@
           'מנסים להתחבר שוב. אם החיבור יחזור בזמן, הקרב ימשיך מאותה נקודה.')+'</p>',
           btn('exit','יציאה','exit')));
       }else if(n.phase==='hangar'){
-        if(!panels.length)hangar();
+        if(!panels.length&&!browsing)hangar();
       }else{
         const sample=live.sample(0,sound.play);
         if(!sample||n.phase==='result'&&!sample.ended)return;
         state=sample;
-        o.id=state.u.plane;o.sunset=!!(n.seed%2);o.menu=false;o.t=state.time;
+        const own=n.outfits?.[live.seat],rival=n.outfits?.[1-live.seat];
+        if(own)Object.assign(o,own);
+        else if(!unlocked(o.id,C.info(career.xp()).index))o.id=0;
+        if(rival)Object.assign(state.enemies[0],{plane:rival.id,paint:rival.paint});
+        o.sunset=!!(n.seed%2);o.menu=false;o.t=state.time;
         if(n.phase==='result'){
           resetKeys();sound.level(false);render();
           const headline=state.winner===-1?'תיקו':state.win?'ניצחת בקרב':'היריב ניצח';
           const reason=state.reason==='left'?(state.win?'היריב פרש':'פרשת מהקרב'):state.reason==='offline'?'היריב התנתק':
             state.reason==='time'?'הזמן הסתיים':'דו־קרב חי';
           const message=n.otherGone?'היריב יצא מהזירה':n.lastRound?'לסיבוב נוסף שלחו הזמנה חדשה.':n.asked?'מחכים לאישור היריב':n.invited?'היריב מציע קרב חוזר':'מוכנים לקרב חוזר?';
+          const fresh=phase!=='result',award=payout();
           stage('result',modal(headline,
             '<div class="ak-duel-score"><div><strong>'+state.u.kills+'</strong>אני</div><span>VS</span>'+
-              '<div><strong>'+state.enemies[0].kills+'</strong>'+opponent+'</div></div><p role="status">'+message+'</p>',
+              '<div><strong>'+state.enemies[0].kills+'</strong>'+opponent+'</div></div>'+receipt(award)+'<p role="status">'+message+'</p>',
             (n.otherGone||n.lastRound?'':btn('again',n.asked?'ביטול הבקשה':n.invited?'אישור קרב חוזר':'סיבוב נוסף',n.asked?'exit':'again',n.asked?'':'ak-launch'))+
             btn('exit',live?.local?'בחירת מטוס':'חזרה לחברים','back','ak-link'),reason));
+          celebration(state.win,state.winner===-1,award,fresh);
           announce.textContent=headline;
         }else if(phase!=='quit'||!netKey){
           if(!['count','flight'].includes(phase)){
@@ -879,7 +1075,10 @@
     function liveFrame(dt){
       const sample=live.sample(dt,sound.play);
       if(!sample)return;
-      state=sample;countdown=Math.max(1,live.status.left);
+      state=sample;
+      const net=live.status,rival=net.outfits?.[1-live.seat];
+      if(rival)Object.assign(state.enemies[0],{plane:rival.id,paint:rival.paint});
+      countdown=Math.max(1,net.left);
       o.t=state.time;
       live.input(input());
       const magnify=zooming||held.has('ShiftLeft')||held.has('ShiftRight');
@@ -905,7 +1104,7 @@
       if(live)syncLive();
       if(closed)return;
       const delta=last?Math.max(0,(t-last)/1000):0;
-      if(phase==='hangar'){
+      if(phase==='hangar'||phase==='bay'){
         if(!o.calm&&delta>=1/32){
           watchDuelFrames(delta);
           menuClock+=Math.min(.12,delta);o.t=menuClock;
@@ -913,7 +1112,14 @@
           render();last=t;
         } else if(!last||o.calm)last=t;
       } else {
-        if(!document.hidden&&(phase==='flight'||phase==='count')){
+        if(!document.hidden&&phase==='result'&&finishTime>0){
+          const elapsed=Math.min(.1,delta);
+          finishTime-=elapsed;
+          for(const b of state.bursts)b.life-=elapsed*(b.kind==='spark'?6:1);
+          state.bursts=state.bursts.filter(b=>b.life>0);
+          state.traces.length=0;
+          render();
+        }else if(!document.hidden&&(phase==='flight'||phase==='count')){
           if(delta>2&&!live){pause();}
           else {
             watchDuelFrames(delta);
@@ -953,6 +1159,12 @@
         (focus?.isConnected?focus:host).focus({preventScroll:true});
       },{once:true});
       args.onFriends(box);
+    }
+    function incoming(){
+      if(closed||!solo||!args.onFriends||parked||!['flight','count','hangar','paused','more','result'].includes(phase))return false;
+      if(phase==='flight'||phase==='count')pause();
+      openFriends();
+      return canMatch();
     }
     function canMatch(){
       return !closed&&phase==='friends'&&!!social?.open&&!social.hidden&&!parked;
@@ -1023,8 +1235,22 @@
     const ro=new ResizeObserver(resize);ro.observe(host);
     if(live)syncLive();else hangar();
     resize();
+    if(phone&&rotation&&!live?.paired&&(!live||!['count','flight'].includes(live.status.phase))){
+      const hint=page.createElement('button');
+      hint.type='button';hint.className='ak-phone-hint';hint.dir='rtl';hint.dataset.side=String(side);
+      hint.innerHTML='<svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">'+
+        '<path d="M12 53A50 50 0 0 1 57 10m-8-6 9 6-8 8M108 67a50 50 0 0 1-45 43m8 6-9-6 8-8" stroke="#ffc571"/>'+
+        '<g class="ak-phone-body"><rect x="39" y="21" width="42" height="78" rx="7" fill="#0b1923"/><path d="M54 91h12M57 28h6"/></g></g></svg>'+
+        '<strong>סובבו את הטלפון לרוחב</strong><small>הקישו לדילוג</small>';
+      host.appendChild(hint);
+      const dismiss=()=>{if(!hint.isConnected)return;hint.remove();if(!closed)host.focus({preventScroll:true});};
+      bind(hint,'click',dismiss);
+      bind(hint,'pointerdown',e=>e.stopPropagation());
+      const timeout=setTimeout(dismiss,2250);
+      bind(ac.signal,'abort',()=>{clearTimeout(timeout);hint.remove();},{once:true});
+    }
     raf=requestAnimationFrame(loop);
-    return {close,escape,canMatch,match};
+    return {close,escape,canMatch,match,incoming};
   }
   root.Shahak={mount};
 })(window);

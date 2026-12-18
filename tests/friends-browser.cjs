@@ -87,7 +87,7 @@ const assert=require('node:assert/strict'),{browser}=require('./support.cjs');
   await b.type('[data-friend-name]','hidden@example.test');await click('submit');
   await check('email not accepted as display name',"!window.sent&&!document.querySelector('.friends [role=alert]').hidden");
   await b.type('[data-friend-name]','Pilot');await click('submit');await wait('copy');
-  await check('without OS support only the chosen alias and two totals are saved',"JSON.stringify(sent)===JSON.stringify({name:'Pilot',stats:{tenths:20,briefs:2}})&&os.length===2&&!window.copied");
+  await check('without OS support only the chosen alias, two totals and rank are shared',"JSON.stringify(sent)===JSON.stringify({name:'Pilot',stats:{tenths:20,briefs:2,rank:1}})&&os.length===2&&!window.copied");
   await click('revoke');await wait('new');await close();
   await b.ev("location.hash='#/friend/'+key");await wait('decline');
   await check('opening shows escaped name and does not accept', "location.hash==='#/'&&!window.accepted&&!document.querySelector('.friends b')&&document.querySelector('.friends').textContent.includes('<b>Inviter</b>')");

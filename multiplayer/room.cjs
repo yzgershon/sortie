@@ -24,7 +24,7 @@ class Room {
     this.idle();
   }
   idle(notice='') {
-    this.id='';this.phase='idle';this.from=-1;this.ready=[null,null];this.again=[false,false];
+    this.id='';this.phase='idle';this.from=-1;this.ready=[null,null];this.outfits=[null,null];this.again=[false,false];
     this.closed=[false,false];this.until=0;this.lostAt=null;this.notice=notice;
     this.seq=[-1,-1];this.match=null;this.pad=[neutral(),neutral()];this.last=[0,0];this.trigger=[false,false];
     this.clock=0;this.tickAt=0;this.mark=null;
@@ -40,7 +40,7 @@ class Room {
     this.lastActivity=now;
     this.mark=this.remaining(now);
     this.broadcast({type:'state',id:this.id,phase:this.phase,online:this.online.slice(),
-      from:this.from,ready:this.ready.slice(),again:this.again.slice(),closed:this.closed.slice(),
+      from:this.from,ready:this.ready.slice(),outfits:this.outfits.slice(),again:this.again.slice(),closed:this.closed.slice(),
       left:this.mark,waiting:this.lostAt!=null,seed:this.match?.seed,notice:this.notice});
     if(this.match)this.frame();
   }
@@ -110,6 +110,11 @@ class Room {
         this.begin(now);break;
       case 'ready':
         if(this.phase!=='hangar'||this.lostAt!=null||![0,1,2,null].includes(msg.plane))return;
+        // The base slot remains readable by v42, while newer renderers
+        // can show the selected silhouette and paint. Never affect physics.
+        this.outfits[id]=msg.plane!=null&&[0,1,2,4,5,6,7].includes(msg.outfit?.id)&&
+          Number.isInteger(msg.outfit.paint)&&msg.outfit.paint>=0&&msg.outfit.paint<6?
+          {id:msg.outfit.id,paint:msg.outfit.paint}:null;
         this.ready[id]=msg.plane;
         if(this.ready.every(v=>v!=null)){
           this.match=Match.create(globalThis.crypto.getRandomValues(new Uint32Array(1))[0]>>>1,this.ready);

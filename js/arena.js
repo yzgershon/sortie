@@ -49,6 +49,7 @@
     current={
       canMatch:()=>!closed&&!!run?.canMatch(),
       match:opts=>run.match(opts),
+      incoming:()=>!closed&&!!run?.incoming(),
       close:()=>{aborted=true;if(run)run.close(false,true);else leave();}
     };
     el.addEventListener('cancel',e=>{e.preventDefault();if(run)run.escape();else leave();});
@@ -96,5 +97,5 @@
     }
     load().then(solo).catch(unavailable);
   }
-  root.Arena={open,canStartMatch,close:()=>current?.close(),active:()=>!!current};
+  root.Arena={open,canStartMatch,prepareInvite:()=>!current||current.canMatch()||current.incoming(),close:()=>current?.close(),active:()=>!!current};
 })(window);

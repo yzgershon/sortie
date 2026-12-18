@@ -1,33 +1,115 @@
-/* Decorative, non-official Sortie patches. A patch is computed from the
-   same rounded hours the viewer can already see. No new journal fields. */
-(function (g) {
+/* The journal is always recomputed from this signed-in pilot's local
+   records. Game activity is an independent private counter per installation.
+   Replaying offline deltas or receiving an older snapshot can never add the
+   same XP twice, roll back a counter or overwrite another device. */
+(function(g){
   'use strict';
-  const steps = [0, 100, 250, 500, 750, 1000, 1500];
-  const color = ['#81c6ed','#64dbce','#99b8ff','#f3b87a','#9adaff','#f7d16c','#f8dec5'];
-  const back = ['#21466a','#125450','#344e79','#784036','#184477','#5f4624','#583956'];
-  const craft = ['f16','f15','f16','f16','f15','f35','f35'];
-  function info(tenths) {
-    const index=steps.reduce((n,v,i)=>tenths>=v?i:n,0);
-    return {index,name:T.patchNames[index],next:T.patchNames[index+1],start:steps[index],
-      color:color[index],to:steps[index+1],kind:craft[index]};
+  const C=g.WingCareer, {steps,names,info,patch,clean}=C;
+  const deviceKey='sortie:shahak:installation',prefix='sortie:shahak:career:';
+  let who='',device='',stop=null,service=null,source=()=>({}),persisted=true;
+  let counts={},kit={},lastPosted=0,retryTimer=0,retryMs=3500;
+  const valid=id=>/^[a-f0-9]{32}$/.test(id);
+  const games=()=>Object.values(counts).reduce((sum,v)=>sum+clean(v),0);
+  const xp=()=>Math.min(100000000,C.journal(source())+games());
+  function scope(){
+    return g.Cloud?.careerOwner ? g.Cloud.careerOwner() : 'local';
   }
-  function patch(tenths) {
-    const {index,color:tone,kind}=info(tenths);
-    const jet=Visuals.jetPath(kind);
-    let ticks='';
-    for(let i=0;i<=index;i++){
-      ticks+='<path transform="rotate('+((i-index/2)*12)+' 50 50)" d="M50 10l2 3-2 3-2-3Z" fill="'+tone+'"/>';
+  function disconnect(){
+    if(stop)stop();
+    service=stop=null;lastPosted=0;
+    if(retryTimer)clearTimeout(retryTimer);
+    retryTimer=0;retryMs=3500;
+  }
+  function read(key){
+    try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(_){return {};}
+  }
+  function merge(map){
+    let changed=false;
+    for(const [k,v] of Object.entries(map||{})){
+      if(valid(k)&&clean(v)>(counts[k]||0)){counts[k]=v;changed=true;}
     }
-    return '<svg class="wing-patch" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
-      '<circle cx="50" cy="50" r="49" fill="#08182b" stroke="#ffffff3b"/>'+
-      '<circle cx="50" cy="50" r="45.4" fill="none" stroke="'+tone+'" stroke-dasharray="2 1.8" stroke-width="2"/>'+
-      '<circle cx="50" cy="50" r="40.9" fill="'+back[index]+'" stroke="'+tone+'" stroke-width="1.4"/>'+
-      '<path fill="#0a1d32" d="M10 55 26 40l8 7 15-16 13 12 8-8 20 24Q81 91 50 91 17 88 10 55"/>'+
-      '<path d="m15 58 12-14 7 7 15-16 13 13 8-9 16 19-17-12-6 8-14-9-14 12-9-6Z" fill="'+tone+'" opacity=".45"/>'+
-      '<path d="m16 68 26-13 1 4-24 13zm7 9 20-15 1 4-17 14zm61-9L58 55l-1 4 24 13zm-7 9L57 62l-1 4 17 14z" fill="'+tone+'"/>'+
-      '<path d="'+jet+'" transform="translate(20 19) scale(.60)" fill="#faf8e9" stroke="#0d2338" stroke-width="3" stroke-linejoin="round"/>'+
-      '<path d="m46 81 4 6 4-6z" fill="'+tone+'"/>'+ticks+'</svg>';
+    return changed;
   }
+  function save(){
+    if(!who)return;
+    try{
+      merge(read(prefix+who));
+      localStorage.setItem(prefix+who,JSON.stringify(counts));persisted=true;
+    }catch(_){persisted=false;}
+  }
+  function identify(){
+    const id=scope();
+    if(id===who&&device)return;
+    disconnect();who=id;counts={};kit={};persisted=true;
+    if(!device){
+      try{device=localStorage.getItem(deviceKey);}catch(_){}
+      if(!valid(device)){
+        device=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+        try{localStorage.setItem(deviceKey,device);}catch(_){}
+      }
+    }
+    if(who){merge(read(prefix+who));kit=read(prefix+who+':kit');}
+  }
+  function changed(){
+    g.dispatchEvent(new CustomEvent('sortie:rank-change'));
+  }
+  function publish(){
+    const api=service,value=counts[device]||0;
+    if(!api||value<=lastPosted||who!==api.uid||scope()!==who)return;
+    lastPosted=value;
+    api.postProgress(device,value).then(()=>{
+      if(api===service&&lastPosted===value)retryMs=3500;
+    }).catch(()=>{
+      if(api!==service||lastPosted!==value)return;
+      lastPosted=0;
+      // A short outage may never trigger a connectivity event. Retry
+      // the latest local total, never replay the original award.
+      if(retryTimer||g.navigator?.onLine===false)return;
+      retryTimer=setTimeout(()=>{retryTimer=0;publish();},retryMs);
+      retryMs=Math.min(120000,retryMs*2);
+    });
+  }
+  function sync(){
+    identify();
+    let api;
+    try{api=g.Cloud.friends();}catch(_){return;}
+    if(!api?.watchProgress||api.uid!==who)return;
+    if(service?.uid===who){publish();return;}
+    disconnect();service=api;
+    stop=api.watchProgress(map=>{
+      if(service!==api||scope()!==who)return;
+      if(merge(map)){save();changed();}
+      if(map[device]>=counts[device])lastPosted=map[device];
+      publish();
+    },()=>{if(service===api)disconnect();});
+    publish();
+  }
+  function pilot(){
+    identify();
+    const owner=who;
+    return {
+      xp(){return owner===scope()&&owner===who?xp():0;},
+      equipment(){return owner===who?{...kit}:{};},
+      equip(plane,paint){
+        if(!owner||owner!==who||scope()!==owner)return;
+        kit={plane,paint};
+        try{localStorage.setItem(prefix+who+':kit',JSON.stringify(kit));}catch(_){}
+      },
+      award(amount){
+        if(owner!==scope()||owner!==who||!clean(amount)||amount>750)return null;
+        if(owner)merge(read(prefix+owner));
+        const before=xp();
+        counts[device]=clean((counts[device]||0)+amount);
+        save();publish();changed();
+        return {before,after:xp(),amount,persisted:!!owner&&persisted};
+      }
+    };
+  }
+  function totals(fn){source=fn;}
+  function current(){
+    identify();return xp();
+  }
+  const friendXP=c=>steps[c.rank]??C.journal(c);
   function formation() {
     const d=Visuals.jetPath('f15');
     return '<svg viewBox="0 0 70 32" class="wing-formation" aria-hidden="true">'+
@@ -35,17 +117,22 @@
       [0,1].map(i=>'<path fill="currentColor" d="'+d+'" transform="translate('+(i?49:6)+' 14) scale(.15)"/>').join('')+
       '<path d="M34 21v10m2-10v10M13.5 30v2m43-2v2" stroke="currentColor" opacity=".55"/></svg>';
   }
-  function nextText(tenths) {
-    const p=info(tenths);
-    return p.to?T.patchNext(p.next,((p.to-tenths)/10).toFixed(1)):T.patchComplete;
+  function nextText(total){
+    const p=info(total);
+    return p.to?T.patchNext(p.next,(p.to-p.xp).toLocaleString('en-US')):T.patchComplete;
   }
-  function explain(tenths,show) {
-    const current=info(tenths);
-    const body='<div class="wing-explain">'+patch(tenths)+'<strong>'+current.name+'</strong>'+
-      '<span>'+nextText(tenths)+'</span></div><ol class="wing-steps">'+steps.map((v,i)=>
-      '<li'+(i===current.index?' aria-current="step"':'')+'>'+patch(v)+'<span>'+T.patchNames[i]+
-      '</span><span dir="ltr">'+(v/10)+'h</span>'+(i<=current.index?icon('check'):icon('lock'))+'</li>').join('')+'</ol>';
+  function explain(total,show){
+    const p=info(total);
+    const body='<div class="wing-explain">'+patch(total)+'<strong dir="ltr">'+p.name+'</strong>'+
+      '<bdi dir="ltr">'+p.xp.toLocaleString('en-US')+' XP</bdi><span>'+nextText(total)+'</span>'+
+      '<span>יומן '+C.journal(source()).toLocaleString('en-US')+' · שחק '+games().toLocaleString('en-US')+'</span></div>'+
+      '<ol class="wing-steps">'+steps.map((v,i)=>'<li'+(i===p.index?' aria-current="step"':'')+'>'+patch(v)+
+      '<span dir="ltr">'+names[i]+'</span><span dir="ltr">'+v.toLocaleString('en-US')+' XP</span>'+
+      (i<=p.index?icon('check'):icon('lock'))+'</li>').join('')+'</ol>';
     show({title:T.patchTitle,text:T.patchHint,body,actions:[{label:T.friendClose,cls:'btn--glass'}]});
   }
-  g.Insignia={info,patch,nextText,formation,explain};
+  g.addEventListener('online',publish);
+  g.addEventListener('storage',e=>{if(who&&e.key===prefix+who&&scope()===who&&merge(read(e.key)))changed();});
+  g.addEventListener('sortie:session-ended',disconnect);
+  g.Insignia={info,patch,formation,nextText,explain,current,pilot,friendXP,totals,sync,disconnect};
 })(window);

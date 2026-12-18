@@ -31,7 +31,7 @@ function start(frames,update,key){
         const s=views[id];
         return {...s,connected:true,...DuelControls.view(s,id),over:s.phase==='result'};
       },
-      ready:plane=>command('ready',{plane}),again:()=>command('again'),
+      ready:(plane,outfit)=>command('ready',{plane:plane>2?(plane===6?0:1):plane,outfit}),again:()=>command('again'),
       sample:(dt,play)=>scene[id]?.sample(dt,play),
       input(i){
         room.capture(id,DuelControls.pad(i),now());

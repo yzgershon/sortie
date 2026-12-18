@@ -264,6 +264,18 @@
     },
     // A confirmed invitation can still be copied if connectivity changes
     // while the system share picker is open. This grants no database access.
+    // Use the same verified binding offline. Never transfer game earnings
+    // from a stale browser session to a different Google identity.
+    careerOwner: function () {
+      if (!enabled()) return 'local';
+      try {
+        var session = g.Auth.rawSession();
+        var identity = user || JSON.parse(localStorage.getItem(verifiedKey) || 'null');
+        if (!session || !identity || !identity.uid || session.email !== identity.email) return '';
+        requireLocalAccount(identity);
+        return identity.uid;
+      } catch (_) { return ''; }
+    },
     ownsActiveAccount: function (uid) {
       try {
         var session = g.Auth.rawSession();

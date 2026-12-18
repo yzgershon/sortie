@@ -31,7 +31,7 @@ const {finishRound}=require('./arcade-fixture.cjs');
    };
  })()`);
  const quick=async k=>b.until(k,6000);
- const bounds=`[...document.querySelectorAll('.ak-title,.ak-head,.ak-airframe,.ak-select,.ak button')].every(e=>{
+ const bounds=`[...document.querySelectorAll('.ak-wordmark,.ak-deck-head,.ak-tail,.ak-briefing,.ak button:not(.ak-phone-hint)')].every(e=>{
    const r=e.getBoundingClientRect();return r.width===0||r.left>=-1&&r.right<innerWidth+1&&r.top>=-1&&r.bottom<innerHeight+1
  })`;
  try{
@@ -45,11 +45,14 @@ const {finishRound}=require('./arcade-fixture.cjs');
   await ev("document.querySelector('[data-ak=level2]').focus()");await tapKey('Enter');
   await quick("document.querySelector('[data-ak=level2]').getAttribute('aria-pressed')==='true'");
   await check('keyboard difficulty selection retains focus after redrawing', "document.activeElement?.dataset.ak==='level2'&&currentFlight.level===2");
-  await click('circuit');
-  await check('Elite course names its time limit and afterburner', "currentFlight.level===2&&currentFlight.limit===53&&document.querySelector('.ak-mission').textContent.includes('מבער')");
+  await check('Elite course names its time limit', "currentFlight.level===2&&document.querySelector('[data-ak=circuit]').textContent.includes('53')");
+  await click('circuit');await wait('count');
+  await quick('currentFlight.mode===\'circuit\'&&currentFlight.limit===53');
+  await check('elite course launches directly with its own time limit', "currentFlight.level===2&&currentFlight.limit===53");
+  await click('pause');
   await exit();await show();
   await check('difficulty and route survive reopening the game', "currentFlight.level===2&&currentFlight.mode==='circuit'");
-  await click('level1');await click('combat');
+  await click('level1');
   await b.send('Page.bringToFront');
   const toggle=async()=>{
    // A fullscreen event is dispatched on the next frame. Wait until the
@@ -62,12 +65,12 @@ const {finishRound}=require('./arcade-fixture.cjs');
   await check('real pointer press expands the game surface inside Sortie', "!!document.querySelector('.shahak-shell[open]')");
   await toggle();await quick("!document.fullscreenElement");
   await check('exiting full screen keeps the hangar open', "document.querySelector('.ak')?.dataset.phase==='hangar'");
-  const first=await ev("document.querySelector('.ak-callsign').innerText");
-  await click('next');await tapKey('ArrowRight');await click('next');
-  await check('three aircraft cycle with buttons or arrow keys',first===await ev("document.querySelector('.ak-callsign').innerText"));
-  await click('light');await click('next');
-  await check('sunset and selection persist independently',`JSON.parse(localStorage.getItem('sortie:shahak:v1')).sunset===true&&inputs.id===1`);
-  await click('help');await wait('help');await tapKey('Escape');await wait('hangar');
+  const first=await ev("document.querySelector('.ak-nameplate').innerText");
+  await click('next');await tapKey('ArrowRight');
+  await check('only the two starter aircraft cycle with buttons or arrow keys',first===await ev("document.querySelector('.ak-nameplate').innerText"));
+  await click('more');await click('light');await click('return');await click('next');
+  await check('sunset and selection persist independently',`JSON.parse(localStorage.getItem('sortie:shahak:v1')).sunset===false&&inputs.id===1`);
+  await click('more');await click('help');await wait('help');await tapKey('Escape');await wait('more');await tapKey('Escape');await wait('hangar');
   await ev(`document.querySelector('[data-ak=start]').click();
     window.dispatchEvent(new KeyboardEvent('keydown',{code:'Enter'}));
     window.dispatchEvent(new Event('blur'));true`);
@@ -110,6 +113,7 @@ const {finishRound}=require('./arcade-fixture.cjs');
    await sized(w,h,true);await delay(175);await check('hangar fits '+w+' x '+h,bounds);
   }
   await sized(390,844,true);
+  await quick("document.querySelector('.ak-screen').dataset.turn==='1'");
   await check('touch phones open wide by default', "document.querySelector('.ak-screen').dataset.turn==='1'");
   await click('landscape'); // Exercise the optional portrait control layout.
   await click('start');await wait('flight');
@@ -124,9 +128,14 @@ const {finishRound}=require('./arcade-fixture.cjs');
   await touch('End',[]);await quick('!inputs.input.fire&&inputs.input.x===0&&inputs.input.y===0');
   await check('two real touch points steer and fire simultaneously, then release',true);
   const t=async id=>{await touch('Start',[{...await at(hold(id)),id:3}]);await touch('End',[]);};
-  await t('boost');await quick('inputs.input.boost');await t('boost');await quick('!inputs.input.boost');
-  await check('one touch toggles the burner in either direction',true);
-  await click('pause');await click('menu');await click('combat');
+  const boost={...await at(hold('boost')),id:3};
+  assert.ok(boost.x>195);
+  await touch('Start',[a]);await touch('Start',[a,boost]);await touch('Move',[right,boost]);
+  await quick('inputs.input.boost&&inputs.input.x>.38&&currentFlight.u.boost');
+  await touch('End',[]);await quick('!inputs.input.boost&&!currentFlight.u.boost');
+  await touch('Start',[boost]);await quick('inputs.input.boost');await touch('Cancel',[]);await quick('!inputs.input.boost');
+  await check('right thumb holds boost while steering, release and cancellation both stop the burner',true);
+  await click('pause');await click('menu');
   // A stable practice target stays in range through cancellation and retry.
   // The initial desktop release above also flies under full Combat rules.
   await click('level0');await click('start');await wait('flight');
@@ -141,7 +150,7 @@ const {finishRound}=require('./arcade-fixture.cjs');
   await check('a full-health jet cannot accidentally spend its repair', "document.querySelector('[data-ak=support1]').disabled");
   await click('support3');await wait('flight');await quick('currentFlight.u.shield>0&&currentFlight.u.support===0');
   await check('support selection resumes with protection active',true);
-  await click('pause');await click('menu');await click('level1');await click('circuit');await click('start');await wait('flight');
+  await click('pause');await click('menu');await click('level1');await click('circuit');await wait('flight');
   await check('course mode hides weapons, uses same three-dimensional controls',`document.querySelector('[data-hold=fire]').offsetWidth===0&&currentFlight.gates.length===18`);
   await ev(`(()=>{
     const context=document.querySelector('.ak-hud').getContext('2d'),text=context.fillText;
@@ -174,12 +183,12 @@ const {finishRound}=require('./arcade-fixture.cjs');
   await ev('currentFlight.limit=currentFlight.time+0.1');await wait('result');
   await click('start');await wait('count');await quick('!currentFlight.ended&&!currentFlight.benchmark');
   await check('new route clears reference splits',await ev('currentFlight.seed')!==course&&await ev('!currentFlight.benchmark'));
-  await click('pause');await click('menu');await click('combat');await exit();
+  await click('pause');await click('menu');await exit();
   await sized(390,844,true);await show();
   // The classic practice record remains available independently.
   await click('level0');
   const run=await finishRound(b,true);
-  await check('solo results and local record have no share action',run.score>0&&await ev("!document.querySelector('[data-ak=submit]')&&JSON.parse(localStorage.getItem('sortie:shahak:v1')).combat>0"));
+  await check('solo results and local record have no share action',run.score>0&&await ev("!document.querySelector('[data-ak=submit]')&&JSON.parse(localStorage.getItem('sortie:shahak:v1')).quick>0"));
   await b.shot('v38-results');
   await exit();await show();await b.route('settings','[data-act]');
   await check('route change tears down the game without losing the private entry',`!Arena.active()&&!document.querySelector('.ak')&&Store.get('kept').answers.q_subject==='Private subject'`);
