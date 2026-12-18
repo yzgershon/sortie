@@ -1,0 +1,5 @@
+@font-face{font-family:DuelRubik;font-style:normal;font-weight:300 900;font-display:swap;src:url(/arcade/rubik-he.woff2) format("woff2");unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+FB1D-FB4F}
+@font-face{font-family:DuelRubik;font-style:normal;font-weight:300 900;font-display:swap;src:url(/arcade/rubik-latin.woff2) format("woff2")}
+:root{--font-ui:DuelRubik,Arial,sans-serif;--font-mono:DuelRubik,Arial,sans-serif;--font-display:DuelRubik,Arial,sans-serif}
+.friends [data-friend="new"],.friends [data-friend^="remove"]{display:none}
+.friends::after{content:'הדגמה מקומית · פרופילים לדוגמה';color:var(--fg-mid);font-size:13px;text-align:center}

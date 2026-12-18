@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sortie-shahak",
+  "main": "shahak.mjs",
+  "compatibility_date": "2026-07-30",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "vars": {
+    "GAME_ENABLED": "false",
+    "FIREBASE_API_KEY": "AIzaSyAKrKu00GF_NY2NyPD97wmQKQETzeV5gm0"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PASSES",
+        "class_name": "GamePasses"
+      },
+      {
+        "name": "MATCHES",
+        "class_name": "Airspace"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "GamePasses",
+        "Airspace"
+      ]
+    }
+  ]
+}

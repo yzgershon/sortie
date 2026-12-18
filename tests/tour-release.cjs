@@ -17,8 +17,8 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
     source(file, data) {
       const name = path.relative(root, file).replace(/\\/g, '/');
       if (mode === 'old' && old[name]) return old[name];
-      if (mode === 'preview' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v31-preview'");
-      if (mode === 'patch' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v32'");
+      if (mode === 'preview' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v38-preview'");
+      if (mode === 'patch' && name === 'js/app.js') return data.toString().replace(/var BUILD = '[^']+'/, "var BUILD = 'v39'");
       return data;
     },
     respond(req, res, p) {
@@ -46,9 +46,10 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
   mode = 'current'; await reload("document.querySelector('#sheet').open");
   check('new update offers one dismissal despite an older acknowledgment', await b.ev("document.querySelector('.sheet__title').textContent===T.releaseTitle&&document.querySelector('#sheet [data-act=\"0\"]').textContent.trim()===T.understood"));
   check('restored verified Google sign-in needs no new login to see the notice', await b.ev("Auth.session().email==='cadet@example.test'&&document.querySelector('#authGate').hidden"));
-  check('notice explains the four updates with no tour or sharing prompt', await b.ev("document.querySelectorAll('.release-points li').length===4&&['הטיסה הבאה','90 ו־60','נושא הטיסה','יעדים','ציון עצמי'].every(s=>document.querySelector('#sheet').textContent.includes(s))&&!Tour.active()&&document.querySelectorAll('#sheet [data-act]').length===1&&!document.querySelector('#sheet').textContent.includes(T.cloudTitle)&&!document.querySelector('#sheet [data-cloud-signin]')"));
+  check('notice covers all six changes since v31 with no tour or sharing prompt', await b.ev("document.querySelectorAll('.release-points li').length===6&&['שחק','חברים','דו־קרב חי','24 שעות','צילום תדריך','סיכום השבועי','tachkir.com','תמונת פרופיל','מצב שחור'].every(s=>document.querySelector('#sheet').textContent.includes(s))&&!Tour.active()&&document.querySelectorAll('#sheet [data-act]').length===1&&!document.querySelector('#sheet').textContent.includes(T.cloudTitle)&&!document.querySelector('#sheet [data-cloud-signin]')"));
   check('upgrade and notice preserve saved flights, private drafts, notebook and preferences', await b.ev(state) === before);
-  for (const [width,height,scale,theme] of [[320,568,100,'dark'],[375,667,150,'calm'],[844,390,100,'light'],[390,844,100,'dark']]) {
+  check('the background cannot scroll behind the notice',await b.ev("getComputedStyle(document.documentElement).overflowY==='hidden'"));
+  for (const [width,height,scale,theme] of [[320,568,100,'dark'],[354,702,100,'dark'],[375,667,150,'calm'],[844,390,100,'light'],[412,890,100,'black'],[390,844,100,'dark']]) {
     const size = width+'x'+height+' at '+scale+'%';
     await b.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
     await b.ev(`document.documentElement.style.fontSize='${scale}%';document.documentElement.dataset.theme='${theme}'`);
@@ -64,16 +65,16 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
   await b.ev("Store.set=originalSet");
   await reload("document.querySelector('#sheet').open");
   await b.click('#sheet [data-act="0"]');
-  check('dismissal changes only the announcement acknowledgment',await b.ev("Store.settings().releaseSeen==='v31'&&!document.querySelector('#sheet').open")&&await b.ev(state)===before);
+  check('dismissal changes only the announcement acknowledgment',await b.ev("Store.settings().releaseSeen==='v38'&&!document.querySelector('#sheet').open")&&await b.ev(state)===before);
   await reload(home);
   check('acknowledged announcement stays dismissed on reopen',await b.ev("!document.querySelector('#sheet').open"));
   mode='patch';await reload(home);
-  check('a later maintenance build does not repeat the same announcement',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v31'"));
+  check('a later maintenance build does not repeat the same announcement',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v38'"));
   mode='current';
-  for (const seen of ['v23','v24','v25','v26','v27','v28','v29','v30']) {
+  for (const seen of ['v23','v24','v25','v26','v27','v28','v29','v30','v31','v36','v37']) {
     await b.ev(`Store.set('releaseSeen',${JSON.stringify(seen)})`);
     await reload("document.querySelector('#sheet').open");
-    check('older acknowledgment '+seen+' still receives the v31 notice',await b.ev(`Store.settings().releaseSeen===${JSON.stringify(seen)}&&document.querySelector('.sheet__title').textContent===T.releaseTitle`));
+    check('older acknowledgment '+seen+' still receives the v38 notice',await b.ev(`Store.settings().releaseSeen===${JSON.stringify(seen)}&&document.querySelector('.sheet__title').textContent===T.releaseTitle`));
     if (seen==='v30') {
       await b.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
       await b.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
@@ -81,7 +82,7 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
       for (const type of ['mousePressed','mouseReleased']) await b.send('Input.dispatchMouseEvent',{type,x:3,y:3,button:'left',clickCount:1});
     } else await b.click('#sheet [data-release-close]');
     await b.until("!document.querySelector('#sheet').open");
-    check('dismissal from '+seen+' is remembered without navigation',await b.ev("Store.settings().releaseSeen==='v31'&&document.body.dataset.route==='home'&&!Tour.active()"));
+    check('dismissal from '+seen+' is remembered without navigation',await b.ev("Store.settings().releaseSeen==='v38'&&document.body.dataset.route==='home'&&!Tour.active()"));
   }
   await b.ev("Store.set('releaseSeen','v27');location.hash='#/settings'");
   await reload("document.body.dataset.route==='settings'");
@@ -100,9 +101,10 @@ const home = "!document.querySelector('#app').hidden&&document.body.dataset.rout
   await b.until("document.querySelector('#sheet').open");
   check('unlocking shows the notice without signing out',await b.ev("Auth.session().email==='cadet@example.test'"));
   await b.click('#sheet [data-act="0"]');
+  check('background scrolling returns after dismissal',await b.ev("getComputedStyle(document.documentElement).overflowY!=='hidden'"));
   check('primary dismissal stays on Home without starting a tour', await b.ev("document.body.dataset.route==='home'&&!Tour.active()&&!document.querySelector('#sheet').open"));
   await b.route('brief','[data-notebook-import]');
-  check('manually opening the existing brief still shows its unfinished text',await b.ev("document.querySelector('[data-q=q_subject]').value==='PRIVATE UNSAVED BRIEF'&&Store.settings().releaseSeen==='v31'&&!document.querySelector('#sheet').open"));
+  check('manually opening the existing brief still shows its unfinished text',await b.ev("document.querySelector('[data-q=q_subject]').value==='PRIVATE UNSAVED BRIEF'&&Store.settings().releaseSeen==='v38'&&!document.querySelector('#sheet').open"));
   await b.route('whatsnew','[data-starttour]');await b.click('[data-starttour]');
   await b.until("Tour.active()&&!document.querySelector('.tour').classList.contains('is-moving')");
   check('the existing home-screen tour remains available manually',true);

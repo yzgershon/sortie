@@ -1,6 +1,16 @@
 # Sortie handoff
 
-Updated 2026-12-17. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
+Updated 2026-12-18. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
+
+## v38 · Shahak, Friends and release notes · December 18
+
+This release covers both sites, an additive Firestore rules update, and the dedicated `sortie-shahak` Worker. The prior v36 publication boundary remains in the historical section below. No changes to membership, existing journal paths, instructor access, notebook processing, or reminder configuration are needed.
+
+- Home has a jet for Shahak and a person-plus icon for Friends. Open a friend's card to offer a live duel or compete on the same challenge within 24 hours. Desktop pilots can also play together on one keyboard. See [game and service notes](multiplayer/README.md).
+- The optional Hebrew notice advances from v31 to v38, waits for Home after sign-in and unlock, and can be dismissed without starting a tour. The complete history remains under Settings. Keep the content marker independent of routine build increments.
+- Use `node tools/build-cloud.cjs` after changing the adapter, `node tools/build-shared.cjs` after editing the shared keyboard modules and `node tools/build-release.cjs` to refresh the offline manifest. Hosting stages only the 62 pinned files, service worker and manifest.
+- Exercise `node tools/test.cjs`, `node tests/notebook-upgrade.cjs --v36`, `node tools/test-cloud-emulators.cjs --duels`, `node tests/shahak-runtime.cjs` and `node tests/shahak-load.cjs`. The two-client and load fixtures use local test identities. Check both public sites and the live game service independently.
+- Keep credentials, deployment evidence, live account data and the synthetic lab out of the published application. The previous stable release was `484946e`. Preserve data on rollback. Do not delete friend documents or alter journal records to change versions.
 
 ## v36 camera, profile and black theme, December 17
 

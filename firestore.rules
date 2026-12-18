@@ -19,6 +19,152 @@ service cloud.firestore {
       return soleInstructor()
         && get(/databases/$(database)/documents/cadets/$(uid)).data.instructorId == request.auth.uid;
     }
+    // Friendship never grants access to a journal. Only the owner can write
+    // a fixed set of aggregate values to a separate, unlistable card.
+    function participant() {
+      return active() && (member().role == 'cadet' || soleInstructor());
+    }
+    function enrolled(uid) {
+      let acct = get(/databases/$(database)/documents/access/$(uid)).data;
+      return acct.active == true && (acct.role == 'cadet' ||
+        (acct.role == 'instructor' && get(/databases/$(database)/documents/security/instructor).data.uid == uid));
+    }
+    function peerPath(uid, peer) {
+      return /databases/$(database)/documents/friendLinks/$(uid)/peers/$(peer);
+    }
+    function cardPath(uid) {
+      return /databases/$(database)/documents/friendCards/$(uid);
+    }
+    function invitationPath(token) {
+      return /databases/$(database)/documents/friendInvites/$(token);
+    }
+    function openInvite(data) {
+      return data.closed == false && data.createdAt + duration.value(24, 'h') > request.time;
+    }
+    function validName(name) {
+      return name is string && name.size() <= 40 && name.matches('[^@\\s][^@\\r\\n]*');
+    }
+    function count(n) { return n is int && n >= 0 && n <= 1000000; }
+    match /friendCards/{uid} {
+      function validCard(c) {
+        return c.keys().hasOnly(['name','tenths','briefs','best']) && validName(c.name)
+          && count(c.tenths) && count(c.briefs) && count(c.best) && c.best <= 99999;
+      }
+      allow get: if participant() && (request.auth.uid == uid ||
+        (exists(peerPath(request.auth.uid, uid)) && enrolled(uid) && validCard(resource.data)));
+      allow create, update: if participant() && request.auth.uid == uid && validCard(request.resource.data);
+    }
+    match /friendInvites/{token} {
+      function ownInvite(i) {
+        return i.keys().hasOnly(['owner','name','createdAt','closed']) && i.owner == request.auth.uid
+          && i.closed == false && i.createdAt == request.time && validName(i.name)
+          && getAfter(cardPath(i.owner)).data.name == i.name;
+      }
+      function accepting(i) {
+        let path = peerPath(request.auth.uid, i.owner);
+        return openInvite(i) && !exists(path) && getAfter(path).data.token == token;
+      }
+      allow get: if participant() && openInvite(resource.data) && enrolled(resource.data.owner);
+      allow list: if participant() && resource.data.owner == request.auth.uid;
+      allow create: if participant() && token.matches('[0-9a-f]{32}') && ownInvite(request.resource.data);
+      // Consume or revoke in-place. A closed token can never be issued again.
+      allow update: if participant() && resource.data.closed == false
+        && request.resource.data == {'closed':true}
+        && (resource.data.owner == request.auth.uid || accepting(resource.data));
+    }
+    match /friendLinks/{uid}/peers/{peer} {
+      function endpoint() { return request.auth.uid == uid || request.auth.uid == peer; }
+      function mutual(token) {
+        let other = request.auth.uid == uid ? peer : uid;
+        let invite = get(invitationPath(token)).data;
+        return uid != peer && token.matches('[0-9a-f]{32}') && openInvite(invite)
+          && invite.owner == other && enrolled(other)
+          && getAfter(invitationPath(token)).data.closed == true
+          && getAfter(peerPath(peer,uid)).data.token == token
+          && existsAfter(cardPath(request.auth.uid));
+      }
+      allow read: if participant() && request.auth.uid == uid;
+      allow create: if participant() && endpoint() && request.resource.data.keys().hasOnly(['token'])
+        && mutual(request.resource.data.token);
+      // A pair shares at most one game at a time. Both copies change in the
+      // same transaction, on this friendship's existing token. A replacement
+      // friendship starts empty. Timestamps come from the server.
+      function validDuel(d) {
+        return d.keys().hasOnly(['from','seed','mode','series','score','answer','createdAt'])
+          && d.mode in ['combat','circuit']
+          && d.series is list && d.series.size() == 3
+          && count(d.series[0]) && count(d.series[1]) && count(d.series[2])
+          && d.seed is int && d.seed >= 0 && d.seed < 2147483648
+          && d.score is int && d.score >= 0 && d.score <= 99999
+          && d.answer is int && d.answer >= -3 && d.answer <= 99999;
+      }
+      // The two players keep a private head-to-head record. The order is
+      // challenger's wins, recipient's wins, draws. Reverse it on a rematch
+      // initiated by the other person. Declines and timeouts never score.
+      function carrySeries(d) {
+        return !('duel' in resource.data) ? [0,0,0] :
+          (d.from == resource.data.duel.from ? resource.data.duel.series :
+            [resource.data.duel.series[1],resource.data.duel.series[0],resource.data.duel.series[2]]);
+      }
+      function finalSeries(d) {
+        let old = resource.data.duel.series;
+        return d.answer < 0 ? old :
+          [old[0] + (d.score > d.answer ? 1 : 0),
+           old[1] + (d.score < d.answer ? 1 : 0),
+           old[2] + (d.score == d.answer ? 1 : 0)];
+      }
+      function newDuel(d) {
+        return d.from == request.auth.uid && d.answer == -1 && d.createdAt == request.time
+          && d.series == carrySeries(d)
+          && (!('duel' in resource.data) || (d.seed != resource.data.duel.seed &&
+              (resource.data.duel.answer != -1 ||
+               resource.data.duel.createdAt + duration.value(24, 'h') <= request.time)));
+      }
+      function respond(d) {
+        return 'duel' in resource.data && resource.data.duel.answer == -1
+          && d.diff(resource.data.duel).affectedKeys().hasOnly(['answer','series'])
+          && d.series == finalSeries(d)
+          && ((request.auth.uid == d.from && d.answer == -3) ||
+              (request.auth.uid != d.from && (d.answer == -2 || d.answer >= 0)
+                && d.createdAt + duration.value(24,'h') > request.time));
+      }
+      // Only signaling is stored. Positions, player input, live results and
+      // credentials never belong on a link. Each transition is reciprocal
+      // and independent of the existing asynchronous game and score.
+      function liveOffer(l) {
+        return l.action == 'offer' && l.from == request.auth.uid
+          && (!('live' in resource.data) || (l.key != resource.data.live.key &&
+            (resource.data.live.action in ['cancel','decline','end'] ||
+             (resource.data.live.action == 'offer' && resource.data.live.at + duration.value(60,'s') <= request.time) ||
+             (resource.data.live.action == 'accept' && resource.data.live.at + duration.value(8,'m') <= request.time))));
+      }
+      function liveReply(l) {
+        let prior = resource.data.live;
+        return l.from == prior.from && l.key == prior.key &&
+          ((prior.action == 'offer' &&
+            ((l.action == 'cancel' && l.from == request.auth.uid) ||
+             (l.action in ['accept','decline'] && l.from != request.auth.uid &&
+               prior.at + duration.value(60,'s') > request.time))) ||
+           (prior.action == 'accept' && l.action == 'end'));
+      }
+      function liveChange(l) {
+        return l.keys().hasOnly(['key','from','at','action']) && l.at == request.time
+          && l.key is string && l.key.matches('[0-9a-f]{32}')
+          && (liveOffer(l) || ('live' in resource.data && liveReply(l)));
+      }
+      function gameChange(next) {
+        let changed = next.diff(resource.data).affectedKeys();
+        return (changed.hasOnly(['live']) && changed.hasAll(['live']) && liveChange(next.live))
+          || (changed.hasOnly(['duel']) && validDuel(next.duel) && (newDuel(next.duel) || respond(next.duel)));
+      }
+      allow update: if participant() && endpoint()
+        && enrolled(request.auth.uid == uid ? peer : uid)
+        && request.resource.data.keys().hasOnly(['token','duel','live'])
+        && request.resource.data.token == resource.data.token
+        && gameChange(request.resource.data)
+        && getAfter(peerPath(peer,uid)).data == request.resource.data;
+      allow delete: if participant() && endpoint() && !existsAfter(peerPath(peer,uid));
+    }
     function envelope() {
       return request.resource.data.keys().hasOnly(['payload', 'digest', 'receivedAt'])
         && request.resource.data.payload is string

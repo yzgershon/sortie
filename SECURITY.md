@@ -23,12 +23,20 @@ A readiness check returns only availability before requesting permission. Regist
 ## Server authorization
 
 - Verified Google identity, active enrollment and an optional sign-in revocation cutoff are required for records.
-- Cadets read/write only their own saved training records. Private notebooks and drafts have no authorized cloud path.
+- Cadets can read and write their own saved training records. Their private notebooks, drafts and other synced personal items are stored under `privateCadets`. Only the owning cadet can read those items or their revisions through the app. The pinned instructor's own account uses a separate `instructorAccounts` path.
 - Dashboard access additionally requires the exact UID in `security/instructor`, as well as instructor role and assigned cadet. A second instructor role does not grant dashboard access.
 - Clients cannot write enrollment, change the owner pin, reassign a cadet, self-promote, permanently delete records or rewrite retained revisions.
 - The dashboard uses server reads with no persistent Firestore record cache. Reports downloaded by the instructor are ordinary local files; signing out cannot erase an exported file.
 
 The Firebase owner, privileged service accounts, the Google account, the host/browser and an unlocked device remain trust boundaries. Rules do not restrict Firebase Admin SDK/IAM access. This is not end-to-end encryption.
+
+## Optional Friends and game access
+
+A friend card contains a chosen display name, flight hours in tenths, brief count and the best submitted challenge score. The decorative patch is derived from the hours. A link never grants journal, photo, self-assessment or instructor access. Invitations use a random fragment, expire after 24 hours and can only be consumed once. Anyone eligible who receives an unconsumed invitation could accept it. Share privately and revoke unused links.
+
+Both friendship edges must change atomically. Removing the pair ends subsequent card reads and new game admissions. Previously seen information cannot be recalled. A signed-in app closes its game connection on observed removal. Existing server connections have a fixed lifetime. The server does not poll Firestore during play. The app stores only live invitation state on the friendship, plus the independent, client-reported 24-hour challenge record.
+
+The separate multiplayer Worker verifies the Firebase ID token, then reads the two required fields of the requesting player's friend link subject to Firestore rules. Short-lived, single-use WebSocket passes are bound to an approved origin. The game service stores opaque rate counters, pass information and a temporary room marker. Flight controls and live results are ephemeral. See [Shahak](multiplayer/README.md) for limits and verification.
 
 ## Trusted operator actions
 

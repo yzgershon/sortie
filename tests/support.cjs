@@ -24,7 +24,7 @@ async function browser(options={}) {
  });await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+server.address().port+'/';
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'sortie-v23-test-'));
- const chrome=cp.spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--use-fake-device-for-media-stream',...(options.camera?['--use-fake-ui-for-media-stream']:[]),'--disable-gpu','--no-sandbox','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
+ const chrome=cp.spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new',...(options.canvas?['--disable-webgl']:[]),'--use-fake-device-for-media-stream',...(options.camera?['--use-fake-ui-for-media-stream']:[]),...(options.gpu?['--enable-gpu']:['--disable-gpu']),'--no-sandbox','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
  let tabs;for(let i=0;i<100;i++){try{const port=fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0];tabs=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();if(tabs.some(t=>t.type==='page'))break;}catch{}await pause(100);}
  if(!tabs){chrome.kill();server.close();throw Error('Chrome did not start');}
  const ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
@@ -38,7 +38,7 @@ async function browser(options={}) {
  const route=async(name,selector)=>{if(name==='home')selector='.journal-overview';await ev('location.hash='+JSON.stringify('#/'+name));await until('document.body.dataset.route==='+JSON.stringify(name.split('/')[0]||'home')+'&&!!document.querySelector('+JSON.stringify(selector)+')');};
  const shot=async name=>{await ev('Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))');const r=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});const dir=path.resolve(root,'../artifacts/sortie-v23');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,name+'.png'),Buffer.from(r.data,'base64'));};
  await send('Page.enable');await send('Runtime.enable');await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
- await send('Network.enable');await send('Network.setBlockedURLs',{urls:['https://formspree.io/f/*','https://identitytoolkit.googleapis.com/*','https://securetoken.googleapis.com/*','https://firestore.googleapis.com/*','https://sortie-notebook-reader.yzgershon.workers.dev/*']});
+ await send('Network.enable');await send('Network.setBlockedURLs',{urls:['https://formspree.io/f/*','https://identitytoolkit.googleapis.com/*','https://securetoken.googleapis.com/*','https://firestore.googleapis.com/*','https://sortie-notebook-reader.yzgershon.workers.dev/*','https://sortie-shahak.yzgershon.workers.dev/*','wss://sortie-shahak.yzgershon.workers.dev/*']});
  await send('Page.navigate',{url:base});await until("typeof Store!=='undefined' && !!document.querySelector('[data-coursego]')");await click('[data-coursego]');await until("!document.querySelector('#app').hidden && document.body.dataset.route==='home'");
  // Enter Home as a returning user unless this test exercises first launch.
  if(!options.firstLaunch && await ev("!!document.querySelector('#sheet[open] [data-release-close]')")) await click('[data-release-close]');

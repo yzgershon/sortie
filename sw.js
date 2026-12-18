@@ -1,13 +1,15 @@
 /* Verified offline shell. A partial release never replaces a working cache. */
-var VERSION = 'sortie-v36';
+var VERSION = 'sortie-v38';
 var SHELL = VERSION + '-shell';
 var FONTS = 'sortie-fonts';
 var manifestPromise;
 
-function timedFetch(request) {
+// A complete background update may queue behind other assets on mobile.
+// Keep ordinary app reads on the short timeout so offline use stays fast.
+function timedFetch(request, timeout, read) {
   var controller = new AbortController();
-  var timer = setTimeout(function () { controller.abort(); }, 5000);
-  return fetch(request, { cache: 'no-store', signal: controller.signal }).finally(function () { clearTimeout(timer); });
+  var timer = setTimeout(function () { controller.abort(); }, timeout || 5000);
+  return fetch(request, { cache: 'no-store', signal: controller.signal }).then(read).finally(function () { clearTimeout(timer); });
 }
 async function digest(response) {
   var buffer = await response.clone().arrayBuffer();
@@ -22,14 +24,30 @@ async function manifest() {
 }
 self.addEventListener('install', function (event) {
   event.waitUntil((async function () {
-    var response = await timedFetch('./release-manifest.json');
-    if (!response.ok) throw Error('Release manifest unavailable');
-    var release = await response.json();
-    if (release.version !== VERSION || !release.files) throw Error('Release version mismatch');
-    var entries = await Promise.all(Object.keys(release.files).map(async function (file) {
-      var asset = await timedFetch(file);
-      if (!asset.ok || (file !== './js/auth-config.js' && await digest(asset) !== release.files[file])) throw Error('Incomplete release: ' + file);
-      return [file, asset];
+    // A browser can start the update just as connectivity returns. Retry a
+    // transient response once, with a small budget for the whole install.
+    // No candidate cache is created until every response has been checked.
+    var retries = 4;
+    async function part(file, read) {
+      try { return await timedFetch(file, 25000, read); }
+      catch (err) {
+        if (!retries) throw err;
+        retries--;
+        await new Promise(function (resolve) { setTimeout(resolve, 750); });
+        return timedFetch(file, 25000, read);
+      }
+    }
+    var release = await part('./release-manifest.json', async function (response) {
+      if (!response.ok) throw Error('Release manifest unavailable');
+      var value = await response.json();
+      if (value.version !== VERSION || !value.files) throw Error('Release version mismatch');
+      return value;
+    });
+    var entries = await Promise.all(Object.keys(release.files).map(function (file) {
+      return part(file, async function (asset) {
+        if (!asset.ok || (file !== './js/auth-config.js' && await digest(asset) !== release.files[file])) throw Error('Incomplete release: ' + file);
+        return [file, asset];
+      });
     }));
     var cache = await caches.open(SHELL);
     await Promise.all(entries.map(function (entry) { return cache.put(entry[0], entry[1]); }));

@@ -9,8 +9,12 @@ function harness() {
   if(!bins.has(name))bins.set(name,new Map());const data=bins.get(name);
   return {put:async(k,v)=>data.set(k,v.clone()),match:async k=>data.get(k)?.clone()};
  }};
- const context={URL,Response,AbortController,crypto:crypto.webcrypto,Uint8Array,setTimeout,clearTimeout,caches,
+ const context={URL,Response,AbortController,crypto:crypto.webcrypto,Uint8Array,setTimeout:(fn,ms)=>setTimeout(fn,ms===750?1:ms),clearTimeout,caches,
  fetch:async request=>{state.requests++;const key=typeof request==='string'?request:'./'+new URL(request.url).pathname.replace('/sortie/','');
+  if(state.once?.has(key)){
+   state.once.delete(key);
+   return key.endsWith('.js')?new Response('stale CDN copy'):new Response('try again',{status:503});
+  }
   if(state.mode==='offline')throw Error('offline');if(state.fail===key||state.mode==='503')return new Response('error',{status:503});
   if(state.mode==='mixed'&&key.endsWith('.js'))return new Response('different release');
   if(key==='./release-manifest.json')return Response.json(release);
@@ -26,6 +30,16 @@ function harness() {
  for(const file of Object.keys(release.files)){
   const h=harness();h.state.fail=file;await assert.rejects(h.lifecycle('install'));assert.equal(h.state.skip,0);assert.ok(h.bins.has('sortie-v22-shell'));assert.ok(!h.bins.has(release.version+'-shell'));checks++;console.log('PASS interrupted install keeps previous release: '+file);
  }
+ const retry=harness();
+ retry.state.once=new Set(['./release-manifest.json','./css/features.css','./arcade/game.js']);
+ await retry.lifecycle('install');
+ assert.equal(retry.state.requests,Object.keys(release.files).length+4);
+ const recoveredGame=retry.bins.get(release.version+'-shell').get('./arcade/game.js');
+ assert.equal(await recoveredGame.text(),fs.readFileSync(path.join(root,'arcade/game.js'),'utf8'));
+ checks++;console.log('PASS only failed files are retried, including wrong-version bytes');
+ const outage=harness();outage.state.once=new Set(Object.keys(release.files));
+ await assert.rejects(outage.lifecycle('install'));assert(!outage.bins.has(release.version+'-shell'));
+ assert.ok(outage.bins.has('sortie-v22-shell'));checks++;console.log('PASS the retry budget bounds a broad outage without a partial shell');
  const h=harness();await h.lifecycle('install');assert.equal(h.state.skip,0);await h.lifecycle('activate');assert.equal(h.state.claimed,1);assert.ok(h.bins.has('another-app-cache'));assert.ok(h.bins.has('sortie-v22-shell'));assert.ok(!h.bins.has('sortie-v21-shell'));checks++;console.log('PASS activation preserves unrelated and previous caches');
  const n=h.state.requests;await h.request('./js/app.js');assert.equal(h.state.requests,n);
  await h.request('./js/auth-config.js');assert.equal(h.state.requests,n+1);

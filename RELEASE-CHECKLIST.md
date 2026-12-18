@@ -1,3 +1,11 @@
+# v38 release checks
+
+- [x] Release scope includes both sites, the optional Hebrew update notice since v31, Friends, challenges, solo and shared-keyboard play, and authenticated live duels.
+- [x] Separate game service with signed short-lived admissions. The notebook and reminder Worker, membership and existing journal permissions are unchanged.
+- [x] 44 app suites, 23 upgrade preservation checks from v36, 299 emulator checks, 37 game runtime checks and 12 simultaneous local matches with 24 simulated players. No physical phone or real cadet account is required by these tests.
+- [x] 62 pinned assets plus the manifest and service worker in Hosting. No synthetic profile, private data, test server or operator credential in the staged app.
+- [ ] After deployment verify the public build commit, all file hashes on both hosts, Google handoff, offline reopening and game availability from each origin. Record results separately from the release commit.
+
 # v35 release checks
 
 - [x] Explicit approval covers both production sites and the complete Home, countdown, Settings, icon, capture and weekly report changes.

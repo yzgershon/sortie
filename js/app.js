@@ -6,9 +6,9 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v36';   // keep in step with VERSION in sw.js
+  var BUILD = 'v38';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
-  var ANNOUNCEMENT = 'v31';
+  var ANNOUNCEMENT = 'v38';
 
   var appEl, viewEl, topbarEl, tabbarEl, toasterEl, sheetEl, lockEl;
   var route = { name: 'home', param: null };
@@ -26,8 +26,13 @@
   var pendingWorker = null;
   var pendingReload = false, updateApproved = false, releasePrompted = false, summaryCompact = false;
 
+  // A game or an open friend invitation cannot be reconstructed by a
+  // background reload. Defer even if another tab activates the new worker.
+  function gameOpen() {
+    return Arena.active() || !!(sheetEl && sheetEl.open && sheetEl.querySelector('.friends'));
+  }
   function activateUpdate() {
-    if (!pendingWorker) return;
+    if (!pendingWorker || gameOpen()) return;
     if (formFlush && formFlush() === false) { toast(T.saveFailedBody, 'alert'); return; }
     updateApproved = true; pendingWorker.postMessage({ type: 'ACTIVATE' }); pendingWorker = null;
   }
@@ -249,7 +254,16 @@
   var ROUTES = ['home', 'brief', 'debrief', 'log', 'flight', 'trends', 'settings', 'summary', 'syllabus',
     'next', 'scan', 'notebook', 'progress', 'feedback', 'whatsnew', 'recovery', 'profile', 'cloud', 'instructor'];
 
+  var pendingInvite = '';
+  function friendTotals() {
+    var minutes = loggedMinutes() + (+Store.settings().hoursAdjust || 0);
+    return {tenths:Math.round(Math.max(0,minutes)/6), briefs:Store.count()};
+  }
+  function showFriends(token) {
+    Friends.open({openSheet:openSheet, esc:esc, totals:friendTotals}, token);
+  }
   function navigate() {
+    Arena.close();
     if (!document.getElementById('authGate').hidden) return;
     // leaving a form saves what is in it, including via the back button
     if (formFlush) {
@@ -260,6 +274,11 @@
       }
     }
     var h = (location.hash || '#/').replace(/^#\/?/, '').split('/');
+    if (h[0] === 'friend') {
+      pendingInvite = /^[a-f0-9]{32}$/.test(h[1]) && h.length === 2 ? h[1] : 'invalid';
+      history.replaceState(null, '', '#/');
+      h = [];
+    }
     var n = h[0] || 'home';
     if (ROUTES.indexOf(n) === -1) n = 'home';
     route = { name: n, param: h[1] ? decodeURIComponent(h[1]) : null };
@@ -310,7 +329,7 @@
     topbarEl.innerHTML =
       (c.back ? '<button class="iconbtn iconbtn--flip" data-back aria-label="' + esc(c.backLabel || T.back) + '">' + icon('chevLeft') + '</button>' : '') +
       (root ? '<span class="topbar__mark" aria-hidden="true">' + BADGE + '</span>' : '') +
-      '<div class="topbar__title">' + esc(c.title || '') + '</div>' +
+      '<div class="topbar__title">' + esc(c.title || '') + (root && c.title === T.app ? Insignia.formation() : '') + '</div>' +
       /* A brief is often written next to notes from the last flight. The tab
          bar is hidden on forms, so the notebook stays one tap away there. */
       (formish ? '<a class="iconbtn notebook-shortcut" href="#/notebook" aria-label="' + esc(T.notebook) + '">' + icon('notebook') + '</a>' : '') +
@@ -365,7 +384,7 @@
     viewEl.classList.toggle('view--notebookEditor', notebookEditor);
     if (notebookEditor) tabbarEl.hidden = true;
     autosizeAll();
-    if (pendingReload && !formFlush) { location.reload(); return; }
+    if (pendingReload && !formFlush && !gameOpen()) { location.reload(); return; }
     maybeRelease();
   }
 
@@ -380,6 +399,9 @@
   // Wait for Home after sign-in, course selection and PIN unlock. An editor
   // or a notification deep link can finish without an interruption.
   function maybeRelease() {
+    if (pendingInvite && !appEl.hidden && lockEl.hidden && route.name === 'home' && !sheetEl.open) {
+      var token = pendingInvite; pendingInvite = ''; showFriends(token); return;
+    }
     if (releasePrompted || /preview/.test(BUILD) || appEl.hidden || !lockEl.hidden || route.name !== 'home' ||
         sheetEl.open || (global.Tour && Tour.active()) || hasSeenRelease()) return;
     releasePrompted = true;
@@ -435,7 +457,7 @@
     var next = flights[0], id = encodeURIComponent(next.id);
     function step(minutes, title) {
       var t = next.when - minutes * 60000, date = Store.todayISO(new Date(t));
-      return '<li data-step-at="' + t + '"><time dir="ltr">' + Departure.format(t) + '</time>' +
+      return '<li data-step-at="' + t + '"><i aria-hidden="true" class="departure__jet">' + icon('fighter') + '</i><time dir="ltr">' + Departure.format(t) + '</time>' +
         '<span>' + esc(title) + '</span>' +
         (date !== next.date ? '<small dir="ltr">' + esc(fmtNum(date)) + '</small>' : '') + '</li>';
     }
@@ -558,13 +580,18 @@
     var open = waiting[0] || null;
     var s = Store.settings(), goals = Store.nextGoals(), pilot = s.pilotProfile || {};
 
-    // a new brief is the centre of the tab bar, so it is not repeated up here
-    renderTopbar({ title: T.app });
+    renderTopbar({ title: T.app, actions:[{
+      id:'shahak', ic:'fighter', label:T.arena, run:function () { Arena.open(); }
+    }, {
+      id:'friends', ic:'personPlus', label:T.friends, run:function () { showFriends(); }
+    }] });
 
     // logged per flight in minutes, totalled here in hours the way flight time
     // is actually recorded, plus any correction made in הגדרות
     var mins = loggedMinutes(), adjust = +s.hoursAdjust || 0;
     var hours = hoursOf(mins + adjust);
+    var tenths = Math.round(Math.max(0,mins+adjust)/6);
+    Friends.badge();
     var hide = s.homeHide || [];
     function shown(part) { return hide.indexOf(part) === -1; }
 
@@ -628,7 +655,7 @@
         '<div class="flightcard__trail">' + Visuals.contrail({ values: trail, w: 320, h: 58, animate: live, label: T.trailLabel(trail) }) + '</div>' +
       '</div>' +
       '<div class="readouts readouts--tiles">' +
-        readout('', 'layers', T.rFlights, odo(done.length), T.completedFlights) +
+        readout('', 'fighter', T.rFlights, odo(done.length), T.completedFlights) +
         readout('green', 'target', T.rGoals,
           tot ? odo(Math.round(met / tot * 100)) + '<small>%</small>' : '—',
           tot ? T.goalsRatio(met, tot) : T.ungradedGoals) +
@@ -669,6 +696,8 @@
             esc(new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span>' +
           '<h1 class="pilot-greet">' + esc(T.greeting(new Date().getHours(), pilot.name)) + '</h1>' +
           '<div class="pilot-identity__meta"><span>' + esc(Store.course().label) + '</span>' +
+          '<button type="button" class="pilot-patch" data-patch aria-label="' + esc(T.patchTitle + ' · ' + Insignia.info(tenths).name) + '">' +
+            Insignia.patch(tenths) + esc(Insignia.info(tenths).name) + '</button>' +
           (pilot.callsign ? '<b dir="auto">' + esc(pilot.callsign) + '</b>' : '') + '</div></div>' +
         '<a class="pilot-avatar" href="#/profile" aria-label="' + esc(T.myProfile) + '">' +
           '<span class="pilot-avatar__ring" aria-hidden="true"></span>' +
@@ -807,6 +836,7 @@
     viewEl.innerHTML = h;
     if (planned.length) watchDeparture(planned[0]);
     if (global.Motion) Motion.decode($('.pilot-greet', viewEl));
+    on(viewEl,'[data-patch]','click',function () {Insignia.explain(tenths,openSheet);});
 
     on(viewEl, '[data-quickscan]', 'click', scanBrief);
     on(viewEl, '[data-new]', 'click', function () { go('brief'); });
@@ -3574,6 +3604,7 @@
     }
   }
   function openLock(mode, hint) {
+    Arena.close();
     var english = instructorLanguage(), T = english ? global.T.instructorEnglish : global.T;
     screenLanguage(english);
     lockEl.querySelector('.lock__title').textContent = english ? T.instructorTitle : T.app;
@@ -3593,6 +3624,7 @@
    *  client id — with none, `Auth.resolve()` answers 'off' and this never runs,
    *  so a half-finished setup cannot lock anyone out of their own flights. */
   function showGate(a) {
+    Friends.disconnect(); Arena.close();
     var english = instructorLanguage(), T = english ? global.T.instructorEnglish : global.T;
     screenLanguage(english);
     var gate = document.getElementById('authGate');
@@ -3706,6 +3738,9 @@
     global.addEventListener('sortie:cloud-status', function () {
       $$('[data-instructor-only]').forEach(function (el) { el.hidden = !instructorToolsVisible(); });
       var sync = $('[data-account-sync]'), state = Cloud.status();
+      if (state.phase === 'synced') Friends.refresh(friendTotals);
+      if (['account-mismatch','not-enrolled'].includes(state.phase)) global.OnlineDuel?.revoke();
+      if (['offline','account-mismatch','not-enrolled','error'].includes(state.phase)) Friends.disconnect();
       var personal = $('[data-instructor-only] [data-act="cloud"] .item__s');
       if (personal) {
         personal.closest('[data-instructor-only]').dataset.phase = state.phase;
@@ -3727,7 +3762,7 @@
       }
     });
     global.accountEditing = function () {
-      return !!(formFlush || logSelect || (route && ['brief','debrief','profile','feedback'].includes(route.name)) ||
+      return !!(Arena.active() || formFlush || logSelect || (route && ['brief','debrief','profile','feedback'].includes(route.name)) ||
         viewEl.querySelector('.notebook--editor') || (sheetEl.open && !sheetEl.querySelector('[data-release-close]')) ||
         (global.Tour && Tour.active()));
     };
@@ -3861,8 +3896,17 @@
           if (goal && goal.value) return;
           if (['home', 'trends', 'log'].indexOf(route.name) !== -1) go('next');
         });
+        global.addEventListener('sortie:editor-closed', function () {
+          if (reloading || formFlush || gameOpen()) return;
+          if (pendingReload) { reloading = true; location.reload(); }
+          else if (pendingWorker) activateUpdate();
+        });
         navigator.serviceWorker.addEventListener('controllerchange', function () {
-          if (!hadController || reloading) return;
+          if (reloading) return;
+          // Ignore only the initial claim. A tab left open since its first
+          // installation must still react to the next controller change.
+          if (!hadController) { hadController = true; updateApproved = false; pendingWorker = null; return; }
+          if (gameOpen()) { pendingReload = true; return; }
           if (formFlush && !updateApproved) {
             pendingReload = true;
             toast(T.updateReady, 'download', { label: T.updateNow, run: function () { if (formFlush() !== false) location.reload(); } });
@@ -3878,11 +3922,18 @@
             if (formFlush) toast(T.updateReady, 'download', { label: T.updateNow, run: activateUpdate });
             else activateUpdate();
           }
-          if (reg.waiting) ready(reg.waiting);
-          reg.addEventListener('updatefound', function () {
+          var observed;
+          function watchInstall() {
             var worker = reg.installing;
-            if (worker) worker.addEventListener('statechange', function () { if (worker.state === 'installed') ready(reg.waiting); });
-          });
+            if (!worker || worker === observed) return;
+            observed = worker;
+            worker.addEventListener('statechange', function () {
+              if (worker.state === 'installed') ready(reg.waiting);
+            });
+          }
+          reg.addEventListener('updatefound', watchInstall);
+          watchInstall();
+          if (reg.waiting) ready(reg.waiting);
           reg.update().catch(function () {});
         }).catch(function () {});
       }

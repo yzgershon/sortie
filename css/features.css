@@ -494,3 +494,114 @@ a.report-context { min-height: 44px; display: flex; align-items: center; color: 
 [data-alerts] [data-alert-status]:empty { display: none; }
 [data-alerts] [hidden] { display: none; }
 [data-self-grade][aria-invalid=true] { border-color: var(--red); }
+
+/* Small airframe details. Keep the flight-hour art, controls and layout intact. */
+body[data-route="home"] [data-topact="shahak"] { color:var(--cyan); }
+body[data-route="home"] [data-topact="shahak"] svg { transform:rotate(-35deg); width:26px; height:26px; }
+[data-topact="friends"] { position:relative; }
+[data-topact="friends"].has-incoming::after { content:""; position:absolute; right:5px; top:7px;
+  width:9px; height:9px; border-radius:50%; background:var(--amber); box-shadow:0 0 0 2px var(--bg); }
+.wing-formation { width:51px; height:24px; margin-inline-start:10px; vertical-align:middle; color:var(--cyan); }
+@media(max-width:389px) { .topbar .wing-formation { display:none; } }
+@media(max-width:460px) { .topbar:has([data-instructor-only]:not([hidden])) .wing-formation { display:none; } }
+.pilot-patch { position:relative; display:inline-flex; align-items:center; min-width:44px; gap:5px; color:var(--fg);
+  font:600 var(--t-12) var(--font-display); background:var(--face); padding:2px 3px 2px 10px; border-radius:17px;
+  border:1px solid var(--rule-2); cursor:pointer; }
+.pilot-patch::before { content:""; position:absolute; height:44px; width:100%; right:0; top:50%; transform:translateY(-50%); }
+.wing-patch { width:26px; height:26px; display:block; flex:none; }
+.wing-explain { display:grid; justify-items:center; text-align:center; gap:6px; font-size:var(--t-14); color:var(--fg-mid); }
+.wing-explain .wing-patch { width:88px; height:88px; filter:drop-shadow(0 6px 14px #031c3c38); }
+.wing-explain strong { font:700 var(--t-20) var(--font-display); color:var(--fg); }
+.wing-steps { list-style:none; display:grid; padding:0; margin-top:16px; gap:3px; }
+.wing-steps li { display:grid; grid-template-columns:auto 1fr auto auto; padding:8px 12px; gap:10px; align-items:center; color:var(--fg-mid); }
+.wing-steps li[aria-current] { border-radius:12px; background:var(--cyan-dim); color:var(--cyan); font-weight:700; }
+.wing-steps li>:last-child { width:15px; height:15px; }
+.wing-steps li [dir] { font:600 var(--t-14) var(--font-mono); }
+.home .flightcard__trail { position:relative; }
+.home .flightcard__trail::after { content:""; pointer-events:none; position:absolute; bottom:-9px; left:0; right:0; height:6px;
+  background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 40px),
+    repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 8px) bottom / 100% 3px no-repeat;
+  opacity:.32; mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent); }
+.home .departure__steps li:not(:last-child)::after { height:2px; background:repeating-linear-gradient(90deg,var(--fg-dim) 0 7px,transparent 7px 12px); opacity:.52; }
+.home .departure__steps li[aria-current]::before { width:0; height:0; border:none; box-shadow:none; }
+.home .departure__steps li .departure__jet { position:absolute; left:50%; top:4px; transform:translate(-50%,-50%) rotate(-90deg);
+  display:none; color:var(--cyan); width:21px; height:21px; z-index:2; background:var(--face-solid); border-radius:50%; }
+.home .departure__steps li[aria-current] .departure__jet { display:block; }
+.home .departure__jet svg { width:21px; height:21px; }
+.home .departure__steps li.is-past:not(:last-child)::after { opacity:.9; background:var(--cyan); }
+.home .departure__steps { padding-top:8px; }
+.home [data-quickscan] .qa__ic { position:relative; }
+.home [data-quickscan] .qa__ic::before { content:""; position:absolute; inset:5px; border:1.5px solid currentColor; opacity:.67;
+  border-radius:8px; mask-image:linear-gradient(90deg,#000 23%,transparent 23% 77%,#000 77%),
+    linear-gradient(0deg,#000 23%,transparent 23% 77%,#000 77%); mask-composite:intersect; }
+
+/* Friend cards. The full face (except the separate removal control) opens
+   the challenge view. No contact, photo or flight detail appears here. */
+.friends__pilot { position:relative; padding:8px 14px 0; isolation:isolate; }
+.friends__pilot.has-challenge { border-color:var(--cyan-line); }
+.friends__pilot header,.friends__dossier header { display:flex; align-items:center; gap:10px; }
+.friends__pilot header .iconbtn { position:relative; z-index:2; }
+.friends__pilot .wing-patch { width:47px; height:47px; }
+.friends__identity { text-align:start; min-width:0; display:grid; gap:1px; }
+.friends__identity strong { font:700 var(--t-17) var(--font-display); color:var(--fg); overflow-wrap:anywhere; }
+.friends__identity small { font:500 var(--t-13) var(--font-display); color:var(--fg-mid); }
+.friends__open { display:flex; align-items:center; justify-content:center; gap:7px; min-height:46px; width:100%; margin-top:12px;
+  border-top:1px solid var(--rule-2); color:var(--cyan); font-weight:600; font-size:var(--t-14); }
+.friends__open::after { content:""; position:absolute; inset:0; border-radius:18px; cursor:pointer; z-index:1; }
+.friends__open:focus-visible::after { outline:2px solid var(--cyan); outline-offset:2px; }
+.friends__open svg { width:17px; height:17px; }
+.friends__open svg:first-child { transform:rotate(-32deg); }
+.friends__open svg:last-child { margin-inline-start:auto; }
+.friends__dossier {
+  display:grid; gap:12px; padding:14px 16px; border-radius:19px; color:#f6fbff; background-color:#0d2541;
+  background-image:linear-gradient(0deg,#041221 0%,#061b33cf 39%,#061b3314 70%),linear-gradient(270deg,#06152bf5 15%,#06152b1c),var(--pilot-jet,var(--art-raam));
+  background-position:center,center,center 50%; background-size:cover; border:1px solid #cce9ff29;
+}
+.friends__dossier[data-craft=f16] { --pilot-jet:var(--art-sufa); }
+.friends__dossier[data-craft=f35] { --pilot-jet:var(--art-adir); }
+.friends__dossier .wing-patch { width:59px; height:59px; }
+.friends__series { display:flex; align-items:center; justify-content:space-between; gap:6px 9px; flex-wrap:wrap;
+  padding-block:12px; font-size:var(--t-13); border-block:1px solid var(--rule-2); color:var(--fg-mid); }
+.friends__series strong,.friends__series bdi { font-weight:700; color:var(--fg); }
+.friends__series span:first-of-type bdi { color:var(--cyan); }
+.friends__series span { white-space:nowrap; }
+.friends__series bdi { font-variant-numeric:tabular-nums; }
+.friends__dossier .friends__identity strong { color:#fff; font-size:var(--t-24); }
+.friends__dossier .friends__identity small,.friends .friends__dossier p,.friends__dossier .friends__numbers dt { color:#cde3fa; }
+.friends .friends__dossier p { text-align:center; font-size:var(--t-13); }
+.friends__dossier .friends__numbers div:first-child dd { color:#9edbff; }
+.friends__dossier .friends__numbers div+div { border-color:#ffffff26; }
+.friends__duel { display:grid; justify-items:center; gap:4px; font:600 var(--t-14) var(--font-display); }
+.friends__duel strong { color:var(--cyan); font-size:var(--t-28); }
+.friends__duel small { color:var(--fg-mid); font-size:var(--t-13); font-weight:400; }
+.friends__versus { display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); width:100%; gap:8px; }
+.friends__versus span { display:grid; gap:0; text-align:center; }
+.friends__versus bdi { min-width:0; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+.friends [data-friend=fly] svg { transform:rotate(-35deg); }
+@media(hover:hover) { .friends__pilot:has(.friends__open:hover) { background:var(--cyan-dim); } }
+
+/* The friendship card uses the same visual language as the hangar. */
+.duel-invite{display:grid;gap:8px;padding:14px 15px;border:1px solid var(--rule);border-radius:17px;text-align:start}
+.duel-invite.on{background:linear-gradient(120deg,#36b4ff10,#32c8ba0c);border-color:#52c3cb64}
+.duel-invite header,.duel-invite strong,.duel-invite>div{display:flex;align-items:center;gap:9px}
+.duel-invite header{justify-content:space-between;font-family:var(--font-display)}
+.duel-invite strong{font-size:17px}
+.duel-invite strong:before{content:"";display:block;width:8px;height:8px;border-radius:50%;background:var(--fg-mid)}
+.duel-invite.on strong:before{background:#4ee5bf;box-shadow:0 0 0 4px #37e7af16}
+.duel-invite header span{font-size:14px;font-weight:600;letter-spacing:1px;color:var(--cyan)}
+.friends .duel-invite p{font-size:14px;margin:0;line-height:1.4;text-align:start}
+.duel-invite>div{margin-top:4px}
+.duel-invite>div .btn{flex:1;min-width:0}
+.duel-invite>div .btn--lit{flex:2}
+.duel-invite [data-friend=inviteLive] svg{transform:rotate(-35deg)}
+.friends:has(.duel-invite) [data-friend="fly"]{background:var(--face-2);box-shadow:none;color:var(--fg);border:1px solid var(--rule-2)}
+html:has(.sheet[open] .sheet__panel--friends){overflow:hidden}
+.sheet__panel--friends{scrollbar-width:thin;scrollbar-color:#accbf44d transparent}
+@media(max-height:740px){
+ .sheet__panel--friends .friends{gap:10px}
+ .sheet__panel--friends .friends__dossier{padding:10px 14px;gap:8px}
+ .sheet__panel--friends .friends__dossier .wing-patch{width:42px;height:42px}
+ .sheet__panel--friends .friends__dossier .friends__identity strong{font-size:20px}
+ .sheet__panel--friends .friends__numbers dd{font-size:21px}
+ .duel-invite{padding:10px 12px;gap:5px}
+}

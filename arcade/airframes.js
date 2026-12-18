@@ -1,0 +1,256 @@
+/* Original, hand-built low-poly aircraft. Local coordinates in approximate
+   metres. Both renderers consume the same triangles and attachment points. */
+(function (root) {
+  'use strict';
+  const {PI,TAU,add,sub,unit,cross,dot,mix}=root.WingSim;
+  const frames=[
+    {key:'raam',name:'רעם',model:'F-15I',span:6.60,off:1.06,jet:.82,tail:-8.84,wing:-3.50,serial:71},
+    {key:'sufa',name:'סופה',model:'F-16I',span:4.94,off:0,jet:.75,tail:-7.37,wing:-2.65,serial:36},
+    {key:'adir',name:'אדיר',model:'F-35I',span:5.36,off:0,jet:.89,tail:-7.43,wing:-2.96,serial:18},
+    {key:'kite',name:'KITE',model:'K-7',span:5.58,off:.79,jet:.67,tail:-7.23,wing:-2.81,serial:7}
+  ];
+  const rgb=n=>[(n>>16)/255,((n>>8)&255)/255,(n&255)/255];
+  function build(id) {
+    const spec=frames[id], positions=[];
+    const raam=id===0,sufa=id===1,adir=id===2,enemy=id===3;
+    const grey=adir||enemy;
+    const sand=enemy?0x563544:adir?0x657382:0xd7bf91, sand2=enemy?0x993c35:adir?0x6c7985:0xe5cfa4;
+    const brown=enemy?0xec5935:adir?0x535f6d:0xad805e, moss=enemy?0x302d38:adir?0x404e60:0x889079;
+    const belly=enemy?0x484350:adir?0x617285:0xb9c4c8;
+    const edge=grey?0x8d9ba5:0xdad4be, seam=grey?0x293443:0x80796b;
+    const steel=0x454954, graphite=0x202938, black=0x0f1c2a, white=0xf2f2e8, blue=0x124499;
+    const up=[0,1,0];
+    function tri(a,b,c,col,hint,kind=0) {
+      let n=unit(cross(sub(b,a),sub(c,a)));
+      if(!dot(n,n))return;
+      if(hint&&dot(n,hint)<0)n=n.map(v=>-v);
+      const color=rgb(col);
+      for(const v of [a,b,c])positions.push(...v,...n,...color,kind);
+    }
+    function poly(pts,c,hint=up,type=0) {
+      for(let i=2;i<pts.length;i++)tri(pts[0],pts[i-1],pts[i],c,hint,type);
+    }
+    function slab(pts,depth,c,underside=belly) {
+      const p=pts.map(q=>add(q,[0,-depth,0]));
+      poly(pts,c);poly(p,underside,[0,-1,0]);
+      pts.forEach((q,i)=>{
+        const j=(i+1)%pts.length;
+        poly([q,pts[j],p[j],p[i]],edge,sub(q,[0,0,-2]));
+      });
+    }
+    // Cross sections at z with width, height, midline and optional paint.
+    function loft(x,rows,steps=12,paint=sand,kind=0,skin=false) {
+      let prev;
+      rows.forEach(([z,w,h,y,c],r)=>{
+        const ring=[];
+        for(let n=0;n<=steps;n++) {
+          const a=TAU*n/steps;
+          ring.push([x+Math.sin(a)*w,y+Math.cos(a)*h,z]);
+        }
+        if(prev)for(let n=0;n<steps;n++) {
+          const a=TAU*(n+.5)/steps;
+          const normal=[Math.sin(a),Math.cos(a),0];
+          const tint=typeof paint==='function'?paint(n,r,a):c!=null?c:paint;
+          poly([prev[n],ring[n],ring[n+1],prev[n+1]],skin&&normal[1]<-.27?belly:tint,normal,kind);
+        }
+        prev=ring;
+      });
+    }
+    function disc(origin,axis,num,r,col,kind=0) {
+      const h=unit(cross(axis,Math.abs(axis[0])>.8?up:[1,0,0]));
+      const v=cross(axis,h);
+      const pt=a=>add(add(origin,h,Math.cos(a)*r),v,Math.sin(a)*r);
+      for(let n=0;n<num;n++)tri(origin,pt(TAU*n/num),pt(TAU*(n+1)/num),col,axis,kind);
+    }
+    function emblem(p,normal,r) {
+      // Double blue triangle outline in a white roundel.
+      disc(p,normal,24,r,white);
+      const across=unit(cross(normal,[0,0,1])),along=unit(cross(across,normal));
+      for(let side=0;side<2;side++){
+        const pt=(a,k)=>add(add(add(p,normal,.012+side*.006),across,Math.sin(a)*k*r),along,Math.cos(a)*k*r);
+        for(let n=0;n<3;n++) {
+          const a=TAU*n/3+side*PI,b=a+TAU/3;
+          poly([pt(a,.95),pt(b,.95),pt(b,.67),pt(a,.67)],blue,normal);
+        }
+      }
+    }
+    function interpolate(a,b,f) {return a.map((s,i)=>mix(s,b[i],f));}
+    const f=raam?1:sufa?.82:adir?.86:.8, body=adir?1.45:raam?1.28:1.01;
+    const radome=adir?0x535d6c:enemy?black:0x777e83;
+    loft(0,[[-8.04*f,.31,.33,0],[-6.66*f,body*.86,.67,-.05,moss],[-4.5*f,body*1.33,.77,0,brown],
+      [-2*f,body*1.4,.94,.03,sand],[.22*f,body*1.19,.94,.07,moss],[2.8*f,body*.81,1.03,.07,sand],
+      [4.86*f,body*.715,.961,.06,brown],[6.96*f,.78*f,.79*f,0,sand],
+      [8.7*f,.49*f,.51*f,-.04,radome],[10.54*f,.01,.01,-.1,radome]],adir?8:16,sand,0,true);
+    if(!enemy){
+      // Narrow radome seam and service panels on the forebody.
+      const hoop=(z,w,h,y,d,col)=>{
+        const r=(adir?1.04:1.013);
+        loft(0,[[z*f-d,w*r,h*r,y],[z*f+d,w*r,h*r,y]],adir?8:16,col,3);
+      };
+      hoop(6.96,.78*f,.79*f,0,.035,steel);
+      hoop(4.86,body*.715,.961,.06,.017,seam);
+      hoop(2.8,body*.81,1.03,.07,.017,seam);
+    }
+    if(sufa)loft(0,[[8.5,.08,.08,-.1],[9.68,.012,.012,-.1]],6,steel);
+    // Cockpit sill, smoked canopy, two arched frame bands.
+    const glass=adir?[[.45,.10,.11,.98],[1.22,.5,.34,1.02],[2,.72,.68,1.04],[3.24,.76,.79,1],
+      [4.17,.68,.7,.94],[5.10,.48,.5,.88],[5.95,.27,.21,.84],[6.3,.065,.065,.82]]:[[-.64,.12,.12,.95],[.2,.56,.38,1],[1.45,.69,.67,.97],[2.52,.72,.72,.96],
+      [3.8,.69,.75,.91],[4.93,.58,.57,.89],[6,.27,.23,.83],[6.3,.09,.08,.78]];
+    function canopy(scale,offset,kind) {
+      loft(0,glass.map(([z,w,h,y])=>[z*f,w*f*scale,h*f*scale,y+offset]),16,
+        (n,r,a)=>kind===0?graphite:Math.cos(a)>.72?(r>=5?0x6d8188:0x405d72):0x17283a,kind);
+    }
+    canopy(1.08,-.11,0);canopy(1,0,1);
+    for(const i of (adir?[5]:[3,5])) {
+      const [z,w,h,y]=glass[i];
+      loft(0,[[z*f-.048,w*f+.018,h*f+.022,y],[z*f+.048,w*f+.018,h*f+.022,y]],16,graphite);
+    }
+    if(!raam) {
+      loft(0,[[-6.79,.88,.84,-.06],[-4.93,1.03,1.05,-.04],[-1.9,1.12,1.08,.02],[-.58,.91,.91,0]],14,sand,0,true);
+    }
+    if(sufa) {
+      loft(0,[[-3.9,.85,.61,-.53],[-1.9,.99,.64,-.69],[1.87,.95,.63,-.78],[2.2,.88,.54,-.75,edge]],12,sand,0,true);
+      loft(0,[[2.2,.84,.47,-.76],[2.23,.001,.001,-.74]],12,black);
+      loft(0,[[-6.08,.43,.38,.75],[-2.1,.44,.34,.91],[.8,.37,.30,.89]],8,moss);
+    }
+    for(const side of [-1,1]) {
+      const x=side;
+      if(!sufa) {
+        const w=raam?1.05:adir?1:.82,off=raam?1.17:adir?1.08:.94;
+        loft(x*off,[[-7.8*f,.7*w,.72,-.06],[-5.6*f,w,.86,-.04,moss],
+          [-2.31*f,1.21*w,.92,0,sand],[1.6*f,1.15*w,.87,.02,brown],[3.89*f,.82*w,.78,.07,sand]],adir?6:10,sand,0,true);
+        const a=[x*(off-.55*w),.66,4.1*f],b=[x*(off+(adir?.65:.84)*w),.66,4.1*f],
+          c=[x*(off+(adir?1.04:.86)*w),-.69,(adir?3.18:3.98)*f],d=[x*(off-.56*w),-.69,3.98*f];
+        poly([a,b,c,d],black,[0,0,1]);
+        if(!enemy){
+          const above=interpolate(a,b,.50),below=interpolate(d,c,.50);
+          for(let i=1;i<=4;i++){
+            const start=interpolate(a,d,i*.18),end=interpolate(b,c,i*.18);
+            const y=[0,.021,.013];
+            poly([add(start,y),add(end,y),add(end,[0,0,.012]),add(start,[0,0,.012])],0x303b42,[0,0,1]);
+          }
+          poly([above,add(above,[.032*x,0,.024]),add(below,[.032*x,0,.024]),below],0x26364a,[0,0,1]);
+        }
+        poly([a,b,[x*(off+1.1*w),.77,1.62*f],[x*(off-.44*w),.77,1.62*f]],sand);
+        poly([a,b,add(b,[0,-.10,0]),add(a,[0,-.10,0])],edge,[0,0,1]);
+        const back=[x*(off+1.10*w),-.58,1.6*f],top=[x*(off+1.10*w),.77,1.62*f];
+        poly([b,c,back,top],moss,[x,0,0]);
+        poly([c,d,[x*(off-.53*w),-.63,1.6*f],back],belly,[0,-1,0]);
+        // Snake the intake fairing into the shoulder of the wing.
+        const spine=[x*(off+.9*w),.31,-.52*f],chin=[x*(off+.95*w),-.41,-1.23*f];
+        poly([back,top,spine,chin],brown,[x,0,0]);
+        poly([c,add(c,[0,.11,.01]),add(back,[0,.11,0]),back],belly,[x,0,0]);
+        poly([b,top,add(top,[x*.012,-.075,0]),add(b,[x*.012,-.075,0])],edge,[x,0,0]);
+        const pt=(u,v)=>add(interpolate(interpolate(b,top,u),interpolate(c,back,u),v),[.075*x,0,0]);
+        if(!enemy){
+          for(let n=0;n<5;n++){
+            const l=.63+.058*n;
+            poly([pt(l,.23),pt(l+.021,.23),pt(l+.048,.42),pt(l+.027,.42)],graphite,[x,0,0]);
+          }
+          poly([pt(.09,.32),pt(.43,.32),pt(.25,.68)],0x973d37,[x,0,0]);
+          poly([add(pt(.16,.367),[x*.01,0,0]),add(pt(.37,.367),[x*.01,0,0]),add(pt(.255,.59),[x*.01,0,0])],edge,[x,0,0]);
+        }
+      }
+      for(const z of [5.18,5.48]) {
+        const xn=x*(raam?.86:sufa?.74:.96);
+        poly([[xn,.49,z*f],[xn,.36,(z+.21)*f],[xn,.22,z*f]],0xe39227,[x,0,0]);
+      }
+      // Main wing, leading edge, flap seams, the tan/green disruptive pattern.
+      const span=spec.span;
+      const p=[x*(raam?1.56:1.06),.32,raam?2.28:sufa?2.0:2.31];
+      const q=[x*span,.11,spec.wing+(adir?1.9:.72)], r=[x*span,.1,spec.wing-(adir?.38:.68)];
+      const k=[x*(raam?4.49:3.25),.19,raam?-4.76:adir?-4.1:-3.27], t=[x*1.1,.24,raam?-4.68:adir?-4.91:-3.94];
+      slab([p,q,r,k,t],.186,sand2);
+      const wing=(a,b,y=.036)=>{
+        const v=interpolate(interpolate(p,q,a),interpolate(t,r,a),b);
+        v[1]+=y;return v;
+      };
+      poly([wing(.03,.1),wing(.31,.04),wing(.46,.48),wing(.35,.88),wing(.08,.96)],moss);
+      poly([wing(.46,.03),wing(.78,.03),wing(.69,.34),wing(.51,.55)],brown);
+      poly([wing(.66,.99),wing(.87,.38),wing(1,.4),wing(1,.95)],moss);
+      poly([wing(0,0,.06),wing(1,0,.06),wing(1,.09,.06),wing(0,.024,.06)],edge);
+      poly([wing(.08,.84,.06),wing(.99,.76,.06),wing(.99,.78,.06),wing(.08,.85,.06)],seam);
+      poly([wing(.72,.78,.06),wing(.73,.78,.06),wing(.73,1,.06),wing(.72,1,.06)],seam);
+      if(!enemy){
+        // Separate ailerons and wing-tip light mounts.
+        for(const at of [.26,.44,.83]){
+          poly([wing(at,.78,.083),wing(at+.008,.78,.083),wing(at+.008,.99,.083),wing(at,.99,.083)],seam);
+        }
+        poly([wing(.11,.095,.091),wing(.88,.128,.091),wing(.88,.14,.091),wing(.11,.104,.091)],seam);
+        poly([wing(.934,.06,.086),wing(.948,.06,.086),wing(.948,.9,.086),wing(.934,.9,.086)],seam);
+      }
+      if(!enemy)emblem(wing(.59,.49,.121),[x*.04,.999,0],raam?.72:.59);
+      if(enemy)poly([wing(.48,.7,.095),wing(.86,.23,.095),wing(.83,.57,.095)],white);
+      const light=[span*x,.14,spec.wing-.19];
+      disc(light,up,6,.105,x>0?0x4ef4ab:0xff3737,2);
+      // Tailplane.
+      const tail=spec.tail;
+      slab([[x*.87,.05,tail+4.45],[x*3.99*f,-.04,tail+1.53],[x*3.86*f,-.07,tail-.11],
+        [x*1.36,.04,tail+.19]],.115,moss);
+      poly([[x*1.4,.1,tail+2.04],[x*3.75*f,.05,tail+1.31],[x*3.77*f,.05,tail+.13],[x*1.54,.1,tail+.39]],sand);
+      if(!adir&&!enemy) {
+        for (const [pos,z,size] of [[.71,1,.84],[.93,-.08,.61]]) {
+          const c=wing(pos,.5),rad=.145*size;
+          const h=c[1]-.39,Z=c[2]+z,X=c[0];
+          loft(X,[[Z-1.93*size,rad,rad,h],[Z+1.48*size,rad,rad,h],[Z+2.13*size,.015,.015,h]],6,white);
+          loft(X,[[Z+.85*size,rad+.01,rad+.01,h],[Z+.99*size,rad+.01,rad+.01,h]],6,0xee9527);
+          poly([[X-rad-.17,h,Z-1.74*size],[X+rad+.17,h,Z-1.74*size],[X,h,Z-.94*size]],edge);
+          poly([[X,h,Z-1.73*size],[X,h-.35,Z-1.66*size],[X,h,Z-.99*size]],edge,[x,0,0]);
+          poly([[X,h,Z-.8],[X,h+.4,Z-.7],[X,h+.4,Z+.46],[X,h,Z+.46]],seam,[x,0,0]);
+        }
+      }
+    }
+    const engines=[];
+    for(const side of spec.off?[-1,1]:[0]){
+      const z=spec.tail,y=-.08,x=side*spec.off,r=spec.jet;
+      loft(x,[[z,r*.94,r*.94,y],[z+.33,r,r,y],[z+1.2,r*1.06,r*1.06,y],[z+1.35,r*1.08,r*1.08,y],[z+2.14,r*1.05,r*1.05,y]],20,
+        (n,i)=>i===3?black:(n%2?0x5a5e67:0x464958),3);
+      const nozzle=[x,y,z-.01];
+      [1,.86,.71,.44,.23].forEach((f,i)=>disc(add(nozzle,[0,0,-i*.012]),[0,0,-1],20,r*f,[0x30313b,0x10182a,0x873422,0xf27025,0xffc379][i],i>=2?2:0));
+      engines.push(nozzle);
+    }
+    // Vertical stabilizers, fin flash and a two digit side number.
+    const digits=[119,36,93,109,46,107,123,37,127,111];
+    for(const side of sufa?[0]:[-1,1]) {
+      const h=raam?3.77:sufa?3.96:3.28,xc=side*(raam?1.61:1.37);
+      const rake=adir?.56:enemy?.31:raam?.054:0;
+      const base=spec.tail+.6;
+      const chords=[[0,0],[.7*h,h],[.7*h+1.35,h],[5.22,0]];
+      for(const dir of [-1,1]){
+        const normal=unit([dir,-rake*side*dir,0]);
+        const fin=(z,y,o=0)=>[xc+y*side*rake+dir*(.085+o),y+.35,z+base];
+        poly(chords.map(q=>fin(...q)),brown,normal);
+        const finBand=(a,b,c,o)=>{
+          const left=y=>.7*y,right=y=>5.22+(h*.7+1.35-5.22)*y/h;
+          poly([fin(left(a),a,o),fin(right(a),a,o),fin(right(b),b,o),fin(left(b),b,o)],c,normal);
+        };
+        finBand(0,h*.36,moss,.004);finBand(h*.62,h*.96,sand,.004);
+        finBand(h*.96,h,enemy?0xff5f42:graphite,.004);
+        if(!enemy) {
+          const y=h*.76,z=.7*y+1.04;
+          const rect=(a,b,c,d,t,o)=>poly([fin(a,b,o),fin(c,b,o),fin(c,d,o),fin(a,d,o)],t,normal);
+          rect(z-.58,y-.38,z+.58,y+.38,white,.018);
+          for(const f of [-1,1])rect(z-.58,y+.27*f-.05,z+.58,y+.27*f+.05,blue,.026);
+          emblem(fin(z,y,.034),normal,.217);
+          const bars=[[0,2,1,2],[0,1,0,2],[1,1,1,2],[0,1,1,1],[0,0,0,1],[1,0,1,1],[0,0,1,0]];
+          for(let i=0;i<2;i++) {
+            const mask=digits[String(spec.serial)[i]];
+            bars.forEach(([a,b,c,d],bit)=>{
+              if(mask&(1<<bit)) {
+                const a0=2.26+dir*(i-.5)*.46;
+                rect(a0+dir*(a-.5)*.30-.04,h*.385+b*.28-.04,a0+dir*(c-.5)*.30+.04,h*.385+d*.28+.04,black,.02);
+              }
+            });
+          }
+        }
+      }
+      chords.forEach(([z,y],k)=>{
+        const [b,a]=chords[(k+1)%4];
+        const make=(z,y,x)=>[xc+y*side*rake+x*.085,y+.35,z+base];
+        poly([make(z,y,-1),make(z,y,1),make(b,a,1),make(b,a,-1)],edge,[0,1,k===2?1:-1]);
+      });
+    }
+    return {spec,vertices:new Float32Array(positions),engines};
+  }
+  root.WingModels={frames,build};
+})(typeof window==='undefined'?globalThis:window);

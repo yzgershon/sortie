@@ -11,7 +11,7 @@ execFileSync(process.execPath, ['tools/build-release.cjs', '--check'], { cwd: ro
 const manifest = JSON.parse(read('release-manifest.json'));
 const files = new Map();
 for (const [relative, digest] of Object.entries(manifest.files)) {
-  if (!/^\.\/(?:index\.html|manifest\.webmanifest|(?:js|css|icons|assets)\/[\w.-]+\.(?:js|css|png|jpg))$/.test(relative)) {
+  if (!/^\.\/(?:index\.html|manifest\.webmanifest|arcade\/(?:[\w.-]+\.(?:js|css|woff2)|OFL\.txt)|(?:js|css|icons|assets)\/[\w.-]+\.(?:js|css|png|jpg))$/.test(relative)) {
     throw Error('Unexpected release path: ' + relative);
   }
   const data = read(relative);

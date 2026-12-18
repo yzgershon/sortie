@@ -32,6 +32,7 @@ window.FirebaseAdapter = function(config) {
     signIn: async token => identity((await signInWithCredential(auth, GoogleAuthProvider.credential(token))).user),
     signOut: () => signOut(auth),
     access,
+    friends: uid => friendService(db, auth, uid),
     async notebookToken() {
       await auth.authStateReady();
       if (!auth.currentUser || !auth.currentUser.emailVerified) throw Error('SIGN_IN');
@@ -90,3 +91,214 @@ window.FirebaseAdapter = function(config) {
     revisions: async (uid, id) => rows(await getDocsFromServer(collection(db, 'cadets', uid, 'flights', id, 'revisions')))
   };
 };
+
+// A capability link exposes only the chosen name until accepted. Transactions
+// require a live connection so an offline tap can't create a delayed friendship.
+function friendService(db, auth, uid) {
+  const check = () => { if (auth.currentUser?.uid !== uid) throw Error('ACCOUNT_MISMATCH'); };
+  const card = who => doc(db, 'friendCards', who);
+  const peers = collection(db, 'friendLinks', uid, 'peers');
+  const edge = (who, other) => doc(db, 'friendLinks', who, 'peers', other);
+  const invite = token => {
+    if (!/^[a-f0-9]{32}$/.test(token)) throw Error('INVALID_INVITE');
+    return doc(db, 'friendInvites', token);
+  };
+  const transact = fn => {
+    check();
+    return runTransaction(db, async tx => {
+      check();
+      const result = await fn(tx);
+      check();
+      return result;
+    });
+  };
+  const values = ({tenths, briefs}) => ({tenths, briefs});
+  // Project only the current display fields. A pre-game preview card may
+  // still have the retired count. Rewrite just that aggregate document.
+  const badge = data => ({name:data.name,...values(data),best:data.best || 0});
+  const oldCard = data => !('best' in data) || 'debriefs' in data;
+  // answer = -1 open, -2 declined, -3 withdrawn. Scores only, never a
+  // flight ID or a replay. A stale tab cannot answer a different challenge.
+  function duel(other,token,seed,score,responding,mode='combat') {
+    if (!['combat','circuit'].includes(mode) || !Number.isInteger(seed) || seed<0 || seed>=2147483648 || !Number.isInteger(score) ||
+        score>99999 || (score<0 && (!responding||![-3,-2].includes(score)))) throw Error('INVALID_GAME');
+    return transact(async tx=>{
+      const ref=edge(uid,other), link=await tx.get(ref);
+      if (!link.exists() || link.data().token!==token) throw Error('NO_FRIEND');
+      const current=link.data().duel;
+      if (responding) {
+        if (!current || current.seed!==seed || (current.from===uid)!==(score===-3)) throw Error('STALE_MATCH');
+        if (current.answer===score) return;
+        if (current.answer!==-1) throw Error('STALE_MATCH');
+      } else if (current?.seed===seed) {
+        if (current.from===uid && current.score===score && current.mode===mode) return;
+        throw Error('STALE_MATCH');
+      } else if (current?.answer===-1 && current.createdAt.toMillis()+86400000>Date.now()) {
+        throw Error('STALE_MATCH');
+      }
+      const [won,lost,draws]=current?.series||[0,0,0];
+      const series=!responding&&current?.from!==uid?[lost,won,draws]:[won,lost,draws];
+      if(responding&&score>=0)series[current.score>score?0:current.score<score?1:2]++;
+      const next=responding?{...current,answer:score,series}:
+        {from:uid,seed,mode,score,series,answer:-1,createdAt:serverTimestamp()};
+      if (score>=0) {
+        const self=await tx.get(card(uid));
+        if (!self.exists()) throw Error('NO_FRIEND');
+        const prior=self.data();
+        if(oldCard(prior)) tx.set(card(uid),{...badge(prior),best:Math.max(prior.best||0,score)});
+        else if (score>prior.best) tx.update(card(uid),{best:score});
+      }
+      tx.update(ref,{duel:next});
+      tx.update(edge(other,uid),{duel:next});
+    });
+  }
+
+  const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('');
+  function liveInfo(l) {
+    if (!l?.at) return null;
+    const at=l.at.toMillis();
+    return {key:l.key,action:l.action,mine:l.from===uid,at,expires:at+(l.action==='accept'?480000:60000)};
+  }
+  function liveInvite(other,token,action,key) {
+    if (action==='offer') key=randomKey();
+    if (!/^[a-f0-9]{32}$/.test(key)||!['offer','accept','cancel','decline','end'].includes(action)) throw Error('INVALID_GAME');
+    return transact(async tx=>{
+      const ref=edge(uid,other),link=await tx.get(ref);
+      if (!link.exists()||link.data().token!==token) throw Error('NO_FRIEND');
+      const prior=link.data().live;
+      if (prior?.key===key&&prior.action===action) return key;
+      if (action!=='offer' && (prior?.key!==key || prior.action!==(action==='end'?'accept':'offer') ||
+          (action!=='end' && (prior.from===uid)!==(action==='cancel')))) throw Error('STALE_MATCH');
+      const live={key,action,from:action==='offer'?uid:prior.from,at:serverTimestamp()};
+      tx.update(ref,{live});
+      tx.update(edge(other,uid),{live});
+      return key;
+    });
+  }
+  async function liveTicket(other,key,signal) {
+    check();
+    const token=await auth.currentUser.getIdToken();
+    check();
+    const response=await fetch('https://sortie-shahak.yzgershon.workers.dev/join',{
+      method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal,
+      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({other,key})
+    });
+    check();
+    if (!response.ok) throw Error(response.status===429?'GAME_BUSY':[401,403,409].includes(response.status)?'STALE_MATCH':'GAME_OFFLINE');
+    return response.json();
+  }
+  function peerView(link,profile) {
+    const {token,duel,live}=link.data(),series=duel?.series;
+    const round=duel?{seed:duel.seed,mode:duel.mode,score:duel.score,answer:duel.answer,
+      series:duel.from===uid?series:[series[1],series[0],series[2]],
+      mine:duel.from===uid,expires:duel.createdAt.toMillis()+86400000}:null;
+    return {id:link.id,...(profile?badge(profile.data()):{}),token,round,...(live?{live:liveInfo(live)}:{})};
+  }
+  const read = async (tx, token) => {
+    const ref = invite(token);
+    const snap = tx ? await tx.get(ref) : await getDocFromServer(ref);
+    if (!snap.exists() || snap.data().closed) throw Error('INVALID_INVITE');
+    if (snap.data().owner === uid) throw Error('SELF_INVITE');
+    return snap.data();
+  };
+  check();
+  return {
+    uid,
+    liveInvite, liveTicket,
+    challenge: (other,token,seed,score,mode)=>duel(other,token,seed,score,false,mode),
+    respond: (other,token,seed,score)=>duel(other,token,seed,score,true),
+    watchIncoming(fn) {
+      check();
+      return onSnapshot(peers,{includeMetadataChanges:true},snapshot=>{
+        if (auth.currentUser?.uid!==uid || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+        const expiry=[],revision=[],links=new Map();
+        for (const peer of snapshot.docs) {
+          const {duel,live}=peer.data(),info=liveInfo(live);
+          if (duel?.answer===-1 && duel.from!==uid) expiry.push(duel.createdAt.toMillis()+86400000);
+          if (info?.action==='offer' && !info.mine) expiry.push(info.expires);
+          links.set(peer.id,peerView(peer));
+          revision.push([peer.id,duel?.seed,duel?.answer,info?.key,info?.action]);
+        }
+        fn(expiry,JSON.stringify(revision),links);
+      },()=>fn([],null,null));
+    },
+    // Read the just-committed link in a server transaction. A query shared
+    // with an active listener can briefly return its pre-commit snapshot.
+    async detail(other) {
+      try {
+        return await transact(async tx=>{
+          const link=await tx.get(edge(uid,other));
+          if (!link.exists()) return null;
+          return peerView(link,await tx.get(card(other)));
+        });
+      } catch(error) {
+        if (error.code==='permission-denied') return null;
+        throw error;
+      }
+    },
+    async list() {
+      check();
+      const [self, links, invites] = await Promise.all([
+        getDocFromServer(card(uid)), getDocsFromServer(peers),
+        getDocsFromServer(query(collection(db, 'friendInvites'), where('owner', '==', uid)))
+      ]);
+      check();
+      const friends = await Promise.all(links.docs.map(async link => {
+        try {
+          const snapshot = await getDocFromServer(card(link.id));
+          return peerView(link,snapshot);
+        } catch (error) {
+          if (error.code !== 'permission-denied') throw error;
+          return {id:link.id, unavailable:true};
+        }
+      }));
+      check();
+      const pending = invites.docs.map(d => ({token:d.id, name:d.data().name, expires:d.data().createdAt.toMillis()+86400000}))
+        .filter(i => i.expires > Date.now()).sort((a,b) => b.expires-a.expires);
+      return {name:self.data()?.name || '', best:self.data()?.best || 0, friends, pending};
+    },
+    async view(token) {
+      check();
+      const target = await read(null,token);
+      const [mine, linked] = await Promise.all([getDocFromServer(card(uid)), getDocFromServer(edge(uid,target.owner))]);
+      check();
+      if (linked.exists()) throw Error('ALREADY_FRIENDS');
+      return {inviter:target.name, name:mine.data()?.name || '', best:mine.data()?.best || 0};
+    },
+    create(name, stats) {
+      const token = randomKey();
+      return transact(async tx => {
+        const best=(await tx.get(card(uid))).data()?.best || 0;
+        tx.set(card(uid), {name, ...values(stats),best});
+        tx.set(invite(token), {owner:uid, name, createdAt:serverTimestamp(), closed:false});
+        return token;
+      });
+    },
+    accept(token, name, stats) {
+      return transact(async tx => {
+        const {owner} = await read(tx,token);
+        if ((await tx.get(edge(uid, owner))).exists()) throw Error('ALREADY_FRIENDS');
+        const best=(await tx.get(card(uid))).data()?.best || 0;
+        tx.set(card(uid), {name, ...values(stats),best});
+        tx.set(edge(uid, owner), {token});
+        tx.set(edge(owner, uid), {token});
+        tx.set(invite(token), {closed:true});
+      });
+    },
+    revoke: token => transact(tx => { tx.set(invite(token), {closed:true}); }),
+    remove: other => transact(tx => {
+      tx.delete(edge(uid, other));
+      tx.delete(edge(other, uid));
+    }),
+    refresh(stats) {
+      return transact(async tx => {
+        const self = await tx.get(card(uid));
+        if (!self.exists()) return false;
+        const totals=values(stats),prior=self.data();
+        if(oldCard(prior))tx.set(card(uid),{...badge(prior),...totals});
+        else if(Object.keys(totals).some(k=>prior[k]!==totals[k]))tx.update(card(uid),totals);
+        return true;
+      });
+    }
+  };
+}

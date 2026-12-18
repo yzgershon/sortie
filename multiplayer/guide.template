@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>שחק · בחירת טיסה</title>
+<style>
+@font-face{font-family:Rubik;src:url("rubik-he.woff2") format("woff2");font-weight:300 900;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+FB1D-FB4F}
+@font-face{font-family:Rubik;src:url("rubik-latin.woff2") format("woff2");font-weight:300 900}
+*{box-sizing:border-box}
+:root{font:400 16px/1.42 Rubik,Arial,sans-serif;background:#071323;color:#f6faff;color-scheme:dark;--air:#86e6ff;--sun:#ffca8e;--soft:#c0d1e2;--line:#a4caef38}
+body{margin:0;background:radial-gradient(66% 75% at 10% 0,#183e5e95,transparent),linear-gradient(#0a1a30,transparent);min-height:100vh}
+main{max-width:900px;margin:auto;padding:clamp(14px,3.5vh,38px) clamp(16px,5vw,44px)}
+header,h1,nav,a,footer{display:flex;align-items:center}
+header{justify-content:space-between;position:relative;min-height:128px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h1,p,h2{margin:0}
+h1{font-size:clamp(56px,8vw,78px);letter-spacing:-.055em;line-height:1.1;font-weight:900;gap:22px}
+h1 span{font-size:16px;line-height:1.6;letter-spacing:.28em;color:var(--air);font-weight:650}
+h1 small{display:block;font-size:10px;font-weight:600;letter-spacing:.4em;color:var(--soft)}
+header p{color:var(--soft);font-size:16px;margin:4px 0 20px}
+header svg{width:44%;max-height:145px}
+nav{align-items:stretch;gap:14px;margin:24px 0 30px}
+a{flex:1;min-width:0;gap:12px;border-radius:17px;padding:19px;text-decoration:none;color:inherit;border:1px solid #74d9ff61;background:linear-gradient(120deg,#0e3f5c,#102b44)}
+a+a{background:linear-gradient(120deg,#3b3041,#24283c);border-color:#f8c17b50}
+a:focus-visible,a:hover{outline:2px solid var(--air);outline-offset:3px}
+a+a:focus-visible,a+a:hover{outline-color:var(--sun)}
+a b{display:block;font-size:22px;font-weight:680;color:var(--air);margin-bottom:3px}
+a+a b{color:var(--sun)}
+a span{font-size:14px}
+a svg{width:30px;height:30px;margin-inline-start:auto;flex:none}
+h2{font-size:21px;font-weight:650;letter-spacing:-.01em}
+table{width:100%;table-layout:fixed;border-collapse:collapse;margin:8px 0 18px;font-size:15px}
+th,td{padding:8px 4px;text-align:center}
+thead th{font-weight:600;color:var(--soft);border-bottom:1px solid var(--line)}
+th:first-child{width:25%;text-align:start}
+tbody th{font-weight:500}
+tbody tr+tr{border-top:1px solid #b5cce01a}
+thead th:nth-child(3),td:nth-child(3){color:var(--sun)}
+thead th:last-child,td:last-child{color:var(--air)}
+thead span::before{content:' · '}
+kbd{display:inline-block;font:550 14px/1.4 Rubik,Arial,sans-serif;direction:ltr;min-width:32px;background:#b1d2ef0a;padding:3px 8px;border:1px solid var(--line);border-bottom-width:2px;border-radius:7px}
+aside{border-inline-start:3px solid var(--air);padding-inline-start:14px;color:var(--soft);font-size:15px}
+aside p+p{margin-top:5px}
+footer{border-top:1px solid var(--line);padding-top:14px;justify-content:space-between;font-size:13px;color:#a9c1d8;margin-top:24px;gap:12px}
+footer span{letter-spacing:.1em}
+@media(max-width:640px){
+ header{min-height:92px}header svg{width:38%}header p{font-size:13px;margin-bottom:14px}
+ h1{gap:12px;font-size:48px}h1 span{font-size:13px}
+ nav{flex-direction:column;gap:9px;margin:16px 0 24px}a{padding:12px 15px}a b{font-size:19px}
+ a svg{width:22px}
+ table{font-size:13px}th,td{padding:6px 2px}kbd{font-size:12px;padding:3px 5px;min-width:25px}aside{font-size:14px}
+ footer{font-size:12px}footer span{display:none}
+}
+@media(max-width:410px){thead span{display:block;font-weight:450}thead span::before{content:''}}
+@page{size:A4;margin:14mm}
+@media print{
+ :root{color-scheme:light;--line:#bccada;--soft:#28405a;--air:#055584;--sun:#914907;color:#08162c;background:white}
+ body,main{background:white;padding:0;min-height:0}
+ header svg{color:#276395}
+ nav a,nav a+a{background:white;border-color:#bccada}a svg{display:none}
+ footer{color:#33465c}tbody tr+tr{border-color:#dfe8ef}kbd{background:none}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><h1>שחק <span dir="ltr" lang="en"><small>SORTIE</small>SHAHAK</span></h1>
+ <p>בחרו מטוס וצאו לטיסה</p></div>
+ <svg viewBox="0 0 365 148" aria-hidden="true" fill="none">
+  <defs><linearGradient id="trail"><stop stop-color="currentColor" stop-opacity="0"/><stop offset="1" stop-color="currentColor"/></linearGradient></defs>
+  <g stroke="currentColor" opacity=".16"><circle cx="277" cy="71" r="67"/><circle cx="277" cy="71" r="47" stroke-dasharray="2 5"/><path d="M277 0v22m0 100v22M200 71h154"/></g>
+  <g transform="rotate(-9 277 71)">
+   <path d="M-8 24H152M-8 102H152" stroke="url(#trail)" stroke-width="2" opacity=".68"/>
+   <path d="M12 65H244M12 71H244" stroke="url(#trail)" stroke-width="2.4"/>
+   <path d="{{f15}}" transform="translate(319 28) rotate(90) scale(.8)" fill="currentColor"/>
+   <path d="{{f16}}" transform="translate(201 0) rotate(90) scale(.48)" fill="var(--air)"/>
+   <path d="{{f35}}" transform="translate(201 78) rotate(90) scale(.48)" fill="var(--air)"/>
+  </g>
+ </svg>
+</header>
+<nav aria-label="בחירת טיסה">
+ <a href="Shahak.html"><span><b>טיסת יחיד</b>קרב מול חמישה מטוסים או מסלול של 18 שערים.</span>
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg></a>
+ <a href="Shahak-Duo.html"><span><b>דו־קרב לשניים</b>מקלדת אחת, שני מטוסים. בחרו ״מוכן לקרב״ בשני המסכים.</span>
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg></a>
+</nav>
+<h2>מקשי המשחק</h2>
+<table><thead><tr><th scope="col">פעולה</th><th scope="col">יחיד</th><th scope="col">דניאל<span>ימין</span></th><th scope="col">נועם<span>שמאל</span></th></tr></thead>
+<tbody>{{bindings}}</tbody></table>
+<aside>
+ <p>לשיגור טיל, החזיקו את מקש הנעילה כשהיריב בכוונת ושחררו כשהטבעת ירוקה.</p>
+ <p>בדו־קרב, הראשון לשלוש הפלות או המוביל בתום 90 שניות מנצח. התרסקות מעניקה נקודה ליריב.</p>
+ <p>בטיסת יחיד אפשר גם לכוון בעכבר, לירות בלחיצה ולהשהות עם <bdi>Esc</bdi>.</p>
+</aside>
+<footer>המשחק פועל ללא אינטרנט. לחזרה לכאן השתמשו בכפתור החזרה בדפדפן.<span dir="ltr">F-15I &nbsp; F-16I &nbsp; F-35I</span></footer>
+</main>
+</body>
+</html>

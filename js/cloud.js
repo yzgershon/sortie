@@ -262,6 +262,11 @@
       requireLocalAccount(user);
       return api().notebookToken();
     },
+    friends: function () {
+      if (!canSync() || !user || !api().friends || state.phase !== 'synced' || navigator.onLine === false) throw Error('SYNC_REQUIRED');
+      requireLocalAccount(user);
+      return api().friends(user.uid);
+    },
     roster: function () {
       if (!access || access.role !== 'instructor') return Promise.reject(Error('INSTRUCTOR_REQUIRED'));
       return api().roster(user.uid);

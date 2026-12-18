@@ -16,7 +16,7 @@ function check(name,ok){assert.ok(ok,name);checks++;console.log('PASS '+name);}
 async function reload(ready){await b.ev('window.preReload=true');await b.send('Page.reload');await b.until('typeof preReload==="undefined"&&'+ready);}
 (async()=>{
  b=await browser({respond(req,res,p){if(!enabled||!files[p])return;res.setHeader('Content-Type','text/javascript');res.end(files[p]);return true;}});
- await b.ev("Store.set('course',null);Store.set('releaseSeen','v31')");
+ await b.ev("Store.set('course',null);Store.set('releaseSeen','v38')");
  enabled=true;await reload("!!document.querySelector('#gateActs button')");
  check('single Google sign-in button on first visit',await b.ev("document.querySelectorAll('#gateActs button').length===1&&document.querySelector('#gateActs button').textContent===T.gateSignIn"));
  const nonce=await b.ev("new URL(Auth.authUrl()).searchParams.get('nonce')");

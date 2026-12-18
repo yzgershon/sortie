@@ -1,5 +1,6 @@
 // Real browser SDK persistence and offline restoration; loopback emulators only.
-const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),esbuild=require('esbuild');
+const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),esbuild=require(process.argv.includes('--duels')?'../worker/node_modules/esbuild':'esbuild');
+const withDuels=process.argv.includes('--duels');
 const {browser,root}=require('./support.cjs');
 if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8188'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9198')throw Error('Run via npm run test:rules');
 let b,second,admin,mode='legacy',checks=0;
@@ -7,6 +8,8 @@ const config={projectId:'demo-sortie',apiKey:'demo-key',appId:'demo-app',authDom
 function pass(s,v=true){assert.ok(v,s);checks++;console.log('PASS '+s);}
 function bundle(legacy){
  let source=fs.readFileSync(path.join(root,'tools/firebase-adapter.mjs'),'utf8');
+ if(withDuels)source=source.replace("const token=await auth.currentUser.getIdToken();","const token=window.testMatch.mock;")
+   .replace("'https://sortie-shahak.yzgershon.workers.dev/join'","window.testMatch.http");
  if(legacy)source=source.replace('initializeAuth, indexedDBLocalPersistence,','getAuth, initializeAuth, indexedDBLocalPersistence,').replace('initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] })','getAuth(app)');
  source="import {connectAuthEmulator} from 'firebase/auth';import {connectFirestoreEmulator} from 'firebase/firestore';\n"+source;
  source=source.replace('const db = getFirestore(app);',"const db = getFirestore(app);connectAuthEmulator(auth,'http://127.0.0.1:9198',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8188);");
@@ -19,7 +22,12 @@ function bundle(legacy){
  await db.doc('access/sdk-browser').set({role:'cadet',active:true});
  await db.doc('cadets/sdk-browser').set({instructorId:'teacher',course:'mitkadem'});
  const bundles={legacy:bundle(true),current:bundle(false)};
- const open=()=>browser({source:(file,data)=>file.endsWith('index.html')?data.toString().replace("connect-src 'self'","connect-src 'self' http://127.0.0.1:9198 http://127.0.0.1:8188"):data,
+ const open=()=>browser({gpu:withDuels,source:(file,data)=>{
+    if(withDuels&&file.endsWith('live-duel.js'))return data.toString().replace('new WebSocket(endpoint,','new WebSocket(window.testMatch.socket,');
+    if(file.endsWith('index.html'))return data.toString().replace("connect-src 'self'","connect-src 'self' "+
+      (withDuels?"http://127.0.0.1:* ws://127.0.0.1:*":"http://127.0.0.1:9198 http://127.0.0.1:8188"));
+    return data;
+  },
   respond:(req,res,p)=>{if(p==='/js/firebase-adapter.js'){res.setHeader('Content-Type','text/javascript');res.end(bundles[mode]);return true;}}});
  b=await open();
  const user=await b.ev(`(async()=>{window.legacyAdapter=FirebaseAdapter(${JSON.stringify(config)});return legacyAdapter.signIn(JSON.stringify({sub:'google-browser',email:'sdk-browser@example.test',email_verified:true}));})()`);
@@ -60,6 +68,98 @@ function bundle(legacy){
  pass('reverse direction handles edits and private deletions');
  await b.until("Cloud.status().phase==='synced'");
  pass('a saved flight edit advances the server upload date',(await db.doc('cadets/sdk-browser').get()).get('lastSyncAt').toMillis()>lastUpload.getTime());
+ // Different signed-in members exercise the real UI and SDK over loopback.
+ const recipient=await open();
+ try {
+   await auth.createUser({uid:'sdk-friend',email:'recipient@example.test',emailVerified:false});
+   await db.doc('access/sdk-friend').set({role:'cadet',active:true});
+   await db.doc('cadets/sdk-friend').set({instructorId:'teacher',course:'mitkadem'});
+   await recipient.ev(`window.CLOUD_CONFIG={enabled:true,firebase:${JSON.stringify(config)}};Cloud.acceptGoogle(JSON.stringify({sub:'google-recipient',email:'recipient@example.test',email_verified:true}),'recipient@example.test')`);
+   await recipient.ev("Store.setCourse('mitkadem');" + start.replace('sdk-browser@example.test','recipient@example.test'));
+   await recipient.until("Cloud.status().phase==='synced'",15000);
+   const card=db.doc('friendCards/sdk-browser');
+   pass('nonparticipant has no published card',!(await card.get()).exists);
+   await b.click('[data-topact=friends]');
+   await b.until("!!document.querySelector('[data-friend=new]')");
+   await b.click('[data-friend=new]');await b.type('[data-friend-name]','Alias');
+   await b.click('[data-friend=submit]');
+   await b.until("!!document.querySelector('.friends input[readonly]')");
+   const hash=await b.ev("new URL(document.querySelector('.friends input[readonly]').value).hash");
+   await b.click('.friends__close');
+   await recipient.ev('location.hash='+JSON.stringify(hash));
+   await recipient.until("!!document.querySelector('[data-friend=decline]')");
+   pass('only the chosen name is shown on initial visit',await recipient.ev("document.querySelector('.friends').innerText.includes('Alias')&&!document.querySelector('.friends').innerText.includes('Private')"));
+   await recipient.type('[data-friend-name]','Second');await recipient.click('[data-friend=submit]');
+   await recipient.until("!!document.querySelector('[data-friend=remove0]')");
+   assert.deepEqual((await card.get()).data(),{name:'Alias',briefs:1,best:0,tenths:12});
+   pass('friend gets correct rounded hours from adjustment and no journal data',await recipient.ev("Store.count()===0&&document.querySelector('.friends dd').textContent==='1.2'"));
+   await recipient.click('.friends__close');
+   await b.ev("Store.set('hoursAdjust',90)");
+   await second.until("Store.settings().hoursAdjust===90&&Cloud.status().phase==='synced'",15000);
+   await b.until("Cloud.status().phase==='synced'&&Cloud.friends().list().then(d=>d.friends.length===1)");
+   await recipient.until("Cloud.friends().list().then(d=>d.friends[0]?.tenths===15)",10000);
+   pass('successful journal sync refreshes only shared totals');
+   await recipient.click('[data-topact=friends]');await recipient.until("!!document.querySelector('[data-friend=remove0]')");
+   // Exercise both ends of a round through buttons in two independent
+   // Chrome profiles. The third browser keeps its journal session open.
+   const {finishRound}=require('./arcade-fixture.cjs');
+   const aSide=db.doc('friendLinks/sdk-browser/peers/sdk-friend');
+   const bSide=db.doc('friendLinks/sdk-friend/peers/sdk-browser');
+   await b.click('[data-topact=friends]');
+   await b.until("!!document.querySelector('[data-friend=pilot0]')");
+   await b.click('[data-friend=pilot0]');await b.click('[data-friend=fly]');
+   const first=await finishRound(b,true);
+   pass('finishing a game never sends a challenge or changes the shared best',first.score>0&&!(await aSide.get()).data().duel&&(await card.get()).data().best===0);
+   await b.click('[data-ak=submit]');
+   await b.until("!document.querySelector('.ak')&&!!document.querySelector('[data-friend=cancelGame]')",12000);
+   await recipient.until("!!document.querySelector('[data-topact=friends].has-incoming')&&!!document.querySelector('.friends__pilot.has-challenge')",12000);
+   const sent=(await aSide.get()).data().duel;
+   assert.deepEqual(sent,(await bSide.get()).data().duel);
+   assert.deepEqual(Object.keys(sent).sort(),['answer','createdAt','from','mode','score','seed','series']);
+   pass('explicit share updates both edges and an already open Friends list',sent.score===first.score&&sent.seed===first.seed&&sent.answer===-1&&sent.mode==='combat');
+   assert.deepEqual((await card.get()).data(),{name:'Alias',briefs:1,best:first.score,tenths:15});
+   await recipient.click('[data-friend=pilot0]');await recipient.click('[data-friend=fly]');
+   const reply=await finishRound(recipient,false);
+   pass('recipient gets the same seed and a private choice to share',reply.seed===first.seed&&reply.score===0&&(await aSide.get()).data().duel.answer===-1);
+   await recipient.click('[data-ak=submit]');
+   const ready="!document.querySelector('.ak')&&!!document.querySelector('.friends__versus')&&!document.querySelector('.has-incoming')";
+   await recipient.until(ready,12000);await b.until(ready,12000);
+   pass('each account sees its own outcome while both sheets remain open',
+     await recipient.ev("document.querySelector('.friends__duel').textContent.includes(T.friendLoss)&&Store.count()===0")&&
+     await b.ev("document.querySelector('.friends__duel').textContent.includes(T.friendWin)&&Store.count()===1"));
+   assert.deepEqual((await aSide.get()).data(),(await bSide.get()).data());
+   assert.deepEqual((await aSide.get()).data().duel.series,[1,0,0]);
+   pass('zero score is a completed game and never affects the other pilot’s best',(await aSide.get()).data().duel.answer===0&&(await card.get()).data().best===first.score);
+   const localRecord="Array.from(document.querySelectorAll('.friends__series bdi'),e=>Number(e.textContent))";
+   assert.deepEqual(await b.ev(localRecord),[1,0,0]);assert.deepEqual(await recipient.ev(localRecord),[0,1,0]);
+   // Flip the roles. The game type and seed are locked for the second pilot.
+   await recipient.click('[data-friend=fly]');await recipient.until("!!document.querySelector('[data-ak=circuit]')");
+   await recipient.click('[data-ak=circuit]');
+   const race=await finishRound(recipient,false);
+   await recipient.click('[data-ak=submit]');
+   await recipient.until("!document.querySelector('.ak')&&!!document.querySelector('[data-friend=cancelGame]')",12000);
+   await b.until("!!document.querySelector('[data-friend=fly]')&&!!document.querySelector('[data-topact=friends].has-incoming')",12000);
+   await b.click('[data-friend=fly]');await b.until("!!document.querySelector('.ak-versus')");
+   pass('a rematch can switch to gates and the recipient cannot change modes',race.mode==='circuit'&&await b.ev("!document.querySelector('[data-ak=combat]')&&document.querySelector('.ak-versus').innerText.includes(T.friendCircuit)"));
+   const replyRace=await finishRound(b,false);
+   assert.equal(replyRace.seed,race.seed);assert.equal(replyRace.score,race.score);
+   await b.click('[data-ak=submit]');await b.until(ready,14000);await recipient.until(ready,14000);
+   assert.deepEqual(await b.ev(localRecord),[1,0,1]);assert.deepEqual(await recipient.ev(localRecord),[0,1,1]);
+   pass('a tied gate race increments the draw counter and retains both standings',await b.ev("document.querySelector('.friends__duel').textContent.includes(T.friendTie)"));
+   if(withDuels)await require('./duel-friends.cjs')(b,recipient,aSide,bSide,pass);
+   await b.click('.friends__close');
+   await recipient.click('[data-friend=back]');await recipient.until("!!document.querySelector('[data-friend=remove0]')");
+   await recipient.click('[data-friend=remove0]');await recipient.click('[data-friend=remove]');
+   await recipient.until("!!document.querySelector('.friends__empty')");
+   pass('either user can end sharing without affecting flight history',await b.ev("Cloud.friends().list().then(d=>!d.friends.length&&Store.count()===1)"));
+   assert.deepEqual(recipient.errors,[]);
+   await b.ev("Store.set('hoursAdjust',71)");
+   await second.until("Store.settings().hoursAdjust===71&&Cloud.status().phase==='synced'",15000);
+ } catch (error) {
+   console.error('Local recipient view',await recipient.ev("[document.querySelector('.friends')?.innerText,document.querySelector('.ak')?.innerText,Cloud.status().phase,window.finishedRound]"),recipient.errors);
+   console.error('Local challenge state',(await db.doc('friendLinks/sdk-friend/peers/sdk-browser').get()).data()?.duel);
+   throw error;
+ } finally { recipient.close(); }
  await second.ev("Store.remove('legacy/1')");
  await b.until("Store.count()===0&&Store.trash()[0].id==='legacy/1'",15000);
  await b.ev("Store.restore(Store.trash()[0].record)");

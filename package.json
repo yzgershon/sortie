@@ -2,6 +2,7 @@
   "name": "sortie",
   "private": true,
   "scripts": {
+    "preview:duel": "node tools/duel-preview.cjs",
     "build:cloud": "node tools/build-cloud.cjs",
     "test:cloud": "node tests/cloud.cjs",
     "test:rules": "node tools/test-cloud-emulators.cjs"
@@ -11,6 +12,7 @@
     "@firebase/rules-unit-testing": "5.0.2",
     "esbuild": "0.28.2",
     "firebase-admin": "14.5.0",
-    "firebase-tools": "15.31.0"
+    "firebase-tools": "15.31.0",
+    "ws": "8.22.0"
   }
 }
