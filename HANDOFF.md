@@ -2,6 +2,10 @@
 
 Updated 2026-12-19. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v44.1 · Faster sign-in screen · December 19
+
+Published to **https://tachkir.com/ only** at `5635a73` using Firebase Hosting. Keep GitHub Pages at v41. The 35 startup scripts use defer and keep the same order. The announcement remains v44. No Worker or rules update for this patch. The live v44 profile upgraded and reopened offline, and two clean installs verified all 66 cached assets. Local records are in `dev/v44.1-receipt.json` and `dev/v44-production-handoff.md`. Use `node tests/notebook-upgrade.cjs --v44` to test a dismissed v44 notice on this release.
+
 ## v44 · Shahak teams, online response and campaign · December 19
 
 Published to **https://tachkir.com/ only** from local branch `tachkir` at `eb06376`. Keep GitHub Pages and `main` unchanged at v41. Firebase Hosting and the existing Cloudflare `sortie-shahak` Worker were updated. No live database rules, enrollment, notebook or reminders deployment. See `dev/v44-production-handoff.md` and `dev/v44-receipt.json` for the exact publication, verification and outstanding hardware checks.
