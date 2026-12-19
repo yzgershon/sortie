@@ -52,7 +52,7 @@ async function run(){
     assert.match(t.key,/^[a-f0-9]{104}$/);assert.match(t.ticket,/^[a-f0-9]{48}\.[a-f0-9]{64}$/);return t;
   };
   async function connect(t){
-    const ws=new WebSocket(url.replace('http:','ws:')+'/play',['shahak-v1',t.ticket],{origin});
+    const ws=new WebSocket(url.replace('http:','ws:')+'/play',['shahak-v1',t.ticket],{origin,agent:false});
     const p={ws,closed:0,net:null,game:null,frames:0,send(type,data={}){
       ws.send(JSON.stringify({type,...data,id:p.net?.id}));
     }};
@@ -62,8 +62,14 @@ async function run(){
       if(msg.type==='squad')p.net=msg;
       else if(msg.type==='frame'){p.frames++;p.game=require('../arcade/frames.js').unpack(msg.game);}
     });
-    ws.on('close',c=>p.closed=c);ws.on('error',()=>{});sockets.push(p);
-    await until(()=>p.net||p.closed,'socket admit');
+    // Drain a denied upgrade before closing so Windows doesn't reset the
+    // workerd socket. A transport failure must never count as a rejection.
+    ws.on('unexpected-response',(_req,res)=>{
+      res.once('end',()=>{p.rejected=res.statusCode;});res.resume();
+    });
+    ws.on('close',c=>p.closed=c);ws.on('error',()=>{});
+    await until(()=>p.net||p.closed||p.rejected,'socket admit');
+    if(!p.rejected)sockets.push(p);
     return p;
   }
   try{
@@ -74,7 +80,7 @@ async function run(){
     const first=await grant('pin'),key=first.key;
     const room=[await connect(first)];
     ok(room[0].net?.seat===0&&room[0].net.captain===0,'pinned instructor admitted as captain');
-    ok((await connect(first)).closed!==0,'tickets work only once');
+    ok((await connect(first)).rejected===403,'reusing a ticket returns 403');
     const edited=key.slice(0,-1)+(key.endsWith('e')?'0':'e');
     ok((await request(ids[1],{key:edited})).status===403,'edited room link fails before joining');
     ok((await request(ids[1],{key:key.slice(0,32)+'00000000'+key.slice(40)})).status===403,'expired invitation refused');
@@ -131,8 +137,11 @@ async function run(){
     ok(room[0].game.ended&&room[0].game.winner===0&&room[0].game.reason==='abandon','a side leaving together ends the match');
     console.log(n+' private squad workerd checks passed');
   }finally{
-    for(const p of sockets)if(p.ws.readyState<2)p.ws.close();
-    await mf.dispose();
+    // Let every close handshake finish before tearing down the local runtime.
+    try{
+      for(const p of sockets)if(p.ws.readyState<2)p.ws.close();
+      await until(()=>sockets.every(p=>p.ws.readyState===WebSocket.CLOSED),'socket shutdown');
+    }finally{await mf.dispose();}
   }
 }
 module.exports={enrollment};
