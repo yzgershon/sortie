@@ -40,11 +40,16 @@ let n=0;
     window.titles=new Set();
     const text=CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText=function(...a){if(this.canvas.classList.contains('ak-hud'))titles.add(a[0]);return text.apply(this,a);};
+    const stroke=CanvasRenderingContext2D.prototype.stroke;
+    CanvasRenderingContext2D.prototype.stroke=function(...a){
+      if(this.canvas.classList.contains('ak-hud')&&this.strokeStyle==='#ffb23e')window.shotCue=true;
+      return stroke.apply(this,a);
+    };
     const S=WingSim,step=S.tick;
     S.tick=(s,i)=>{
       if(!window.round){
         window.round=s;s.time=25;s.tick=1500;
-        // Fix the heading before placing the clock-direction fixtures.
+        // Hold heading steady while checking the silent incoming-fire arc.
         Object.assign(s.u,{yaw:0,v:[0,0,170]});
         const a=s.enemies[0],d=s.enemies[1];
         a.p=S.add(s.u.p,[340,13,-200]);a.firingAtYou=26;d.kills=3;
@@ -58,12 +63,14 @@ let n=0;
   await shot('clash');await phase('flight');
   await b.until("window.round&&document.querySelector('.ak-leaders li')?.textContent.includes('ONYX')");
   await check('the leaderboard sorts six live pilots by kills', "document.querySelectorAll('.ak-leaders li').length===6&&document.querySelector('.ak-leaders li b').textContent==='3'");
-  await check('gunfire names the attacker and clock direction',"[...titles].some(t=>String(t).includes('KITE')&&String(t).includes('שעה 4'))");
+  await check('gunfire has a directional cue without the old clock text',"round.enemies[0].firingAtYou>round.time&&window.shotCue&&![...titles].some(t=>/שעה/.test(String(t)))");
   await shot('gun');
   await e(`(()=>{titles.clear();const s=window.round;const r={owner:s.enemies[0],target:s.u,p:WingSim.add(s.u.p,[0,0,-330]),dir:[0,0,1],speed:435,path:[],age:.99,life:4};
-     s.rockets=[r];s.warning=WingSim.threat(s.u,r.p,[0,0,435],r.owner);})()`);
+     r.key=8;r.born=s.tick;let dial;
+     do dial=WingSim.timing(s.seed,r.key,--r.born,s.tick);while(!dial.ok);
+     s.rockets=[r];s.warning={...WingSim.threat(s.u,r.p,[0,0,435],r.owner),dial};})()`);
   await b.until("document.querySelector('[data-hold=flare].ready')?.dataset.window.includes('s')");
-  await check('missile warning displays shooter, range and a time estimate',"[...titles].some(t=>String(t).includes('KITE')&&String(t).includes('טיל'))&&[...titles].some(t=>String(t).includes('330m')&&String(t).includes('≈'))");
+  await check('missile dial shows range, time to impact and a green tap opportunity',"titles.has('330 m')&&[...titles].some(t=>/^\\d+\\.\\d s$/.test(t))&&titles.has('עכשיו')&&!document.querySelector('[data-dial]').hidden");
   await shot('missile');await size(568,320);await shot('small-missile');
   await e("round.u.flareWait=1.9;true");await b.until("document.querySelector('[data-hold=flare].spent')?.dataset.window.includes('טעינה')");
   await shot('cooldown');

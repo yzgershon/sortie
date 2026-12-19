@@ -10,6 +10,7 @@
   // A reload should reconnect both seats to the same in-flight match.
   // A separately opened deck gets its own pair and never steals controls.
   const {bindings,seatFor}=DuelControls,local=window.DuelLocal;
+  const translate=window.WingLanguage?.t||(value=>value);
   let table;
   if(!local){
     table=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -34,6 +35,7 @@
     else if(a.phase==='hangar')text='בחרו מטוס ולחצו על ״מוכן לקרב״ בשני המסכים.';
     else if(a.phase==='count'||a.phase==='flight')text='הראשון ל־3 הפלות או המוביל בתום 90 שניות מנצח.';
     else if(a.phase==='result')text=a.closed?.some(Boolean)?'צאו מהזירה בשני המסכים כדי לחזור לחברים.':'לקרב חוזר לחצו על ״סיבוב נוסף״ בשני המסכים.';
+    text=translate(text);
     if(hint.textContent!==text)hint.textContent=text;
     buttons.forEach((el,index)=>{
       const s=stages[index];
@@ -89,13 +91,13 @@
       clear();
       const elem=document.documentElement;
       (document.fullscreenElement?document.exitFullscreen():elem.requestFullscreen()).catch(()=>{
-        hint.textContent='הדפדפן לא אישר מעבר למסך מלא.';
+        hint.textContent=translate('הדפדפן לא אישר מעבר למסך מלא.');
       });
     };
     document.addEventListener('fullscreenchange',()=>{
       const active=!!document.fullscreenElement;
       full.setAttribute('aria-pressed',String(active));
-      full.title=active?'יציאה ממסך מלא':'מסך מלא';
+      full.title=translate(active?'יציאה ממסך מלא':'מסך מלא');
       full.setAttribute('aria-label',full.title);
     });
   }

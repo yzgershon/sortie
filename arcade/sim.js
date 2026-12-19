@@ -111,7 +111,7 @@
     return terrains[id]=Object.freeze({id,coast,field,sheds,grid,ground,terrainVertex,surface,floor});
   }
   const {coast,field,sheds,grid,ground,terrainVertex,surface,floor}=region();
-  const names = ['KITE','ONYX','LYNX','MICA','ECHO'];
+  const names = ['KITE','ONYX','LYNX','MICA','ECHO','HAWK','NOVA'];
   const axesOf = jet=>basis(jet.yaw,jet.pitch,jet.bank);
   function jet(id,p,yaw) {
     return {id,name:id<0?'YOU':names[id],p,yaw,pitch:0,bank:0,speed:170,v:[0,0,170],
@@ -186,8 +186,172 @@
     {name:'בלי רשת',chapter:'05',area:0,kind:'quick',level:1,goal:3,limit:125,seed:62211,lives:2,
       text:'הפילו שלושה יריבים במפרץ. לרשותכם שני מטוסים בלבד.'},
     {name:'השמיים האחרונים',chapter:'06',area:2,kind:'team',level:2,goal:8,limit:210,seed:50375,personal:2,
-      text:'נצחו עם המבנה בשמונה הפלות. לפחות שתיים מהן צריכות להיות שלכם.'}
+      text:'נצחו עם המבנה בשמונה הפלות. לפחות שתיים מהן צריכות להיות שלכם.'},
+    {name:'מים רדודים',chapter:'07',area:0,kind:'circuit',level:1,goal:13,limit:58,seed:75219,chain:3,
+      text:'טוסו לאורך החוף ועברו במרכז שלושה שערים ברצף.'},
+    {name:'קרוב למים',chapter:'08',area:0,kind:'dogfight',level:1,goal:3,limit:164,seed:62195,guns:true,
+      text:'נצחו בדו־קרב מעל המים. שלוש הפלות, תותחים בלבד.'},
+    {name:'קו המים',chapter:'09',area:0,kind:'flag',level:0,goal:3,limit:325,seed:90172,size:2,deliver:1,
+      text:'שניים מול שניים. החזירו שלושה דגלים לבסיס, לפחות אחד בעצמכם.'},
+    {name:'גל שני',chapter:'10',area:0,kind:'quick',level:1,goal:5,limit:205,seed:7231,
+      text:'היו הראשונים להשיג חמש הפלות. כל רצף הצלחות מקשה על הקרב.'},
+    {name:'נתיב נקי',chapter:'11',area:0,kind:'circuit',level:1,goal:12,limit:51,seed:25515,clean:true,
+      text:'עברו בכל 12 השערים בלי להחמיץ אף שער ובלי להתרסק.'},
+    {name:'מגן המפרץ',chapter:'12',area:0,kind:'team',level:1,goal:9,limit:233,seed:94103,personal:3,
+      text:'הובילו את השלישייה לתשע הפלות מעל המפרץ. הפילו שלושה יריבים בעצמכם.'},
+    {name:'קירות נחושת',chapter:'13',area:1,kind:'dogfight',level:2,goal:3,limit:162,seed:36781,lives:3,
+      text:'נצחו בדו־קרב של שלוש הפלות לפני שתאבדו שלושה מטוסים.'},
+    {name:'מחט בסלע',chapter:'14',area:1,kind:'circuit',level:2,goal:14,limit:53,seed:85837,precision:6,
+      text:'חצו 14 שערים צרים בקניון. עברו במרכז שישה מהם לפחות.'},
+    {name:'מאחורי הרכס',chapter:'15',area:1,kind:'flag',level:1,goal:3,limit:325,seed:76324,size:3,deliver:1,
+      text:'שלושה מול שלושה במצוקים. נצחו בשלוש לכידות והביאו לפחות דגל אחד בעצמכם.'},
+    {name:'הד חוזר',chapter:'16',area:1,kind:'quick',level:1,goal:5,limit:212,seed:33071,guns:true,
+      text:'הגיעו לחמש הפלות ראשונים. אין טילים בקניון הפעם.'},
+    {name:'פנייה חדה',chapter:'17',area:1,kind:'circuit',level:2,goal:16,limit:61,seed:38723,chain:4,
+      text:'צלחו את הפניות הצפופות ועברו במרכז ארבעה שערים ברצף.'},
+    {name:'שלישייה צפופה',chapter:'18',area:1,kind:'team',level:2,goal:10,limit:259,seed:76429,personal:3,lives:4,
+      text:'ארבעה מטוסים לרשותכם. נדרשות עשר הפלות לקבוצה, מתוכן שלוש שלכם.'},
+    {name:'דילוג איים',chapter:'19',area:2,kind:'circuit',level:1,goal:18,limit:71,seed:57260,clean:true,
+      text:'חצו את שרשרת האיים דרך 18 שערים בלי החמצה או התרסקות.'},
+    {name:'מרוץ הדגל',chapter:'20',area:2,kind:'flag',level:1,goal:3,limit:365,seed:60218,size:4,deliver:1,
+      text:'ארבעה מול ארבעה. הביאו שלושה דגלים הביתה, לפחות אחד בעצמכם.'},
+    {name:'דו־קרב בתכלת',chapter:'21',area:2,kind:'dogfight',level:2,goal:4,limit:215,seed:62861,guns:true,
+      text:'הפילו את היריב ארבע פעמים לפני שיפיל אתכם ארבע פעמים. תותחים בלבד.'},
+    {name:'רוח צד',chapter:'22',area:2,kind:'quick',level:1,goal:7,limit:272,seed:64300,lives:4,
+      text:'היו הראשונים להגיע לשבע הפלות לפני שייגמרו ארבעת המטוסים שלכם.'},
+    {name:'מרכז המטרה',chapter:'23',area:2,kind:'circuit',level:2,goal:18,limit:67,seed:78051,precision:9,
+      text:'עברו בכל השערים מעל האיים. נדרשות תשע פגיעות במרכז.'},
+    {name:'מעבר פתוח',chapter:'24',area:2,kind:'team',level:2,goal:11,limit:287,seed:50231,personal:4,guns:true,
+      text:'תותחים בלבד. הגיעו ל־11 הפלות לפני היריבים, לפחות ארבע מהן שלכם.'},
+    {name:'צללים ארוכים',chapter:'25',area:0,kind:'quick',level:2,goal:6,limit:235,seed:19671,dusk:true,
+      text:'טוסו מעל המפרץ בשקיעה והיו הראשונים לשש הפלות.'},
+    {name:'זהב באופק',chapter:'26',area:1,kind:'circuit',level:2,goal:16,limit:59,seed:36530,dusk:true,clean:true,
+      text:'חצו 16 שערים בקניון בשקיעה בלי להחמיץ ובלי להתרסק.'},
+    {name:'שומרי האיים',chapter:'27',area:2,kind:'flag',level:1,goal:3,limit:334,seed:92522,size:2,deliver:2,dusk:true,
+      text:'הצמד הראשון שמביא שלושה דגלים מנצח. הביאו לפחות שניים בעצמכם.'},
+    {name:'אחרי השקיעה',chapter:'28',area:1,kind:'team',level:2,goal:12,limit:301,seed:60172,personal:5,dusk:true,
+      text:'הובילו את השלישייה ל־12 הפלות. השיגו חמש הפלות בעצמכם.'},
+    {name:'אחד על אחד',chapter:'29',area:0,kind:'dogfight',level:2,goal:5,limit:246,seed:57213,lives:3,dusk:true,
+      text:'נצחו בדו־קרב של חמש הפלות. לרשותכם שלושה מטוסים בלבד.'},
+    {name:'הבזק אחרון',chapter:'30',area:2,kind:'circuit',level:2,goal:18,limit:66,seed:80512,chain:5,dusk:true,
+      text:'סיימו את המסלול המלא עם חמש פגיעות רצופות במרכז.'},
+    {name:'חוד החנית',chapter:'31',area:1,kind:'flag',level:2,goal:3,limit:400,seed:71853,size:3,deliver:1,
+      text:'שלושה מול שלושה בקניון. הביאו לפחות דגל אחד מתוך השלושה לניצחון.'},
+    {name:'מעגל האש',chapter:'32',area:2,kind:'quick',level:2,goal:8,limit:301,seed:84261,guns:true,
+      text:'תותחים בלבד. השיגו שמונה הפלות לפני כל שאר הטייסים.'},
+    {name:'כחוט השערה',chapter:'33',area:0,kind:'circuit',level:2,goal:18,limit:64,seed:20807,clean:true,precision:10,
+      text:'עברו ב־18 שערים ללא החמצה או התרסקות. פגעו במרכז עשרה מהם.'},
+    {name:'זוג אחרון',chapter:'34',area:1,kind:'dogfight',level:2,goal:5,limit:269,seed:88121,guns:true,lives:3,
+      text:'השיגו חמש הפלות בתותחים בלבד לפני שתאבדו שלושה מטוסים.'},
+    {name:'שמיים אדומים',chapter:'35',area:0,kind:'team',level:2,goal:15,limit:362,seed:49125,personal:6,dusk:true,
+      text:'הובילו את המבנה ל־15 הפלות בשקיעה. לפחות שש מהן צריכות להיות שלכם.'},
+    {name:'כנפי שחק',chapter:'36',area:2,kind:'flag',level:2,goal:3,limit:450,seed:36431,size:4,deliver:2,dusk:true,
+      text:'ארבעה מול ארבעה מעל האיים. נצחו בשלוש לכידות והביאו שני דגלים בעצמכם.'}
   ];
+  // Capture zones are finite cylinders in the fictional flight space. A
+  // pickup is never a point. Only crossing back into home territory scores.
+  const FLAG_RADIUS=245,FLAG_HEIGHT=245;
+  function flagHomes(area){
+    const a=[.33,-.11,.81][area]||.33;
+    return [0,1].map(t=>{
+      const x=sin(a+t*PI)*1860,z=cos(a+t*PI)*1860;
+      return {p:[x,Math.max(735,region(area).floor(x,z)+245),z],carrier:null,unlock:0};
+    });
+  }
+  const insideBase=(p,h)=>hypot(p[0]-h.p[0],p[2]-h.p[2])<=FLAG_RADIUS&&abs(p[1]-h.p[1])<=FLAG_HEIGHT;
+  function flagsStep(homes,planes,points,tick,report){
+    for(let team=0;team<2;team++){
+      const flag=homes[team];
+      if(flag.carrier!=null){
+        const j=planes.find(v=>v.id===flag.carrier);
+        const dropped=!j||j.respawn||j.health<=0||j.away;
+        if(dropped||insideBase(j.p,homes[1-team])){
+          const id=flag.carrier;
+          flag.carrier=null;flag.unlock=tick+(dropped?90:155);
+          if(!dropped){points[1-team]++;j.captures=(j.captures||0)+1;}
+          report(dropped?'returned':'captured',id,team);
+        }
+        continue;
+      }
+      if(flag.unlock>tick)continue;
+      let pick=null,best=Infinity;
+      for(const j of planes){
+        if(j.team===team||j.respawn||j.safe||j.health<=0||j.away||!insideBase(j.p,flag))continue;
+        const dist=length(sub(j.p,flag.p));
+        if(dist<best){pick=j;best=dist;}
+      }
+      if(pick){flag.carrier=pick.id;report('stolen',pick.id,team);}
+    }
+  }
+  function flagTarget(s){
+    const [home,enemy]=s.flags;
+    if(enemy.carrier===s.u.id)return {p:home.p,order:'home',team:0};
+    const thief=s.actors.find(j=>j.id===home.carrier);
+    if(thief)return {p:thief.p,order:'recover',team:1};
+    const ally=s.actors.find(j=>j.id===enemy.carrier);
+    if(ally)return {p:ally.p,order:'escort',team:0};
+    return {p:enemy.p,order:'steal',team:1};
+  }
+  function flagSpawn(s,j){
+    const home=s.flags[j.team],slot=j.slot,axis=atan2(-home.p[0],-home.p[2]);
+    const p=local(home.p,basis(axis,0),0,0,95),yaw=axis+.094;
+    const formation=j.team?0:s.formation;
+    return {p:slot?formationPoint({u:{p,yaw},formation,land:s.land},slot-1):p,yaw};
+  }
+  function flagOrder(s,j){
+    const own=s.flags[j.team],goal=s.flags[1-j.team];
+    const thief=s.actors.find(a=>a.id===own.carrier);
+    const carry=s.actors.find(a=>a.id===goal.carrier);
+    // Two attackers take different paths. A carrier breaks wide on its
+    // return leg instead of flying straight back into a wall of defenders.
+    const side=j.slot%2?-1:1,axis=atan2(goal.p[0],goal.p[2]);
+    function run(to,returning){
+      const left=length(sub(j.p,to.p)),span=returning?920:620;
+      const bend=clamp((left-580)/2300,0,1)*side;
+      const lane=local(to.p,basis(axis,0),span*bend,abs(bend)*(returning?335:195),0);
+      lane[1]+=clamp(left/900,0,1)*sin(s.time*1.12+j.phase)*110;
+      return lane;
+    }
+    if(carry===j)return run(own,true);
+    if(thief&&(j.slot===s.size-1||carry&&j.slot===2))return add(thief.p,thief.v,.45);
+    if(carry&&j.slot<2)return local(carry.p,basis(carry.yaw,0),side*220,35,170);
+    if(j.slot>=2){
+      const a=s.time*.32+j.slot*PI;
+      return add(own.p,[cos(a)*630,67*sin(a*2),sin(a)*630]);
+    }
+    return run(goal,false);
+  }
+  function flagScore(s){
+    flagsStep(s.flags,s.actors,s.points,s.tick,(type,id,team)=>{
+      const ours=team===1;
+      notify(s,type,ours,type==='returned'?!ours:ours);
+      event(s,type,{id,ours});
+      if(id===s.u.id)s.score+=type==='captured'?1200:type==='stolen'?180:0;
+    });
+    if(max(...s.points)>=s.goal&&s.points[0]!==s.points[1]){
+      finish(s,s.points[0]<s.points[1]?'defeat':(s.u.captures||0)<(s.mission?.deliver||0)?'personal':'victory');
+    }
+  }
+  // Every missile has its own repeating needle and stationary safe arc.
+  // Tick-based phase is also used by the authoritative multiplayer room.
+  function timing(seed,key,born,tick,network=false){
+    const duration=network?39:18;
+    const t=max(0,tick-born)/duration;
+    const center=.195+.61*((hash(seed,193)+key*.61803398875)%1);
+    const needle=1-abs(t%2-1),half=network ? .133 : .102;
+    return {key,center,needle,half,ok:abs(needle-center)<=half,tick};
+  }
+  function timeScale(s){
+    if(!s.warning?.dial||s.u.respawn||s.ended||!s.u.flareCount||s.u.flareWait>.05)return 1;
+    return s.warning.eta==null||s.warning.eta>2.35 ? .65 : .42;
+  }
+  // Both readouts show time left to act, even when the solo simulation
+  // slows down again inside the last 2.35 seconds of flight.
+  function impactTime(s,solo){
+    const eta=s.warning?.eta;
+    if(!solo||eta==null||timeScale(s)===1)return eta;
+    return min(2.35,eta)/.42+max(0,eta-2.35)/.65;
+  }
   function kit(value){
     return Array.isArray(value)&&value.length===3&&value.every(n=>Number.isInteger(n)&&n>=0&&n<=4)&&
       value[0]+value[1]+value[2]<=6?[...value]:[2,2,2];
@@ -205,8 +369,8 @@
   }
   function hostile(a,b){return a!==b&&(a.team==null||a.team!==b.team);}
   function formationPoint(s,id){
-    const u=s.u,sign=id?-1:1;
-    const [x,z]=[[118*sign,-113],[182*sign,-20],[0,-155*(id+1)],[265*sign,-80]][s.formation];
+    const u=s.u,sign=id%2?-1:1,row=1+Math.floor(id/2);
+    const [x,z]=[[118*sign*row,-113*row],[182*sign*row,-20],[0,-155*(id+1)],[265*sign*row,-80*row]][s.formation];
     const p=local(u.p,basis(u.yaw,0),x,(id?18:-16),z);
     p[1]=max(p[1],s.land.floor(p[0],p[2])+170);return p;
   }
@@ -224,16 +388,21 @@
       j.yaw=wrap(a+PI+offset);j.v=mul(axesOf(j)[2],j.speed);
     };
     spawn(u,angle,1560+rand()*400,830+rand()*195,(rand()<.5?-1:1)*(.39+rand()*.17));
-    const squad=s.format==='team';
-    if(squad){u.team=0;s.points=[0,0];s.friends=s.enemies.slice(0,2);}
+    const squad=s.format==='team'||s.format==='flag';
+    if(squad){u.team=0;s.points=[0,0];s.friends=s.enemies.slice(0,s.size-1);}
+    if(s.format==='flag'){
+      s.flags=flagHomes(s.area);u.slot=0;Object.assign(u,flagSpawn(s,u));u.v=mul(axesOf(u)[2],u.speed);
+    }
     const shift=rand()<.5?1:-1;
     for(const [id,j] of s.enemies.entries()){
       j.plane=[1,0,4,5,6,7,2][(id+(s.seed>>>0)%7)%7];
       j.paint=(id+(s.seed>>>2))%5;
       j.persona=id%2?1:-1;j.wary=0;j.counter=3+rand()*4;
       j.cool=2+rand()*1.25;j.launch=4.2+rand()*4;
-      if(squad)j.team=id<2?0:1;
-      if(squad&&id<2){
+      if(squad)j.team=id<s.size-1?0:1;
+      if(s.flags){
+        j.slot=(id+1)%s.size;Object.assign(j,flagSpawn(s,j));j.v=mul(axesOf(j)[2],j.speed);
+      }else if(squad&&id<s.size-1){
         j.p=formationPoint(s,id);j.yaw=u.yaw;j.v=u.v.slice();j.speed=u.speed;
         j.plane=id?1:0;j.paint=u.paint;
       }else if(squad){
@@ -261,10 +430,11 @@
       s.pressure=stage;notify(s,'harder',stage+1,false);event(s,'intense',stage);
     }
   }
+  function starTime(m){return Math.floor(m.limit*(m.kind==='circuit'&&Number(m.chapter)>6 ? .82 : .68));}
   function stars(s){
     if(!s.mission||!s.ended||!s.win)return 0;
     const precise=s.mode==='circuit'?!s.missed:s.dead===0;
-    return 1+Number(precise)+Number(s.time<=s.limit*.68);
+    return 1+Number(precise)+Number(s.time<=starTime(s.mission));
   }
   function start(seed=1,mode='combat',difficulty=0,format='timed',opts={}) {
     const mission=Number.isInteger(opts.mission)?missions[opts.mission]:null;
@@ -278,7 +448,7 @@
     Object.assign(u,{commanded:false,heat:0,cooling:false,gas:1,ammo:300,missiles:4,flareCount:5,flareWait:0,
       lock:0,locked:null,missileWait:0,reload:0,support:0,shield:0,turn:0,climb:0,spin:0,rollWait:0,rollRate:0});
     const level=difficulty===2?2:difficulty===1?1:0;
-    const race=mode==='combat'&&(format==='quick'||format==='dogfight'||format==='team');
+    const race=mode==='combat'&&(format==='quick'||format==='dogfight'||format==='team'||format==='flag');
     const s = {seed,mode,level,land,area:land.id,pressure:0,lifeTicks:0,mission,formation:0,format:race?format:mode==='circuit'?'circuit':'timed',rand,u,time:0,tick:0,
       limit:race?0:ROUND,goal:race?(format==='dogfight'?3:10):GOAL,incoming:[],score:0,streak:0,dead:0,
       shots:0,hits:0,missilesFired:0,dodges:0,combo:0,ended:false,win:false,reason:'',
@@ -286,6 +456,9 @@
       rumble:0,hitMark:0,warning:null,threatIn:11,near:0,elapsed:0,auto:false,
       gates:[],gate:0,passed:0,boostTime:0,missed:0,recovering:false,
       chain:0,bestChain:0,perfect:0,repeatGate:false,splits:[],shotsInAir:[],blocks:0};
+    s.size=format==='flag'?clamp(mission?.size||([2,3,4].includes(opts.size)?opts.size:3),2,4):3;
+    s.serial=0;
+    if(format==='flag')s.goal=3;
     u.gunHeat=0;u.jammed=false;
     if(mode==='circuit'&&level)slalom(s);
     else if(mode==='circuit') {
@@ -303,6 +476,10 @@
       const entry=[[12,3,625,.05],[1150,260,1740,1.12],[-1340,-120,1590,-.97],
         [2040,580,-520,-.9],[-1170,275,-1850,1.1]];
       if(s.format==='dogfight')entry.length=1;
+      if(s.format==='flag'){
+        while(entry.length<s.size*2-1)entry.push([50,0,-720,PI]);
+        entry.length=s.size*2-1;
+      }
       entry.forEach((d,id)=>{
         const offset=id?[720*(rand()-.5),215*(rand()-.5),600*(rand()-.5)]:[0,0,0];
         const bot=jet(id,add(add(u.p,d),offset),d[3]+(rand()-.5)*(id?.67:.09));
@@ -332,6 +509,7 @@
     if(race||mission||opts.solo)prepare(s,opts);
     if(mission){
       s.limit=mission.limit;s.goal=mission.goal;
+      if(mission.guns){u.fit.missiles=0;u.missiles=0;}
       if(s.mode==='circuit')s.gates.length=s.goal;
     }
     return s;
@@ -369,11 +547,11 @@
           s.u.support=min(2,s.u.support+1);notify(s,'supply',s.streak);event(s,'earned');
         }
       }
-      if(s.points) {
+      if(s.points&&!s.flags) {
         s.points[attacker.team]++;
         if(s.points[1]>=s.goal)finish(s,'defeat');
         else if(s.points[0]>=s.goal)finish(s,s.u.kills<(s.mission?.personal||0)?'personal':'victory');
-      }else if(attacker.kills>=s.goal) finish(s,attacker===s.u?'victory':'defeat');
+      }else if(!s.flags&&attacker.kills>=s.goal) finish(s,attacker===s.u?'victory':'defeat');
     }
     if(target===s.u) {
       s.dead++; s.streak=0;s.combo=0;s.chain=0;s.lifeTicks=s.pressure=0;
@@ -381,7 +559,7 @@
       s.shotsInAir.length=0;
       s.u.locked=null;s.u.lock=0;s.sight=null;s.auto=false;
       s.rumble=.65;notify(s,method==='ground'?'ground':'down',null,false);
-      if(s.mode==='circuit') {s.score=max(0,s.score-100);s.recovering=false;}
+      if(s.mode==='circuit') {if(s.mission?.clean)finish(s,'missed');s.score=max(0,s.score-100);s.recovering=false;}
     }
   }
   function damage(s,target,amount,owner,method) {
@@ -436,9 +614,10 @@
       const anchor=[s.u.p[0]*.6,630+s.rand()*450,s.u.p[2]*.6];
       p=add(anchor,basis(a,0)[2],1590+s.rand()*460);
       yaw=atan2(-p[0],-p[2])+.72*(s.rand()-.5);
-      if(s.level||s.format==='team'){j.counter=3;j.wary=0;}
-      j.tracking=null;j.seen=null;j.phase=TAU*s.rand();j.pursuit=0;j.launch=4+s.rand()*4;j.evasion=0;j.cooldown=0;
+      if(s.level||s.points){j.counter=3;j.wary=0;}
+      j.orbit=j.extend=0;j.tracking=null;j.seen=null;j.phase=TAU*s.rand();j.pursuit=0;j.launch=4+s.rand()*4;j.evasion=0;j.cooldown=0;
     }
+    if(s.flags)({p,yaw}=flagSpawn(s,j));
     Object.assign(j,{p,yaw,pitch:0,bank:0,speed:170,v:mul(basis(yaw,0)[2],170),
       safe:player?2.5:1.1,health:100,hit:0,cool:2,respawn:0,trail:[]});
   }
@@ -468,7 +647,7 @@
     const j=s.u;
     if(s.ended||s.mode!=='combat'||!j.support||j.respawn)return false;
     if(reward===1)return j.health<100;
-    if(reward===2)return j.ammo<(j.fit?.ammo||300)||j.missiles<(j.fit?.missiles||4)||j.flareCount<5||j.gas<.98;
+    if(reward===2)return j.ammo<(j.fit?.ammo||300)||j.missiles<(j.fit?.missiles??4)||j.flareCount<5||j.gas<.98;
     return reward===3&&!j.shield;
   }
   function support(s,reward){
@@ -545,7 +724,7 @@
     j.flareWait=max(0,j.flareWait-t);
     j.missileWait=max(0,j.missileWait-t);
     if(j.reload>0 && (j.reload-=t)<=0)j.ammo=j.fit?.ammo||300;
-    if(j.missiles<(j.fit?.missiles||4)&&s.tick%(s.level?960:720)===0)j.missiles++;
+    if(j.missiles<(j.fit?.missiles??4)&&s.tick%(s.level?960:720)===0)j.missiles++;
     if(j.flareCount<5&&(s.tick%1020===0)) j.flareCount++;
     move(s,j);
     s.near=j.p[1]-s.land.floor(j.p[0],j.p[2]);
@@ -621,7 +800,7 @@
   }
   function rocket(s,owner,target) {
     const d=sub(target.p,owner.p),axis=axesOf(owner);
-    s.rockets.push({owner,target,p:local(owner.p,axis,s.missilesFired%2?3:-3,-1,2),
+    s.rockets.push({owner,target,key:s.serial++,born:s.tick,p:local(owner.p,axis,s.missilesFired%2?3:-3,-1,2),
       dir:unit(add(unit(d),axis[2],.5)),speed:owner===s.u?500:310,path:[],age:0,life:7});
     if(owner===s.u||target===s.u)event(s,owner===s.u?'launch':'warning');
     if(owner===s.u){ s.missilesFired++;s.shots++; }
@@ -673,18 +852,29 @@
       m.speed=min(friendly?720:435,m.speed+STEP*103);
       if(m.life<=0||m.p[1]<s.land.floor(m.p[0],m.p[2])) {
         burst(s,m.p,7);s.rockets.splice(n,1);
-      }else if(m.target===s.u&&!s.u.respawn)s.warning=soonest(s.warning,threat(s.u,m.p,mul(m.dir,m.speed),m.owner));
+      }else if(m.target===s.u&&!s.u.respawn){
+        if(m.born==null){m.born=s.tick;m.key=s.serial++;}
+        const warning=threat(s.u,m.p,mul(m.dir,m.speed),m.owner);
+        warning.dial=timing(s.seed,m.key,m.born,s.tick);
+        s.warning=soonest(s.warning,warning);
+      }
     }
   }
   function flare(s) {
-    let count=0;
-    for(const missile of s.rockets)if(missile.target===s.u){
-      missile.target=null;missile.life=1.25;
-      missile.dir=unit(add(missile.dir,[.6,-.6,0]));
-      count++;
+    const dial=s.warning?.dial;
+    const missile=dial&&s.rockets.find(r=>r.target===s.u&&r.key===dial.key);
+    if(missile){
+      if(dial.ok){
+        missile.target=null;missile.life=1.25;missile.dir=unit(add(missile.dir,[.6,-.6,0]));
+        s.dodges++;s.score+=45;notify(s,'dodge',45);event(s,'dodge');
+      }else{
+        s.rockets.splice(s.rockets.indexOf(missile),1);
+        damage(s,s.u,36,missile.owner,'missile');burst(s,s.u.p,18);
+        notify(s,'mistimed',null,false);event(s,'mistimed');
+      }
+      s.warning=null;
     }
-    if(count){s.dodges+=count;s.score+=45;notify(s,'dodge',45);}
-    s.u.flareCount--;s.u.flareWait=2;
+    s.u.flareCount--;s.u.flareWait=missile ? .42 : 1.4;
     const axes=axesOf(s.u);
     for(let k=0;k<12;k++) {
       const v=local([0,0,0],axes,(k%2?1:-1)*(57+k*7),cos(k*3.4)*51-28,-22-k*3);
@@ -695,7 +885,9 @@
   function weapons(s,i) {
     const j=s.u, c=contact(s);
     s.sight=c;
-    if(i.flare && !j.flareWait && j.flareCount>0)flare(s);
+    if(i.flare&&!j.flareWait&&j.flareCount>0&&!s.flareHeld)flare(s);
+    s.flareHeld=!!i.flare;
+    if(j.respawn||s.ended)return;
     const acquire=c&&(!s.level||(c.facing>(s.level===2?.984:.973)&&c.range>135));
     if(s.level){
       j.gunHeat=max(0,j.gunHeat-STEP*(j.jammed?.54:i.fire?.09:.58));
@@ -788,7 +980,7 @@
     const axes=axesOf(j),d=sub(seen.p,j.p),range=length(d);
     const forward=dot(unit(d),axes[2]);
     const human=target===s.u;
-    const canLock=range>565&&range<1700&&forward>.961&&j.launch<=0&&(!human||s.threatIn<=0);
+    const canLock=!s.mission?.guns&&range>565&&range<1700&&forward>.961&&j.launch<=0&&(!human||s.threatIn<=0);
     j.missileLock=canLock?j.missileLock+STEP:0;
     if(!j.cool&&j.missileLock>[1.3,1.06,.89][level]&&!j.salvo){
       rocket(s,j,target);
@@ -857,12 +1049,20 @@
     let up=clamp(atan2(leadTarget[1],reach)+wave*.093,-.69,.73);
     let speed=dist>1500?249:dist<540?142:184+wave*30;
     const radius=hypot(j.p[0],j.p[2]);
+    // Two equally tight turns can settle into an endless orbit. In a
+    // campaign dogfight, trade altitude for distance and make another pass.
+    if(s.mission&&!s.flags&&seen&&dist<510&&!j.respawn){
+      j.orbit=(j.orbit||0)+STEP;
+      if(j.orbit>5.4+j.id*.37){j.orbit=0;j.extend=t+2.75;j.exitHeading=j.yaw;}
+    }else j.orbit=0;
     if(s.format==='timed'&&t<1.65&&j.id===0) {
       yaw=.08*side;up=-.04;speed=193;
     }else if(radius>3870) {
       yaw=atan2(-j.p[0],-j.p[2]);up=clamp((680-j.p[1])/470,-.5,.6);
     }else if(j.evasion>0) {
       yaw=j.yaw+j.breakSide*1.37;up=j.p[1]<625?.52:-.46;speed=274;
+    }else if(j.extend>t){
+      yaw=j.exitHeading+side*.18;speed=282;up=j.p[1]<630?.28:-.16;
     }else if(dist<267) {
       yaw=j.yaw+side*.83;up=side*.43;speed=214;
     }else if(dist>1120) {
@@ -871,7 +1071,13 @@
     }else if(facing<-.54){
       yaw+=side*.31;up+=.26*wave;
     }
-    if(j.team===0&&s.formation!==3&&!s.u.respawn&&j.evasion<=0&&radius<3950){
+    if(s.flags){
+      const goal=flagOrder(s,j),delta=sub(goal,j.p),gap=length(delta);
+      if(j.evasion<=0||s.flags[1-j.team].carrier===j.id){
+        yaw=atan2(delta[0],delta[2]);up=clamp(atan2(delta[1],hypot(delta[0],delta[2])),-.55,.56);
+        speed=gap<425?134:gap<880?199:s.flags[1-j.team].carrier===j.id?282:220+14*s.level;
+      }
+    }else if(j.team===0&&s.formation!==3&&!s.u.respawn&&j.evasion<=0&&radius<3950){
       const slot=formationPoint(s,j.id), delta=sub(slot,j.p),gap=length(delta);
       const lead=add(delta,s.u.v,1.32);
       // On the lead's wing, close up gradually. Break off to engage a
@@ -953,11 +1159,13 @@
         s.repeatGate=false;s.splits.push(s.time);
       }
       s.score+=bonus;s.passed++;s.gate++;event(s,'gate');notify(s,'gate',bonus);
-      if(s.gate===s.goal)finish(s,s.perfect<(s.mission?.precision||0)?'precision':'finish');
+      if(s.gate===s.goal)finish(s,s.perfect<(s.mission?.precision||0)?'precision':
+        s.bestChain<(s.mission?.chain||0)?'chain':'finish');
     } else if(along>35||distance>1060) {
       s.missed++;s.chain=0;s.recovering=true;s.u.respawn=1.3;s.u.trail=[];
       s.score=max(0,s.score-60);s.auto=false;
       event(s,'miss');
+      if(s.mission?.clean)finish(s,'missed');
     }
   }
   function tick(s,i={}) {
@@ -994,13 +1202,14 @@
     if(s.shotsInAir.length)rounds(s);
     if(s.incoming.length)incoming(s);
     if(!s.ended)flyMissiles(s);
+    if(!s.ended&&s.flags)flagScore(s);
     if(s.limit&&s.time>=s.limit) {
       const rival=s.enemies.reduce((v,e)=>max(v,e.kills),0);
       if(s.mode==='circuit'||s.mission)finish(s,'time');
       else finish(s,s.u.kills>rival?'victory':s.u.kills===rival?'draw':'defeat');
     }
   }
-  const api={region,arenas,specs,formations,missions,kit,fit,hostile,formationPoint,stars,PI,TAU,STEP,ROUND,GOAL,levels,lead,threat,soonest,clamp,mix,wrap,add,mul,dot,sub,length,unit,cross,basis,
+  const api={flagsStep,flagHomes,insideBase,FLAG_RADIUS,FLAG_HEIGHT,flagTarget,timing,timeScale,impactTime,region,arenas,specs,formations,missions,kit,fit,hostile,formationPoint,starTime,stars,PI,TAU,STEP,ROUND,GOAL,levels,lead,threat,soonest,clamp,mix,wrap,add,mul,dot,sub,length,unit,cross,basis,
     axesOf,local,rng,noise,hash,ground,coast,field,sheds,rollAngle,start,tick,contact,canUse,player,floor,grid,terrainVertex,surface};
   root.WingSim=api;
   if(typeof module!=='undefined')module.exports=api;

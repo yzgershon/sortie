@@ -1,5 +1,5 @@
 /* Shared by the journal, pilot cards, the portable game and the live arena.
-   These divisions are purely cosmetic. All aircraft use the same physics. */
+   Ranks unlock aircraft and paint. A higher rank never changes flight physics. */
 (function(root){
   'use strict';
   const metals=['Bronze','Silver','Gold','Platinum','Diamond','Legend','Grandmaster'];
@@ -38,7 +38,7 @@
     if(s.u.commanded===false&&!s.u.kills)return 0;
     const circuit=s.mode==='circuit';
     const activity=circuit?clean(s.passed)*6+clean(s.perfect)*4:
-      clean(s.u.kills)*(live?45:24)+Math.min(50,clean(s.hits)*2)+Math.min(30,clean(s.dodges)*5);
+      clean(s.u.kills)*(live?45:24)+clean(s.u.captures)*(live?105:75)+Math.min(50,clean(s.hits)*2)+Math.min(30,clean(s.dodges)*5);
     if(!activity&&!s.win)return 0;
     const factor=live?1.2:[.85,1,1.2][s.level]||1;
     return Math.min(750,Math.round((activity+20+(s.win?80:0))*factor));

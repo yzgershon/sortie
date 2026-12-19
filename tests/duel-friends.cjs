@@ -68,7 +68,7 @@ async function test(a,b,edgeA,edgeB,pass) {
     await click(b,'[data-ak=teamReady]');await wait('flight');
     pass('synchronized takeoff in the authenticated interface');
     await a.shot('v38-live-match');
-    await click(a,'[data-ak=pause]');await click(a,'[data-ak=exit]');
+    await click(a,'[data-ak=pause]');await click(a,'[data-ak=confirmLeave]');await click(a,'[data-ak=exit]');
     await select(b,'.ak[data-phase=result]');await select(a,'[data-friend=inviteLive]');
     pass('forfeit ends signaling without erasing the winner screen',(await edgeA.get()).data().live.action==='end'&&
       await b.ev("document.querySelector('.ak').innerText.includes('ניצחת בקרב')"));
@@ -107,11 +107,11 @@ async function test(a,b,edgeA,edgeB,pass) {
       reads===6&&(await both(p=>p.ev("Arena.active()&&!Arena.canStartMatch()&&document.querySelector('.ak-screen').dataset.turn==='1'"))).every(Boolean));
     await game(a,'teamReady');await select(b,'.ak-crew li.ready');
     await game(b,'teamReady');await wait('flight');
-    await game(b,'pause');await game(b,'landscape');await game(b,'keep');await wait('flight');
+    await game(b,'pause');await game(b,'settings');await game(b,'pref-display');await game(b,'landscape');await game(b,'return');await game(b,'keep');await wait('flight');
     pass('live pilots can change their orientation independently',
       await a.ev("document.querySelector('.ak-screen').dataset.turn==='1'")&&
       await b.ev("document.querySelector('.ak-screen').dataset.turn==='0'"));
-    await game(a,'pause');await game(a,'exit');
+    await game(a,'pause');await game(a,'confirmLeave');await game(a,'exit');
     await select(b,'.ak[data-phase=result]');await game(b,'teamQuit');
     await both(p=>select(p,'.ak-social:not([hidden]) [data-friend=inviteLive]'));
     assert.deepEqual((await edgeB.get()).data().duel,score);

@@ -59,7 +59,12 @@ const assert=require('node:assert/strict'),{browser}=require('./support.cjs');
     await tap(1,'again');await tap(0,'again');await phase('hangar');
     await b.ev("deck.querySelector('#back').click()");await hangar();
     await check('return to solo releases the local game and keeps preferences',"!document.querySelector('.shahak-split')&&oldPrefs===localStorage.getItem('sortie:shahak:v1')");
+    await b.click('[data-ak=settings]');await b.click('[data-ak=langEN]');await b.click('[data-ak=return]');
     await b.click('[data-ak=pair]');await b.until("document.querySelector('.shahak-split')?.contentDocument?.body?.dataset.shared==='true'");
+    await b.ev("window.deck=document.querySelector('.shahak-split').contentDocument;window.panels=[...deck.querySelectorAll('iframe')].map(f=>f.contentDocument);true");
+    await phase('hangar');await b.ev("deck.querySelector('#help').click()");
+    await check('English preference reaches the offline deck, keyboard guide and both pilots',
+      "deck.documentElement.lang==='en'&&deck.querySelector('article strong').textContent==='Pilot 1'&&!/[א-ת]/.test(deck.body.innerText)&&panels.every(p=>p.querySelector('.ak').lang==='en'&&!/[א-ת]/.test(p.body.innerText))");
     await b.route('settings','[data-act]');
     await check('leaving the app view tears down both seats, preserving the journal',"!Arena.active()&&!document.querySelector('.shahak-split')&&JSON.stringify(Store.get('kept'))===stats");
     assert.deepEqual(b.errors,[]);

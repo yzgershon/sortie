@@ -123,7 +123,7 @@
         screen?.command?.(input);
         const raw=JSON.stringify(input);
         if(!roll&&!flare&&t-sent<(last===raw?125:immediate?0:48))return;
-        if(send('controls',{seq:++seq,input})){
+        if(send('controls',{seq:++seq,input,dial:i.flare&&i.dial?{key:i.dial.key,tick:i.dial.tick}:undefined})){
           screen?.sent?.(seq);last=raw;sent=t;i.roll=0;i.flare=false;
         }
       },

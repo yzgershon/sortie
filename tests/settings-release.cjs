@@ -96,7 +96,7 @@ const released=(file,data)=>path.relative(root,file).replace(/\\/g,'/')==='js/ap
  await b.click('#sheet [data-act="0"]');
  await b.route('whatsnew','[data-starttour]');await b.click('[data-starttour]');
  await b.until("!!document.querySelector('.tour')&&!document.querySelector('.tour').classList.contains('is-moving')",8000);
- ok('the manual tour starts on the flight card with the app inert beneath it',await b.ev("[document.querySelector('.tour__title').textContent,document.querySelector('#app').inert,document.querySelector('#sheet').open,Store.settings().releaseSeen]"),[await b.ev('T.tourSteps[0][1]'),true,false,'v44']);
+ ok('the manual tour starts on the flight card with the app inert beneath it',await b.ev("[document.querySelector('.tour__title').textContent,document.querySelector('#app').inert,document.querySelector('#sheet').open,Store.settings().releaseSeen]"),[await b.ev('T.tourSteps[0][1]'),true,false,'v45']);
  // Home can replace the card while the first spotlight animation is playing.
  // Measure this frame's target only when both the new card and light have settled.
  const spotSettled=`(()=>{

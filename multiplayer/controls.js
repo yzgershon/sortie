@@ -11,7 +11,7 @@
   function help(seat){
     return [[seat?'↑ ↓ ← →':'W A S D','כיוון המטוס'],[seat?'Enter':'F','תותח. החזיקו לירי רצוף'],
       [seat?'Space':'G','החזיקו לנעילה ושחררו כשהטבעת ירוקה'],[seat?',':'R','פיזור נורים'],[seat?'.':'T','גלגול'],
-      [seat?'] / [':'E / Q','מבער ובלם'],[seat?'/':'V','החלפת מבט']];
+      [seat?'] / [':'E / Q','מבער ובלם'],[seat?'/':'V','החלפת מבט']].map(([key,text])=>[key,g.WingLanguage?.t(text)||text]);
   }
   function view(state,seat){
     const other=1-seat;

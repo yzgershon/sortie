@@ -600,7 +600,7 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
 .ak .ak-no-pilots h3 { font-size:18px; }
 @container shahak (min-width:565px) {
   .ak .ak-social-card:has(.ak-roster,.ak-match-card) { width:min(100%,690px); }
-  .ak .ak-duels,.ak .ak-pilots:has(>:nth-child(2)) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ak .ak-duels:has(>:nth-child(2)),.ak .ak-pilots:has(>:nth-child(2)) { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .ak .ak-rival { flex-wrap:nowrap; }
   .ak .ak-rival .friends__series { margin-inline-start:auto; width:auto; border-block:none; gap:7px; }
   .ak .ak-rival .friends__series strong { display:none; }
@@ -1108,8 +1108,10 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
 @container shahak (max-width:655px){
  .ak.ak-wide .ak-prep {padding:3px 7px;font-size:13px}
  .ak.ak-wide .ak-home-deck .ak-tail .ak-nameplate span {min-width:56px}
- .ak .ak-dual-row .ak-sortie {grid-template-columns:minmax(0,1fr);padding-inline:7px}
- .ak .ak-dual-row .ak-sortie>svg:first-child {display:none}
+ .ak.ak-wide .ak-dual-row .ak-sortie {grid-template-columns:minmax(0,1fr);padding-inline:7px}
+ .ak.ak-wide .ak-dual-row .ak-sortie>svg:first-child {display:none}
+ .ak:not(.ak-wide) .ak-dual-row .ak-sortie {padding-inline:6px;gap:5px}
+ .ak:not(.ak-wide) .ak-dual-row .ak-sortie>svg:first-child {width:clamp(17px,5.5cqw,22px)}
 }
 @container shahak (max-height:430px) {
  .ak .ak-bay-spec {padding:6px 8px;bottom:calc(var(--base) + 50px);width:min(46cqw,328px)}
@@ -1218,6 +1220,9 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
 .ak .ak-chart-key {display:flex;flex-direction:column;justify-content:safe center;direction:rtl;gap:clamp(8px,3cqh,32px)}
 .ak .ak-chart-key .ak-button {width:100%;flex-shrink:0}
 .ak .ak-chart-key h3 {margin:0 0 7px}
+.ak .ak-chart-key>div {flex-shrink:0}
+.ak .ak-map-full .ak-chart-key>.ak-launch {position:sticky;bottom:0;z-index:1}
+.ak .ak-map-full:has(.ak-chart-key>p) .ak-chart-key {gap:clamp(6px,1.6cqh,16px)}
 .ak .ak-chart-key p {margin-top:5px}
 .ak .ak-legend {display:flex;flex-wrap:wrap;gap:7px 18px;color:#ddd;font-size:clamp(12px,1.25cqw,17px)}
 .ak .ak-legend span {display:flex;gap:6px;align-items:center}
@@ -1406,3 +1411,295 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
 /* Gates use the right thumb for throttle while steering remains under the left. */
 .ak.ak-circuit:not(.ak-short.ak-wide) [data-hold=boost] {right:calc(23px + var(--ak-safe-r));bottom:calc(55px + var(--ak-safe-b));width:60px;height:60px}
 .ak.ak-circuit:not(.ak-short.ak-wide) [data-hold=brake] {left:auto;right:calc(29px + var(--ak-safe-r));bottom:calc(134px + var(--ak-safe-b))}
+
+/* GPT Image artwork, packed by purpose. The SVG viewport keeps the
+   original intrinsic aspect ratio and all existing button hit areas. */
+.ak .ak-glyph {background-size:400% 400%;background-repeat:no-repeat;aspect-ratio:1;flex:none;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 1px #0005)}
+.ak :is(.ak-g-flare,.ak-g-lock,.ak-g-fire,.ak-g-boost,.ak-g-brake,.ak-g-view,.ak-g-map,.ak-g-flag,.ak-g-award,.ak-g-group,.ak-g-combat,.ak-g-hangar,.ak-g-campaign,.ak-g-circuit,.ak-g-radio,.ak-g-tune) {background-image:url("actions.webp")}
+.ak :is(.ak-g-play,.ak-g-pause,.ak-g-exit,.ak-g-back,.ak-g-sound,.ak-g-mute,.ak-g-sun,.ak-g-dusk,.ak-g-again,.ak-g-replay,.ak-g-copy,.ak-g-send,.ak-g-padlock,.ak-g-check,.ak-g-book,.ak-g-help) {background-image:url("navigation.webp")}
+.ak :is(.ak-g-expand,.ak-g-collapse,.ak-g-rotate,.ak-g-portrait,.ak-g-jet,.ak-g-pilots,.ak-g-split,.ak-g-more,.ak-g-shield,.ak-g-crate,.ak-g-repair,.ak-g-support,.ak-g-roll,.ak-g-fuel,.ak-g-stick,.ak-g-language) {background-image:url("systems.webp")}
+.ak :is(.ak-g-flare,.ak-g-play,.ak-g-expand) {background-position:0.0000% 0.0000%}
+.ak :is(.ak-g-lock,.ak-g-pause,.ak-g-collapse) {background-position:33.3333% 0.0000%}
+.ak :is(.ak-g-fire,.ak-g-exit,.ak-g-rotate) {background-position:66.6667% 0.0000%}
+.ak :is(.ak-g-boost,.ak-g-back,.ak-g-portrait) {background-position:100.0000% 0.0000%}
+.ak :is(.ak-g-brake,.ak-g-sound,.ak-g-jet) {background-position:0.0000% 33.3333%}
+.ak :is(.ak-g-view,.ak-g-mute,.ak-g-pilots) {background-position:33.3333% 33.3333%}
+.ak :is(.ak-g-map,.ak-g-sun,.ak-g-split) {background-position:66.6667% 33.3333%}
+.ak :is(.ak-g-flag,.ak-g-dusk,.ak-g-more) {background-position:100.0000% 33.3333%}
+.ak :is(.ak-g-award,.ak-g-again,.ak-g-shield) {background-position:0.0000% 66.6667%}
+.ak :is(.ak-g-group,.ak-g-replay,.ak-g-crate) {background-position:33.3333% 66.6667%}
+.ak :is(.ak-g-combat,.ak-g-copy,.ak-g-repair) {background-position:66.6667% 66.6667%}
+.ak :is(.ak-g-hangar,.ak-g-send,.ak-g-support) {background-position:100.0000% 66.6667%}
+.ak :is(.ak-g-campaign,.ak-g-padlock,.ak-g-roll) {background-position:0.0000% 100.0000%}
+.ak :is(.ak-g-circuit,.ak-g-check,.ak-g-fuel) {background-position:33.3333% 100.0000%}
+.ak :is(.ak-g-radio,.ak-g-book,.ak-g-stick) {background-position:66.6667% 100.0000%}
+.ak :is(.ak-g-tune,.ak-g-help,.ak-g-language) {background-position:100.0000% 100.0000%}
+.ak .ak-mobile [data-hold] .ak-glyph {width:75%;height:75%;pointer-events:none}
+.ak .ak-mobile [data-hold=flare] .ak-glyph {width:86%;height:86%}
+.ak .ak-mobile [data-hold=fire] .ak-glyph {width:66%;height:66%}
+.ak .ak-mobile [data-hold=flare].perfect {background:#0a543c;border-color:#91ffd1;box-shadow:0 0 12px #80ffc857}
+.ak .ak-sortie.main svg:first-child {transform:rotate(-28deg);filter:drop-shadow(0 2px 2px #5f310988)}
+.ak .ak-ops .ak-bookmark {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;flex:0 1 375px;margin:auto;align-items:center;text-align:center;direction:rtl}
+.ak .ak-bookmark bdi {display:inline-block;direction:ltr;color:#ffcf83;font-size:.88em;margin-inline:5px}
+.ak .ak-bookmark button {display:flex;align-items:center;justify-content:center;padding:0}
+.ak .ak-bookmark svg {height:19px!important;width:19px!important}
+.ak [data-ak=arcNext] svg {transform:rotate(180deg)}
+.ak .ak-ops.ak-campaign header h2 {margin-left:0}
+.ak .ak-ops.ak-campaign header {gap:clamp(4px,1.6cqw,18px)}
+.ak .ak-bookmark strong {font-size:clamp(13px,1.55cqw,20px)}
+.ak .ak-ops .ak-bookmark {max-width:38ch}
+.ak .ak-ops .ak-bookmark strong {padding-inline:3px}
+.ak .ak-match-rules>div+div:has([data-ak=teamMode3]) {grid-template-columns:repeat(4,minmax(0,1fr))}
+.ak .ak-match-rules:has([data-ak=teamMode3]) {grid-template-columns:1fr 1.9fr}
+.ak .ak-flag-size {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;direction:ltr}
+.ak .ak-ops .ak-flag-size button {font-size:clamp(14px,2cqw,20px);font-weight:700}
+.ak .ak-wing.ak-flags .ak-formation-view>div {background:linear-gradient(transparent,#06111fe6);padding-top:28px;overflow:auto}
+.ak:not(.ak-wide) .ak-ops.ak-wing section {grid-area:auto}
+.ak:not(.ak-wide) .ak-match-rules:has([data-ak=teamMode3]) {grid-template-columns:1fr}
+@container(max-width:600px){
+ .ak .ak-ops.ak-campaign header h2 {display:none}
+ .ak .ak-ops .ak-bookmark {font-size:12px;margin-left:auto;margin-right:0;max-width:260px}
+}
+@container(max-height:445px){
+ .ak .ak-ops.ak-campaign article h3 {font-size:22px}
+ .ak .ak-ops .ak-mission-copy {padding:12px;gap:5px;background:linear-gradient(#06111f1a,#06111fea);overflow:auto}
+ .ak .ak-ops.ak-wing.ak-flags section {gap:5px;align-content:safe center}
+ .ak .ak-ops.ak-wing.ak-flags section h3 {font-size:14px}
+ .ak .ak-ops.ak-wing.ak-flags section .ak-order button {min-height:44px}
+ .ak .ak-ops .ak-flag-size {gap:2px}
+ .ak .ak-room .ak-match-rules button {font-size:12px}
+}
+
+.ak .ak-layer .ak-dial-hit {position:absolute;top:calc(53px + var(--ak-safe-t));left:50%;transform:translateX(-50%);width:221px;height:80px;background:transparent;padding:0;cursor:pointer;pointer-events:auto;touch-action:none;border:none;box-shadow:none;z-index:5}
+.ak .ak-layer .ak-dial-hit[hidden] {display:none}
+.ak .ak-layer .ak-dial-hit:focus-visible {outline:2px solid #9affcd}
+.ak .ak-layer .ak-dial-hit:is(:hover,:active) {background:#fff0;box-shadow:none}
+.ak .ak-mini {width:clamp(78px,15.4cqh,145px);border:1px solid #dcf6ff82;border-radius:10px}
+.ak.ak-wide .ak-mini {width:clamp(75px,16cqh,143px)}
+.ak .ak-mini .ak-g-expand {width:15px;height:15px}
+.ak[data-side=blue] .ak-leaders .is-wing,.ak[data-side=red] .ak-leaders .is-rival {border-left-color:#66b7ff;color:#98d0ff}
+.ak[data-side=red] .ak-leaders .is-wing,.ak[data-side=blue] .ak-leaders .is-rival {border-left-color:#ff645e;color:#ffaaa6}
+.ak[data-side=red] .ak-leaders .is-you {background:#a13434cc;border-color:#ff6960;color:#fff}
+.ak[data-side=blue] .ak-leaders .is-you {background:#104dade3;border-color:#72c1ff;color:#fff}
+.ak[data-side=red] .ak-legend .hostile,.ak[data-side=blue] .ak-legend .friendly {color:#75bfff}
+.ak[data-side=blue] .ak-legend .hostile,.ak[data-side=red] .ak-legend .friendly {color:#ff806f}
+@container shahak (max-height:474px){
+ .ak .ak-layer .ak-dial-hit {top:calc(44px + var(--ak-safe-t));width:183px;height:66px}
+ .ak.ak-wide .ak-mini {width:clamp(64px,20cqh,88px)}
+}
+@container shahak (max-width:615px){
+ .ak.ak-wide .ak-mini {width:60px}
+}
+@container shahak (max-height:335px){
+ .ak[data-side=red] .ak-leaders li,.ak[data-side=blue] .ak-leaders li {min-height:13px}
+}
+
+/* One in-game settings hub. Left and right flight controls retain
+   their physical placement when the menu reads left to right. */
+.ak .ak-deck .ak-actions .ak-settings-button {display:inline-flex;align-items:center;justify-content:center;gap:9px;width:auto;min-width:46px;height:46px;padding-inline:11px;line-height:1;font-size:15px;font-weight:650;background:#0e1e2de6;border:1px solid #c6e2ed4d}
+.ak .ak-deck .ak-actions .ak-settings-button .ak-glyph {width:27px;height:27px}
+.ak .ak-actions .ak-glyph,.ak .ak-flight-nav .ak-icon .ak-glyph {width:26px;height:26px}
+.ak .ak-veil {z-index:12;position:absolute;inset:0;display:grid;place-items:center;pointer-events:auto;touch-action:pan-y;overflow:auto;
+ --p:clamp(12px,2.2cqw,26px);--hair:#adcce129;--gold:#ffce80;
+ color:#f4f8fc;direction:inherit;background:linear-gradient(115deg,#040c15da,#06111d99);backdrop-filter:blur(7px);
+ padding:calc(var(--ak-safe-t) + 10px) calc(var(--ak-safe-r) + 10px) calc(var(--ak-safe-b) + 10px) calc(var(--ak-safe-l) + 10px)}
+.ak .ak-veil :is(button,input){touch-action:manipulation;cursor:pointer;pointer-events:auto}
+.ak .ak-veil button{color:inherit;border:none;font-family:var(--ak-ui);min-height:45px;padding:0 12px;background:#213646;box-shadow:none;border-radius:5px;transition:background-color .15s ease}
+.ak .ak-veil :is(button,input):disabled{opacity:.46;cursor:default}
+.ak .ak-veil button:focus-visible,.ak .ak-veil input:focus-visible {outline:2px solid #93ebff;outline-offset:-3px}
+.ak .ak-veil :is(h2,h3,p,small){margin:0;color:inherit;line-height:1.3;text-align:start}
+.ak .ak-veil .ak-glyph {width:27px;height:27px}
+.ak .ak-veil .ak-crest {width:74px;flex:none;color:#f5fafd}
+.ak :is(.ak-config,.ak-stop){width:min(850px,100%);height:min(515px,100%);max-height:100%;min-height:0;min-width:0;display:grid;position:relative;overflow:hidden;
+ grid-template-columns:minmax(160px,.78fr) minmax(0,1.85fr);grid-template-rows:auto minmax(0,1fr);
+ border:1px solid #9dc5e03b;border-radius:11px;background:#0c1c2bf7;box-shadow:0 20px 70px #0006;direction:inherit;
+ line-height:1.35;text-align:start;font:500 clamp(14px,1.85cqw,18px)/1.32 var(--ak-ui)}
+.ak .ak-veil header{display:flex;grid-column:1/-1;gap:13px;align-items:center;margin:0;padding:clamp(7px,1.55cqh,18px) var(--p);border-bottom:1px solid var(--hair);background:#102434}
+.ak .ak-config header .ak-icon {display:grid;place-items:center;width:46px;padding:0}
+.ak .ak-veil header h2 {font-size:clamp(20px,3.45cqh,32px);letter-spacing:-.03em;line-height:1;font-weight:760}
+.ak .ak-config header .ak-crest {margin-inline-start:auto}
+.ak .ak-veil :is(.ak-config-body,nav,.ak-pause-actions,aside){scrollbar-width:thin;touch-action:pan-y;overscroll-behavior:contain;overflow-y:auto;min-width:0;min-height:0}
+.ak .ak-config nav {display:flex;flex-direction:column;align-self:stretch;padding:clamp(7px,2cqh,18px) 10px;gap:5px;background:#081723;border-inline-end:1px solid var(--hair)}
+.ak .ak-config nav button,.ak .ak-action-row,.ak .ak-config .ak-switch {display:flex;align-items:center;gap:clamp(8px,1.4cqw,16px);text-align:start;font-size:inherit;font-weight:630}
+.ak .ak-config nav button {background:transparent;color:#bed0de;min-height:clamp(46px,8.2cqh,66px);padding-inline:10px;border-inline-start:3px solid transparent}
+.ak .ak-config nav button[aria-pressed=true] {background:#283c4b;color:#fff;border-inline-start-color:var(--gold)}
+.ak .ak-config-body {padding:var(--p);align-content:start}
+.ak .ak-config :is(.ak-switch,.ak-slider) {width:100%;min-height:clamp(57px,10cqh,81px);padding:8px 3px;align-items:center;border-bottom:1px solid var(--hair);border-radius:0;background:transparent}
+.ak .ak-switch i{position:relative;flex:none;display:block;box-sizing:border-box;margin-inline-start:auto;width:44px;height:24px;border-radius:15px;background:#405464;border:1px solid #b7cfe544;direction:ltr}
+.ak .ak-switch i:after {display:block;position:absolute;content:"";top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#f7f9fb;transition:transform .14s}
+.ak .ak-switch[aria-checked=true] i {background:var(--gold);border-color:var(--gold)}
+.ak .ak-switch[aria-checked=true] i:after {transform:translateX(20px);background:#172434}
+.ak .ak-config small,.ak .ak-stop small {display:block;font:430 clamp(12px,1.42cqw,15px)/1.35 var(--ak-ui);color:#b5c8d6;margin-top:3px;white-space:normal}
+.ak .ak-config .ak-slider {display:grid;grid-template-columns:minmax(86px,.89fr) minmax(72px,1.2fr) 50px;gap:14px;min-height:55px}
+.ak .ak-slider input {display:block;margin:0;padding:0;min-width:0;width:100%;height:44px;accent-color:#ffcb78;direction:ltr;touch-action:none}
+.ak .ak-slider output {text-align:end;color:var(--gold);font-variant-numeric:tabular-nums}
+.ak .ak-select-name {margin-bottom:9px;color:#ecf4fb;font-weight:640}
+.ak .ak-segment {display:flex;padding:4px;background:#06131f;border-radius:7px;gap:4px}
+.ak .ak-segment button {flex:1;min-width:0;font-size:inherit;background:transparent;color:#beccdb}
+.ak .ak-segment button[aria-pressed=true] {color:#162334;background:var(--gold);font-weight:730}
+.ak .ak-config p {margin:10px 0 15px;font-size:.91em;color:#bed0db;line-height:1.48}
+.ak .ak-config .ak-ongoing {color:#ffd295;border-inline-start:2px solid currentColor;padding-inline-start:8px;margin-block-end:6px;font-size:13px}
+.ak .ak-config-actions,.ak .ak-stop footer {display:flex;gap:8px;flex-wrap:wrap;margin-block-start:var(--p)}
+.ak .ak-veil .ak-button {display:inline-flex;justify-content:center;align-items:center;gap:8px;padding:5px 12px;font-size:.9em;font-weight:590;min-width:0;min-height:46px;flex:1}
+.ak .ak-config-actions .ak-glyph,.ak .ak-stop footer .ak-glyph {width:22px;height:22px}
+.ak .ak-config-actions .ak-button[hidden] {display:none}
+.ak .ak-stop {height:min(490px,100%);grid-template-columns:minmax(165px,1fr) minmax(265px,1.5fr);grid-template-rows:auto minmax(0,1fr) auto}
+.ak .ak-stop header .ak-crest {order:2;margin-inline-start:auto}
+.ak .ak-stop aside {padding:var(--p);background:linear-gradient(125deg,#183246,#0b1724);border-inline-end:1px solid var(--hair)}
+.ak .ak-stop aside small {color:#93e3f6;letter-spacing:.075em;font-weight:690;text-align:inherit}
+.ak .ak-stop aside h3 {font-size:clamp(20px,3cqw,31px);margin-block:5px 10px;line-height:1.13}
+.ak .ak-stop aside p {color:#c3d4de;font-size:.94em;margin-block:10px}
+.ak .ak-stop aside strong {display:block;color:var(--gold);border-top:1px solid var(--hair);margin-block-start:14px;padding-block:12px;font-size:.96em}
+.ak .ak-stop .ak-pause-actions {display:grid;align-content:center;align-content:safe center;gap:6px;padding:calc(var(--p)*.7) var(--p)}
+.ak .ak-stop .ak-action-row {background:transparent;border:1px solid var(--hair);padding:8px 15px;white-space:normal;line-height:1.15;min-height:52px}
+.ak .ak-stop .ak-action-row.primary {color:#092235;background:linear-gradient(120deg,#ffb457,#ffe1a1);border-color:#ffce80}
+.ak .ak-stop .ak-action-row.primary small {color:#4f3820}
+.ak .ak-stop .ak-action-row .ak-glyph {width:31px;height:31px}
+.ak .ak-stop footer {margin:0;grid-column:1/-1;padding:10px var(--p);border-top:1px solid var(--hair)}
+.ak .ak-stop footer .ak-link {background:transparent;color:#edcaba}
+.ak.ak-wide.ak-cockpit[data-phase=flight] .ak-guide {bottom:calc(36cqh + var(--ak-safe-b));background:#0d2034b8;border:0}
+@media(hover:hover){
+ .ak .ak-veil button:not(:disabled,[aria-pressed=true],.primary):hover {background-color:#2b4256}
+ .ak .ak-veil .ak-action-row.primary:hover {filter:brightness(1.08)}
+}
+@container shahak (max-height:525px){
+ .ak .ak-veil {padding:calc(var(--ak-safe-t) + 5px) calc(var(--ak-safe-r) + 6px) calc(var(--ak-safe-b) + 5px) calc(var(--ak-safe-l) + 6px);--p:13px}
+ .ak .ak-veil header {padding:4px 12px;min-height:42px}
+ .ak .ak-config nav {padding:5px 6px;gap:1px}
+ .ak .ak-config .ak-slider {padding-block:0;min-height:44px}
+ .ak .ak-config .ak-switch {padding-block:6px;min-height:49px}
+ .ak .ak-config .ak-config-body {padding:7px var(--p)}
+ .ak .ak-config .ak-select-name {margin-bottom:5px}
+ .ak .ak-config p {margin:6px 0}
+ .ak .ak-config small,.ak .ak-stop small {font-size:12px;line-height:1.17;margin-top:2px}
+ .ak .ak-config-actions {margin-top:9px}
+ .ak .ak-stop .ak-pause-actions {padding:5px 9px;gap:3px}
+ .ak .ak-stop .ak-action-row {min-height:46px;padding:5px 10px}
+ .ak .ak-stop footer {padding:4px 9px}
+ .ak .ak-actions .ak-settings-button span {display:none}
+}
+@container shahak (max-width:560px){
+ .ak .ak-config,.ak .ak-stop {height:min(625px,100%);grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr)}
+ .ak .ak-stop {grid-template-rows:auto auto minmax(0,1fr) auto}
+ .ak .ak-config nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px}
+ .ak .ak-config nav button {flex-direction:column;gap:3px;justify-content:center;padding:5px 0;text-align:center;line-height:1.1;font-size:12px;border-inline:0;border-bottom:2px solid transparent}
+ .ak .ak-config nav button[aria-pressed=true] {border-bottom-color:var(--gold)}
+ .ak .ak-stop aside {display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center}
+ .ak .ak-stop aside :is(h3,p,strong) {margin:0;padding:0;border:0}
+ .ak .ak-stop aside small {display:none}
+ .ak .ak-stop aside p {grid-row:2;grid-column:1/-1}
+ .ak .ak-stop footer .ak-glyph {display:none}
+ .ak .ak-veil .ak-button {padding:4px 6px}
+ .ak .ak-deck .ak-actions .ak-settings-button {padding:0;width:44px;min-width:44px}
+ .ak .ak-actions .ak-settings-button span {display:none}
+}
+
+/* Text flows with the game language. The stick and weapon controls keep
+   their physical positions in either locale. */
+.ak[lang=en] :is(.ak-briefing,.ak-pair,.ak-tail em,.ak-bay-spec,.ak-ops,.ak-ops header h2,.ak-ops .ak-formation-view,.ak-allocate>div>div,.ak-chart-key,.ak-replay-strip .ak-button,.ak-replay-name,.ak-match-rules>div+div,.ak-room header .ak-room-time) { direction:ltr }
+.ak[lang=en] :is(.ak-sortie,.ak-opponent,.ak-bay .ak-briefing,.ak-ranks li em,.ak-panel-heading,.ak-code,.ak-prep,.ak-ops,.ak-invite-link,.ak-action-row,.ak-help,.ak-tips) { text-align:start }
+.ak[lang=en] .ak-code input::placeholder { text-align:left }
+.ak[lang=en] .ak-wordmark h1 { position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden }
+.ak[lang=en] .ak-sortie:not(.main){background:linear-gradient(90deg,#25333ed6,#28394963)}
+.ak[lang=en] .ak-sortie{border-left:3px solid #a2bcce7a;border-right:0}
+.ak[lang=en] .ak-sortie.main{border-left-color:#ffe7b4;clip-path:polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%)}
+.ak[lang=en] .ak-sortie[data-ak=campaign] {border-left-color:#f9c779}
+.ak[lang=en] .ak-ops header h2 {margin-right:auto;margin-left:0}
+.ak[lang=en] .ak-dual-row .ak-sortie small {white-space:normal}
+.ak[lang=en] .ak-dual-row .ak-sortie span {line-height:1.05}
+.ak[lang=en] .ak-dual-row [data-ak=flag] span {font-size:clamp(14px,1.34cqw,22px)}
+.ak[lang=en] .ak-g-back {transform:scaleX(-1)}
+.ak[lang=en] .ak-tail [data-ak=next] svg,.ak[lang=en] .ak-sortie svg:last-child {transform:none}
+.ak[lang=en] [data-ak=arcPrev] .ak-g-back {transform:none}
+.ak[lang=en] [data-ak=arcNext] .ak-g-back {transform:scaleX(-1)}
+@container shahak (max-width:357px){
+ .ak:not(.ak-wide) .ak-dual-row [data-ak=flag] span {font-size:13px}
+ .ak:not(.ak-wide) .ak-dual-row .ak-sortie small {font-size:10.5px}
+ .ak:not(.ak-wide) .ak-dual-row .ak-sortie {gap:4px}
+}
+@container shahak (max-width:510px){
+ .ak[lang=en].ak-wide .ak-tail .ak-nameplate::after{content:"Hangar"}
+ .ak[lang=en] .ak-config header h2 {font-size:clamp(18px,5.4cqw,24px)}
+ .ak[lang=en] .ak-config header .ak-crest {width:48px}
+}
+@container shahak (max-width:588px){
+ .ak[lang=en].ak-wide .ak-dual-row [data-ak=dogfight] small::after {content:"vs AI"}
+ .ak[lang=en].ak-wide .ak-dual-row [data-ak=flag] span {font-size:clamp(12px,2.16cqw,13px)}
+}
+
+.ak[lang=en] :is(.ak-duel-details,.ak-pilot)>svg:last-child:not(.wing-patch) {transform:scaleX(-1)}
+.ak .ak-social [data-arena-back] .ak-glyph,.ak .ak-social .friends__close .ak-glyph {width:22px;height:22px}
+
+/* Shared flight manual and pre-flight screens. */
+.ak .ak-veil .ak-config.ak-guidebook {grid-template: auto minmax(0,1fr) / 1fr}
+.ak .ak-guidebook .ak-tips {display:block;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;margin:0;padding:0 var(--p) var(--p)}
+.ak .ak-guidebook .ak-tips p {grid-template-columns:minmax(100px,23%) 1fr;gap:15px;align-items:start;text-align:start;font-size:clamp(14px,1.65cqw,18px);line-height:1.44;padding:13px 0;color:#e3ebf3}
+.ak .ak-guidebook .ak-tips bdi {color:#ffce81}
+.ak .ak-stop .ak-action-row {justify-content:flex-start;gap:clamp(10px,2cqw,21px);padding-inline:clamp(13px,2cqw,25px)}
+.ak .ak-stop .ak-action-row .ak-glyph {height:27px;width:27px}
+.ak[lang=en] .ak-bay-caption [data-ak=next] svg {transform:none}
+.ak[lang=en] .ak-ops .ak-bookmark {direction:ltr}
+.ak[lang=en] .ak-ops .ak-bookmark [data-ak=arcPrev] svg {transform:scaleX(-1)}
+.ak[lang=en] .ak-ops .ak-bookmark [data-ak=arcNext] svg {transform:none}
+.ak[lang=en] .ak-map-full,.ak[lang=en] .ak-chart-key {text-align:start}
+.ak[lang=en] .ak-ops header h2 {order:0}
+.ak[lang=en] .ak-ops header button.ak-icon {order:-1}
+.ak[lang=en] .ak-crew h3 bdi {margin-right:0;margin-left:auto}
+.ak .ak-ops .ak-room-main {padding-inline:3px;scrollbar-color:#8babc35c transparent}
+.ak .ak-wing.ak-flags .ak-formation-view {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(155px,1fr);gap:0;background:#0d1f2d}
+.ak .ak-wing.ak-flags .ak-formation-view::before {display:none}
+.ak .ak-wing.ak-flags .ak-formation-view canvas {position:static;object-fit:contain;height:auto;max-height:100%;width:100%;opacity:1}
+.ak .ak-wing.ak-flags .ak-formation-view>div {position:static;align-self:stretch;justify-content:safe center;padding:clamp(10px,1.7cqw,27px);background:none}
+.ak .ak-wing.ak-flags .ak-formation-view h3 {font-size:clamp(19px,2.45cqw,33px);line-height:1.13}
+.ak .ak-wing.ak-flags .ak-formation-view p {line-height:1.4}
+.ak .ak-wing.ak-flags footer .ak-button {max-width:none}
+.ak .ak-ops .ak-crew h3 {padding-inline:4px}
+.ak .ak-ops .ak-crew li {min-width:0}
+.ak .ak-ops .ak-crew li bdi {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+@container shahak (max-height:410px){
+ .ak .ak-room:has([data-ak=teamSize4][aria-pressed=true]) .ak-crew li {height:clamp(19px,7.1cqh,28px)}
+ .ak .ak-room:has([data-ak=teamSize4][aria-pressed=true]) .ak-room-main {gap:4px}
+}
+@container shahak (max-height:346px){
+ .ak .ak-room:has([data-ak=teamSize4][aria-pressed=true]) .ak-room-note b {display:none}
+ .ak .ak-room:has([data-ak=teamSize4][aria-pressed=true]) .ak-crew li {height:19px}
+ .ak .ak-room:has([data-ak=teamSize4][aria-pressed=true]) .ak-crew li bdi {font-size:13px}
+ .ak .ak-room:has([data-ak=teamSize4][aria-pressed=true]) .ak-room-main {gap:3px}
+ .ak .ak-wing.ak-flags .ak-formation-view p {font-size:12px;line-height:1.25}
+}
+@container shahak (max-width:510px){
+ .ak .ak-guidebook .ak-tips p {grid-template-columns:1fr;gap:4px}
+}
+
+/* Portrait mission selection gives chapter navigation its own row. */
+.ak .ak-ops header>bdi,.ak .ak-ops header>.ak-medals {white-space:nowrap;flex-shrink:0}
+.ak .ak-ops header>.ak-icon {flex-shrink:0}
+.ak:not(.ak-wide) .ak-ops:not(.ak-room) header {gap:clamp(6px,2.8cqw,14px)}
+.ak:not(.ak-wide) .ak-ops:not(.ak-room) header h2 {font-size:clamp(18px,6cqw,28px)}
+.ak:not(.ak-wide) .ak-ops header>.ak-medals,.ak:not(.ak-wide) .ak-ops:not(.ak-room) header>bdi {font-size:clamp(15px,4.8cqw,21px);gap:5px}
+.ak:not(.ak-wide) .ak-ops.ak-campaign header {display:grid;grid-template-columns:44px 1fr auto;gap:10px}
+.ak:not(.ak-wide) .ak-ops.ak-campaign header h2 {display:block;order:0;margin:0;text-align:start}
+.ak:not(.ak-wide) .ak-ops.ak-campaign header .ak-bookmark {grid-column:1/-1;margin:0;max-width:none;width:100%}
+.ak:not(.ak-wide) .ak-ops.ak-campaign .ak-bookmark strong {font-size:clamp(14px,4.6cqw,20px)}
+.ak:not(.ak-wide) .ak-ops.ak-campaign .ak-bookmark bdi {margin-inline:6px}
+.ak:not(.ak-wide) .ak-ops:not(.ak-room) footer .ak-button {min-height:48px;height:auto;padding:9px 6px;font-size:clamp(14px,4.1cqw,18px);gap:6px}
+.ak:not(.ak-wide) .ak-ops.ak-campaign footer svg {width:20px;height:20px}
+.ak:not(.ak-wide) .ak-ops.ak-campaign .ak-mission-copy {overflow:auto;overscroll-behavior:contain;padding:16px}
+.ak:not(.ak-wide) .ak-ops.ak-campaign article h3 {font-size:clamp(22px,7.3cqw,31px)}
+@container shahak (max-width:390px) {
+ .ak:not(.ak-wide) .ak-ops.ak-wing.ak-flags .ak-formation-view {grid-template-columns:42% minmax(0,1fr)}
+ .ak:not(.ak-wide) .ak-ops.ak-wing.ak-flags .ak-formation-view>div {padding:9px}
+ .ak:not(.ak-wide) .ak-ops.ak-wing.ak-flags .ak-formation-view p {font-size:13px;line-height:1.3}
+ .ak:not(.ak-wide) .ak-ops.ak-wing.ak-flags footer .ak-button {font-size:13px;white-space:normal}
+}
+.ak:not(.ak-wide) .ak-ops:not(.ak-room) {grid-template-rows:repeat(4,max-content);overscroll-behavior:contain}
+.ak:not(.ak-wide) .ak-ops.ak-setup {row-gap:23px}
+.ak:not(.ak-wide) .ak-ops.ak-setup .ak-payload {gap:12px}
+.ak[lang=he]:not(.ak-wide) .ak-ops:not(.ak-room) header {direction:rtl}
+.ak[lang=he]:not(.ak-wide) .ak-ops:not(.ak-room) header h2 {order:0;margin-right:0;margin-left:auto}
+.ak:not(.ak-wide) .ak-ops header .ak-medals svg {flex-shrink:0}
+@container shahak (max-height:620px) {
+ .ak:not(.ak-wide) .ak-ops.ak-wing.ak-flags .ak-formation-view {height:182px}
+ .ak:not(.ak-wide) .ak-ops.ak-wing.ak-flags section {gap:6px}
+ .ak:not(.ak-wide) .ak-ops.ak-wing.ak-flags .ak-order button {min-height:44px}
+}

@@ -17,7 +17,7 @@ function pilot(s,boost){
   return {x:clamp(yaw*2.8,-1,1),y:clamp(climb*4,-1,1),brake:Math.abs(yaw)>.58,
     boost:r>1400||boost&&Math.abs(yaw)<.18&&Math.abs(climb)<.22,
     fire:Math.abs(yaw)<.072&&r<1210&&Math.abs(climb)<.067&&u.gunHeat<.82,
-    lock:u.lock<1&&r>550,flare:s.warning&&s.warning.dist<430,reward:u.support&&u.health<60?1:0};
+    lock:u.lock<1&&r>550,flare:!!s.warning?.dial?.ok,reward:u.support&&u.health<60?1:0};
 }
 const finish=(s,fn)=>{
   while(!s.ended){

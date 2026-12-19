@@ -6,9 +6,9 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v44.1';   // keep in step with VERSION in sw.js
+  var BUILD = 'v45';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
-  var ANNOUNCEMENT = 'v44';
+  var ANNOUNCEMENT = 'v45';
 
   var appEl, viewEl, topbarEl, tabbarEl, toasterEl, sheetEl, lockEl;
   var route = { name: 'home', param: null };

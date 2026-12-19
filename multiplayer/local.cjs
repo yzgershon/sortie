@@ -2,6 +2,23 @@
 // One shared keyboard. Both displays have independent viewports
 // and controls. Run the real Room engine once in the parent event loop.
 const {Room}=require('./room.cjs');
+// This document contains the fixed, offline two-seat controls only.
+const lang=window.WingLanguage;
+try{lang.use(JSON.parse(localStorage.getItem('sortie:shahak:v1')||'{}').language);}catch{}
+if(lang.english){
+  document.documentElement.lang='en';document.documentElement.dir='ltr';
+  document.title='Shahak · Shared keyboard';
+  for(const pane of document.querySelectorAll('.mast,nav,article,dialog')){
+    const walk=document.createTreeWalker(pane,NodeFilter.SHOW_TEXT);
+    while(walk.nextNode()){
+      const text=walk.currentNode,tag=text.nodeValue.trim();
+      if(tag)text.nodeValue=text.nodeValue.replace(tag,lang.t(tag));
+    }
+  }
+  for(const el of document.querySelectorAll('button,iframe')){
+    for(const attr of ['title','aria-label'])if(el.hasAttribute(attr))el.setAttribute(attr,lang.t(el.getAttribute(attr)));
+  }
+}
 const seats=[0,1],names=Array.from(document.querySelectorAll('article strong'),el=>el.textContent.trim()),hosts=[];
 function dispatch(i,code,down){
   const host=hosts[i];
@@ -19,7 +36,7 @@ function start(frames,update,key){
       if(!scene[id])scene[id]=DuelScreen.create(id,names[1-id]);
       scene[id].push(m);
     }
-  });
+  },{timedFlares:true});
   function choose(){
     room.begin(now());room.until=0;
     room.publish(now());
@@ -34,7 +51,7 @@ function start(frames,update,key){
       ready:(plane,outfit)=>command('ready',{plane:plane>2?(plane===6?0:1):plane,outfit}),again:()=>command('again'),
       sample:(dt,play)=>scene[id]?.sample(dt,play),
       input(i){
-        room.capture(id,DuelControls.pad(i),now());
+        room.capture(id,DuelControls.pad(i),now(),i.dial);
         i.flare=false;i.roll=0;
       },
       neutral(){room.neutralize(id);},
@@ -71,7 +88,7 @@ function start(frames,update,key){
     }
     requestAnimationFrame(step);
   }
-  mount().catch(e=>{document.getElementById('hint').textContent='לא ניתן לפתוח את הזירה במכשיר הזה.';console.error(e);});
+  mount().catch(e=>{document.getElementById('hint').textContent=lang.t('לא ניתן לפתוח את הזירה במכשיר הזה.');console.error(e);});
 }
 function cancel(id) {
   const host=hosts[id];

@@ -18,6 +18,7 @@
   function camera(s,o,w,h) {
     const u=s.u,t=o.t,isMenu=o.menu, tall=w<h, roll=S.rollAngle(u);
     let axes,eye,cy,cx=w*.5,items=[],f;
+    const seat=isMenu?0:o.replay?1:clamp(o.enter??(o.cockpit?1:0),0,1);
     let haze=o.sunset?1:0;
     const scale=clamp(w/(h||1),.64,1.42);
     const shake=(o.calm?0:s.rumble)*min(w,h)*.009;
@@ -49,15 +50,22 @@
       items.push({id:o.id,paint:o.paint||0,p,axes:jetAxes,scale:1,jet:u,hero:true});
     } else {
       f=h*(.53+.31*scale)*o.zoom;
-      cy=h*(o.cockpit?.46:tall?.40:.435);
+      cy=h*mix(tall?.40:.435,.422,seat);
       cx+=shake*sin(s.tick*1.74);cy+=shake*cos(s.tick*2.41);
       const actual=basis(u.yaw,u.pitch,roll);
       const yaw=u.yaw+(o.orbit||0), pitch=u.pitch+(o.lookY||0);
-      const bank=o.calm?0:o.cockpit?roll:u.bank*.185+(u.recoverRoll||0);
+      const chase=u.bank*.185+(u.recoverRoll||0);
+      const bank=o.calm?0:chase+S.wrap(roll-chase)*seat;
       axes=basis(yaw,pitch,bank);
       const fit=clamp(14*f/(w*(tall?.47:.28)),31,67);
-      eye=o.cockpit?local(u.p,actual,0,1.5,3.7):local(u.p,axes,0,fit*(tall&&h<610?.206:.228),-fit);
-      if(!o.cockpit&&!u.respawn)items.push({id:o.id,paint:o.paint||0,p:u.p,axes:actual,scale:1,jet:u});
+      // Travel along a curved path over the dorsal fin. Stop drawing the
+      // outside model as the eye crosses the canopy. The horizon stays
+      // continuous through the transition and the controls never freeze.
+      const fore=[4.6,3.38,3.25,3.2,3.22,3.8,4.5,3.6][o.id]||3.6;
+      const behind=local(u.p,axes,0,fit*(tall&&h<610?.206:.228),-fit);
+      const ahead=local(u.p,actual,0,1.54,fore);
+      eye=add(add(behind,sub(ahead,behind),seat),axes[1],2.34*sin(PI*seat));
+      if(seat<.904&&!u.respawn)items.push({id:o.id,paint:o.paint||0,p:u.p,axes:actual,scale:1,jet:u});
       for(const jet of s.enemies) if(!jet.respawn){
         const d=S.length(sub(jet.p,eye));
         items.push({id:jet.plane??3,paint:jet.paint||0,small:d>265,p:jet.p,axes:(jet.spin||jet.recoverRoll)?basis(jet.yaw,jet.pitch,S.rollAngle(jet)):S.axesOf(jet),jet,scale:clamp(d/278,1,3.8)});
@@ -65,7 +73,7 @@
     }
     const sun=unit(isMenu?(o.sunset?[-.466,.051,-.885]:[-.72,.165,-.69]):o.sunset?[.62,.20,.96]:[-.89,.46,.82]);
     const gates=!isMenu&&!u.respawn?s.gates.slice(s.gate,s.gate+3):[];
-    return {w,h,eye,axes,cx,cy,f,items,gates,sun,haze,menu:isMenu,t,player:isMenu||u.respawn?null:u};
+    return {w,h,eye,axes,cx,cy,f,seat,items,gates,sun,haze,menu:isMenu,t,player:isMenu||u.respawn?null:u};
   }
   const common=`
     precision highp float;

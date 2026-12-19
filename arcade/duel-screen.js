@@ -125,7 +125,8 @@
       if(team.kind==='circuit'){
         s.mode='circuit';s.gates=S.start(team.seed,'circuit',1,'timed',{area:team.area}).gates;
       }
-      s.format='team';s.teamIndex=side;s.points=[0,0];s.formation=team.forms[side];
+      s.format=team.kind==='flag'?'flag':'team';s.seed=team.seed;s.size=team.size;s.teamIndex=side;s.points=[0,0];s.formation=team.forms[side];
+      while(s.enemies.length<roster.length-1)s.enemies.push({...s.enemies[0],trail:[]});
       s.enemies.length=roster.length-1;
       s.actors=[s.u,...s.enemies];
       pilots=roster.map((p,id)=>{
@@ -171,7 +172,13 @@
           if(mine){s.missilesFired++;cue('launch');}else if(!team||e.target===seat)cue('warning');
           break;
         case 'roll':case 'locked':if(mine)cue(e.kind);break;
-        case 'dodge':if(mine)s.alerts=[{key:'dodge',life:1.2,good:true}];break;
+        case 'dodge':case 'mistimed':
+          if(mine){cue(e.kind);s.alerts=[{key:e.kind,life:1.2,good:e.kind==='dodge'}];}break;
+        case 'captured':case 'returned':case 'stolen':{
+          const ours=e.team!==side;
+          cue(ours?e.kind:e.kind==='stolen'?'lostFlag':e.kind==='returned'?'returned':'against');
+          s.alerts=[{key:e.kind,arg:ours,life:1.8,good:e.kind==='returned'?!ours:ours}];break;
+        }
         case 'flare':
           if(mine)cue('flare');
           for(let i=0;i<12;i++){
@@ -186,6 +193,7 @@
       const now=performance.now();
       const cut=!next||next.pass!==frame.pass||frame.tick-next.tick>12||now-stamp>250;
       prev=cut?frame:next;next=frame;stamp=now;
+      if(!team&&frame.seed!=null)s.seed=frame.seed;
       s.goal=frame.goal;s.limit=frame.limit;s.tick=frame.tick;s.time=s.tick*S.STEP;
       if(cut){
         for(const list of [s.traces,s.flares,s.rockets,s.alerts,s.bursts,sounds])list.length=0;
@@ -208,10 +216,14 @@
       s.interval=team?0:frame.pause*S.STEP;
       if(team){
         s.points=[frame.points[side],frame.points[1-side]];
+        if(frame.flags){
+          s.flags=[frame.flags[side],frame.flags[1-side]];
+          pilots.forEach((j,i)=>{j.captures=frame.captures?.[i]||0;});
+        }
         if(s.mode==='circuit'){
           s.passed=s.gate=s.u.gate;s.chain=s.u.chain;s.perfect=s.u.perfect;
           s.missed=s.u.missed;s.recovering=s.u.recovering;s.score=s.gate*100;
-        }else s.score=s.u.kills*500;
+        }else s.score=s.u.kills*500+(s.u.captures||0)*1200;
         if(s.u.loss)s.lastLoss=s.u.loss;
       }
       s.rockets=frame.rockets.map(v=>{
@@ -221,7 +233,7 @@
         const v0=old&&elapsed>0?mul(sub(v.p,old.to),1/elapsed):null;
         const velocity=v0&&S.length(v0)>100&&S.length(v0)<750?v0:old?.velocity||
           mul(S.unit(sub(pilots[v.target??(1-v.owner)].p,v.p)),412);
-        return {...v,path,velocity,from:old?.to||v.p,to:v.p};
+        return {...v,target:v.target??(1-v.owner),path,velocity,from:old?.to||v.p,to:v.p};
       });
       if(!team&&frame.events.some(e=>e.kind==='boom'&&e.id===seat)&&
          frame.events.some(e=>e.kind==='damage'&&e.id===seat)){
@@ -257,7 +269,12 @@
       for(const r of s.rockets){
         r.p=vec(r.from,r.to,k);
         if((team?r.target!==seat:r.owner!==other)||!r.homing)continue;
-        s.warning=S.soonest(s.warning,S.threat(s.u,r.p,r.velocity,pilots[r.owner],true));
+        const alert=S.threat(s.u,r.p,r.velocity,pilots[r.owner],true);
+        if(r.born!=null){
+          const shown=Math.max(r.born,Math.round(mix(prev.tick,next.tick,k)));
+          alert.dial=S.timing(s.seed,r.key,r.born,shown,true);
+        }
+        s.warning=S.soonest(s.warning,alert);
       }
       for(const f of s.flares){
         f.path.push(f.p);if(f.path.length>24)f.path.shift();

@@ -43,8 +43,9 @@ function line(m){
     j.yaw=j.pitch=j.bank=0;j.v=[0,0,176];j.speed=176;
   }
 }
-for(const size of [1,2,3]){
+for(const size of [1,2,3,4]){
   for(const [kind,goal] of Object.entries(M.MODES)){
+    if(kind==='flag'?size===1:size===4)continue;
     const m=battle(size,kind);
     fly(m,12000);
     check(size+'v'+size+' '+kind+' remains live over 200 seconds without a winner',
@@ -60,7 +61,11 @@ for(const size of [1,2,3]){
   assert.equal(a.u.locked,b.u);assert.equal(a.u.lock,1);
   fly(m,1);
   check('lock and missile release target an opponent only',m.rockets[0].target===1&&a.u.missiles===3);
-  fly(m,1,{1:{flare:true}});
+  const r=m.rockets[0];
+  while(!S.timing(m.seed,r.key,r.born,m.tick,true).ok)fly(m,1);
+  const dial={tick:m.tick,key:r.key};
+  fly(m,9); // server validates displayed tick after 150 ms transport
+  fly(m,1,{1:{flare:true,dial}});
   check('flare breaks tracking without affecting another player',!m.rockets[0].homing&&b.u.flareCount===4&&c.u.flareCount===5);
   fly(m,190,{0:{fire:true}});
   check('one elimination counted and credited to the correct shooter',b.u.loss.attacker===0&&b.u.respawn>0&&m.score.join()==='1,0'&&a.u.kills===1);
@@ -105,6 +110,21 @@ function room(size=3,direct=false){
     for(let i=1;i<size*2;i++)add(i);
   }
   return {r,packets,send,config,add,ready:()=>r.members().forEach(p=>send(p.seat,'ready',config(p)))};
+}
+{
+  for(const older of [0,1,4]){
+    const {r,send,config}=room(2);
+    for(const p of r.members())send(p.seat,'ready',{...config(p),protocol:p.seat<older?undefined:2});
+    send(0,'start');assert.equal(r.phase,'count');
+    const m=r.match;
+    line(m);fly(m,48,{0:{lock:true}});fly(m,1);
+    const shot=M.snapshot(m).rockets[0];
+    assert.ok(shot);
+    assert.equal(shot.born!=null,!older);
+    fly(m,1,{1:{flare:true,dial:older?null:{key:shot.key,tick:m.tick}}});
+    check('ready handshake selects matching flare display and physics with '+older+' older clients',
+      m.sides[1].u.health===(older?100:42)&&m.sides[1].u.flareCount===4);
+  }
 }
 {
   const {r,send,config,ready}=room(2);
@@ -155,5 +175,57 @@ for(const direct of [false,true]){
   send(0,'again',{accept:true},3100);
   check((direct?'direct':'group')+' rematch requires unanimous opt-in and a new readiness check',!r.match&&r.id!==was&&r.phase==='lobby'&&r.members().every(p=>!p.ready&&!p.again));
   send(0,'rules',{kind:'circuit',size:3,id:was},3110);assert.notEqual(r.kind,'circuit');
+}
+{
+  for(const stale of [false,true]){
+    const m=battle(2,'dogfight');line(m);
+    fly(m,48,{0:{lock:true}});fly(m,1);
+    const r=m.rockets[0];
+    if(stale)while(!S.timing(m.seed,r.key,r.born,m.tick,true).ok)fly(m,1);
+    const dial={tick:m.tick,key:r.key,ok:true};
+    if(stale)fly(m,19);
+    fly(m,1,{1:{flare:true,dial}});
+    check('a '+(stale?'stale green':'mistimed')+' sample cannot fake a dodge',
+      m.sides[1].u.health===42&&m.sides[1].u.flareCount===4&&!m.rockets.length);
+  }
+}
+{
+  const {r,send,config,add}=room(2);
+  for(const pair of [[1,'flag'],[4,'quick'],[4,'circuit'],[4,'dogfight'],[5,'flag']])
+    send(0,'rules',{size:pair[0],kind:pair[1]});
+  assert.equal(r.kind,'quick');assert.equal(r.size,2);
+  send(0,'rules',{size:4,kind:'flag'});
+  for(let i=4;i<8;i++)add(i);
+  assert.equal(r.admit('full',false,5),-6);
+  assert.equal(new Set(r.members().map(p=>p.name)).size,8);
+  for(const p of r.members())send(p.seat,'ready',config(p));
+  check('a client without flag support cannot be launched into a 4v4',!r.launchable());
+  for(const p of r.members())send(p.seat,'ready',{...config(p),protocol:2});
+  send(0,'start',{},9);r.advance(3010);
+  const m=r.match;assert.equal(r.phase,'flight');
+  m.sides[7].u.p=m.flags[0].p.slice();
+  r.advance(3030);assert.equal(m.flags[0].carrier,7);
+  r.detach(7,3040);
+  check('disconnect immediately returns the flag without gifting a point',
+    m.flags[0].carrier===null&&m.sides[7].u.away&&!m.score.some(Boolean));
+  r.attach(7,3050);assert(!m.sides[7].u.away);
+}
+for(const size of [2,3,4]){
+  const m=battle(size,'flag'),pilot=size*2-1,red=m.sides[pilot].u;
+  const step=()=>M.step(m,m.ids.map(neutral));
+  const [blueBase,redBase]=m.flags;
+  red.p=S.add(blueBase.p,[0,S.FLAG_HEIGHT+10,0]);step();
+  assert.equal(blueBase.carrier,null);
+  for(let turn=0;turn<3;turn++){
+    while(m.tick<blueBase.unlock){red.p=redBase.p.slice();step();}
+    red.p=blueBase.p.slice();step();
+    assert.equal(blueBase.carrier,pilot);assert.equal(m.score[1],turn);
+    const frame=M.snapshot(m);
+    assert.deepEqual(wire.unpack(JSON.parse(JSON.stringify(wire.pack(frame)))),JSON.parse(JSON.stringify(frame)));
+    red.p=redBase.p.slice();step();
+    assert.equal(blueBase.carrier,null);assert.equal(m.score[1],turn+1);
+    assert.equal(m.ended,turn===2);
+  }
+  check(size+'v'+size+' scores only on delivery and wins at three',m.winner===1&&red.captures===3&&red.kills===0);
 }
 console.log(checks+' online rules and flight checks passed');

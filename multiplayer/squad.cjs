@@ -5,8 +5,8 @@
 const Match=require('./team-match.cjs');
 const S=require('../arcade/sim.js');
 const {neutral,validControl,REJOIN}=require('./room.cjs');
-const CAPACITY=6,BRIEFING=240000,RESULT=42000;
-const CALLS=['VIPER','KITE','ONYX','LYNX','MICA','ECHO'];
+const CAPACITY=8,BRIEFING=240000,RESULT=42000;
+const CALLS=['VIPER','KITE','ONYX','LYNX','MICA','ECHO','HAWK','NOVA'];
 function outfit(value){
   if(!value||![0,1,2,4,5,6,7].includes(value.plane)||!Number.isInteger(value.paint)||
      value.paint<0||value.paint>=6||!Array.isArray(value.kit)||value.kit.length!==3)return null;
@@ -66,6 +66,7 @@ class Squad {
     const p=this.seats[seat];
     p.here=true;p.lost=null;p.seq=-1;p.last=now;this.online=true;
     this.reset(p);
+    if(this.match&&p.slot>=0)Match.setAway(this.match,p.slot,false);
     this.publish(now);
     if(this.match)this.send(seat,{type:'frame',id:this.id,game:Match.snapshot({...this.match,events:[]})});
   }
@@ -76,6 +77,7 @@ class Squad {
   detach(seat,now,leave=false){
     const p=this.seats[seat];if(!p?.here)return;
     p.here=false;p.lost=now;p.swap=false;this.reset(p);
+    if(this.phase==='flight'&&p.slot>=0)Match.setAway(this.match,p.slot,true);
     if(this.phase==='count'){
       this.phase='lobby';this.roster=[];this.match=null;
       this.until=Math.min(now+60000,this.deadline-5000);
@@ -104,7 +106,7 @@ class Squad {
     this.stamp=this.remaining(now);
     const crew=this.members().map(({seat,team,name,here,ready,swap,plane,paint,kit,slot,gone,again})=>
       ({seat,team,name,here,ready,swap,plane,paint,kit:[...kit],slot,gone,again}));
-    const common={type:'squad',id:this.id,phase:this.phase,left:this.stamp,crew,
+    const common={type:'squad',protocol:2,id:this.id,phase:this.phase,left:this.stamp,crew,
       direct:this.direct,size:this.size,kind:this.kind,seed:this.seed,captain:this.captain,forms:[...this.forms],area:this.area,canStart:this.launchable(),canRematch:this.rematch(now)};
     for(const p of this.seats)if(p?.here)this.send(p.seat,{...common,seat:p.seat});
   }
@@ -126,7 +128,11 @@ class Squad {
       if(!Number.isSafeInteger(msg.seq)||p.seq>=msg.seq||!validControl(msg.input))return;
       const i=msg.input;
       p.seq=msg.seq;p.trigger=p.trigger||i.fire;p.last=now;
-      p.input={...i,roll:i.roll||p.input.roll,flare:i.flare||p.input.flare};
+      // Keep the first tap's sample together with the latched action. Only
+      // an integer tick and missile ID may cross the transport boundary.
+      const dial=p.input.flare?p.input.dial:i.flare&&Number.isSafeInteger(msg.dial?.tick)&&Number.isSafeInteger(msg.dial.key)
+        ?{tick:msg.dial.tick,key:msg.dial.key}:null;
+      p.input={...i,roll:i.roll||p.input.roll,flare:i.flare||p.input.flare,dial};
       return;
     }
     if(msg.type==='again'&&this.rematch(now)&&typeof msg.accept==='boolean'){
@@ -151,10 +157,14 @@ class Squad {
         this.roster=this.members();
         this.roster.forEach((a,i)=>{a.slot=i;a.swap=false;this.reset(a);});
         this.match=Match.create(this.seed,this.roster.map(({plane,paint,kit,team,name})=>({plane,paint,kit,team,name})),this.area,this.forms,this.kind);
+        // A pre-v45 pilot cannot see the timing arc. Keep one rule for
+        // everyone in an older room, and renegotiate after each rematch.
+        // Flag rooms only accept crews with the updated controls.
+        this.match.timedFlares=this.roster.every(a=>a.dialReady);
         this.phase='count';this.until=now+3000;
         break;
       case 'rules':{
-        if(this.captain!==seat||![1,2,3].includes(msg.size)||typeof msg.kind!=='string'||!Object.hasOwn(Match.MODES,msg.kind)||
+        if(this.captain!==seat||!(msg.kind==='flag'?[2,3,4]:[1,2,3]).includes(msg.size)||typeof msg.kind!=='string'||!Object.hasOwn(Match.MODES,msg.kind)||
             this.group(0).length>msg.size||this.group(1).length>msg.size||this.size===msg.size&&this.kind===msg.kind)return;
         this.size=msg.size;this.kind=msg.kind;
         for(const a of this.members()){a.ready=false;a.swap=false;}
@@ -174,9 +184,9 @@ class Squad {
       case 'ready':{
         const config=outfit(msg);
         if(typeof msg.ready!=='boolean'||!config)return;
-        if(msg.ready&&(msg.size!==this.size||msg.kind!==this.kind||msg.area!==this.area||
+        if(msg.ready&&(this.kind==='flag'&&msg.protocol!==2||msg.size!==this.size||msg.kind!==this.kind||msg.area!==this.area||
             msg.team!==p.team||msg.formation!==this.forms[p.team]))return;
-        Object.assign(p,config,{ready:msg.ready,swap:false});
+        Object.assign(p,config,{ready:msg.ready,swap:false,dialReady:msg.protocol===2});
         if(this.direct&&this.size===1&&this.launchable()){
           this.handle(this.captain,{type:'start',id:this.id},now);return;
         }
@@ -233,7 +243,7 @@ class Squad {
       this.clock-=1000;
       const inputs=this.roster.map(p=>p.trigger&&!p.input.fire?{...p.input,fire:true}:p.input);
       Match.step(m,inputs);
-      for(const p of this.roster){p.input.roll=0;p.input.flare=p.trigger=false;}
+      for(const p of this.roster){p.input.roll=0;p.input.dial=null;p.input.flare=p.trigger=false;}
     }
     if(m.ended){
       this.phase='result';this.until=now+RESULT;

@@ -1,6 +1,6 @@
 'use strict';
 // Opt-in endurance run. Four private rooms on a local workerd only.
-// 24 independent simulated clients, synthetic accounts and no external I/O.
+// Six or eight simulated clients per room. Synthetic accounts and no external I/O.
 const assert=require('node:assert/strict'),WS=require('ws');
 const {fixture,token}=require('./shahak-runtime.cjs'),{enrollment}=require('./team-runtime.cjs');
 const {neutral}=require('../multiplayer/room.cjs'),{unpack}=require('../arcade/frames.js');
@@ -14,12 +14,13 @@ async function until(test,ms,what){
   }
 }
 async function run(){
-  const users=Array.from({length:24},(_,n)=>'load'+n);
+  const flags=process.argv.includes('--flags'),size=flags?4:3,kind=flags?'flag':'quick',count=size*2;
+  const users=Array.from({length:count*4},(_,n)=>'load'+n);
   const {mf,url}=await fixture({outbound:enrollment(users)});
   const rooms=[[],[],[],[]],pilots=[],gaps=[],delivery=[];
   let received=0,bytes=0,errors=[],clock;
   async function join(group,i,key){
-    const user=users[group*6+i],res=await fetch(url+'/team',{method:'POST',
+    const user=users[group*count+i],res=await fetch(url+'/team',{method:'POST',
       headers:{Origin:origin,Authorization:'Bearer '+token(user),'Content-Type':'application/json'},
       body:JSON.stringify(key?{key}:{create:true})});
     assert.equal(res.status,200);
@@ -37,7 +38,7 @@ async function run(){
         if(msg.seat!==i||msg.id!==rooms[group][0].room?.id)errors.push('room identity changed');
       }else if(msg.type==='frame'){
         const now=performance.now(),game=unpack(msg.game);
-        if(p.room.id!==msg.id||game.pilots.length!==6)errors.push('incorrect roster');
+        if(p.room.id!==msg.id||game.pilots.length!==count||flags&&game.flags?.length!==2)errors.push('incorrect roster');
         if(game.tick&&p.game?.tick){
           if(game.tick<p.game.tick)errors.push('clock moved backwards');
           gaps.push(now-p.last);p.received++;received++;bytes+=data.length;
@@ -55,15 +56,21 @@ async function run(){
   }
   try{
     await Promise.all(rooms.map(async(_,g)=>{
-      let k;for(let i=0;i<6;i++)k=await join(g,i,k);
+      const k=await join(g,0);
+      if(flags){
+        const host=rooms[g][0];
+        host.send('rules',{kind,size});
+        await until(()=>host.room.kind===kind&&host.room.size===size,4000,'flag rules');
+      }
+      for(let i=1;i<count;i++)await join(g,i,k);
     }));
-    await until(()=>pilots.every(p=>p.room.crew.length===6),4000,'full lobbies');
+    await until(()=>pilots.every(p=>p.room.crew.length===count),4000,'full lobbies');
     assert.equal(new Set(pilots.map(p=>p.room.id)).size,4);
-    for(const p of pilots)p.send('ready',{kind:'quick',size:3,area:0,team:p.room.seat%2,formation:0,plane:p.room.seat%2,paint:0,kit:[2,2,2],ready:true});
+    for(const p of pilots)p.send('ready',{kind,size,protocol:2,area:0,team:p.room.seat%2,formation:0,plane:p.room.seat%2,paint:0,kit:[2,2,2],ready:true});
     await until(()=>pilots.every(p=>p.room.canStart),4000,'launch confirmation');
     for(const room of rooms)room[0].send('start');
     await until(()=>pilots.every(p=>p.game?.tick>0),7500,'start');
-    console.log('Four independent three-a-side rooms started');
+    console.log('Started four',size+'v'+size,kind,'rooms');
     const start=performance.now();
     clock=setInterval(()=>{
       const elapsed=(performance.now()-start)/1000;
@@ -96,7 +103,7 @@ async function run(){
     const winners=pilots.filter(p=>p.room.seat%2===0);
     await until(()=>winners.every(p=>p.room.phase==='result'&&p.game.ended),5000,'result');
     assert(winners.every(p=>p.game.reason==='abandon'&&p.game.winner===0));
-    console.log('All 24 simulated pilots stayed connected past 90 seconds and the rooms resolved independently.');
+    console.log('All',pilots.length,'simulated pilots stayed connected past 90 seconds and the rooms resolved independently.');
   }finally{
     clearInterval(clock);
     for(const p of pilots)if(p.ws.readyState<2)p.ws.close();

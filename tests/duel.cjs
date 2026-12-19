@@ -27,6 +27,18 @@ for(const action of ['hit','roll','flare']){
   const m=run(empty(),250,(_,t)=>({lock:t<50}),(_,t)=>({flare:action==='flare'&&t===60,roll:action==='roll'&&t===146?1:0}));
   check('live missile '+action,m.sides[0].u.missiles===3&&m.sides[1].u.health===(action==='hit'?42:100));
 }
+for(const hit of [true,false]){
+  const m=empty();m.timedFlares=true;
+  run(m,51,(_,t)=>({lock:t<50}));
+  const r=m.rockets[0];
+  assert.ok(r&&Number.isInteger(r.born)&&M.snapshot(m).rockets[0].born===r.born);
+  for(let n=0;n<40&&S.timing(m.seed,r.key,r.born,m.tick,true).ok===hit;n++)run(m,1);
+  const dial={key:r.key,tick:m.tick};
+  run(m,1,{}, {flare:true,dial});
+  const j=m.sides[1].u;
+  check('shared keyboard timing '+(hit?'miss takes damage':'success diverts the incoming missile'),
+    j.health===(hit?42:100)&&j.flareCount===4&&m.rockets.every(x=>!x.homing));
+}
 // Full stick now completes an outside loop. Sustained partial deflection
 // tests terrain contact without looping back above the ground.
 const crash=run(empty(),5400,{y:-.22});

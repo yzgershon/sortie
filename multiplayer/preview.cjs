@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const manifest=require('../release-manifest.json');
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
-  '.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain'};
+  '.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain'};
 const read=file=>fs.readFileSync(path.join(root,file));
 const mock={
   'js/auth-config.js':'window.AUTH_CONFIG={clientId:"",allow:[],courses:{}};',

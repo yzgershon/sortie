@@ -63,14 +63,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
     await ak('direction');
     await check('automatic landscape keeps the notch and home bar outside controls',
       "bounds.join()==='844,390'&&opts.safeLeft===54&&opts.safeRight===34&&opts.safeTop===0&&document.querySelector('.ak').classList.contains('ak-wide')");
-    await ak('more');await ak('records');
+    await ak('settings');await ak('records');
     await check('earlier scores are shown separately across all three levels',
       "[...document.querySelectorAll('.ak-records td')].map(t=>t.textContent).join('|')==='—|—|—|1,222|—|—|—|2,846|—|—|495|—'");
-    await esc();await phase('more');await ak('settings');
-    await ak('tips');await ak('camera');await ak('sens2');await ak('direction');
+    await esc();await phase('settings');
+    await ak('tips');await ak('pref-controls');await ak('sens2');await ak('pref-display');await ak('camera');await ak('direction');
     await check('the other landscape direction swaps the safe edges and keeps preferences',
       "opts.safeRight===54&&opts.safeLeft===34&&JSON.parse(localStorage.getItem('sortie:shahak:v1')).sensitivity===2");
-    await ak('return');await phase('more');await ak('return');await phase('hangar');
+    await ak('return');await phase('hangar');
     await ak('start');await phase('flight');
     await check('flight begins in cockpit with instructional tips hidden',"opts.cockpit&&document.querySelector('.ak-guide').hidden");
     async function steer(sign){
@@ -84,7 +84,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
     }
     await steer(-1);
     await ak('pause');await phase('paused');
-    await ak('more');await ak('settings');await ak('direction');await ak('return');await ak('return');await phase('paused');
+    await ak('settings');await ak('pref-display');await ak('direction');await ak('return');await phase('paused');
     await ak('resume');await phase('flight');await steer(1);
     await ev('window.activeFlight=sim;window.before=sim.missilesFired');
     await touch('Start',[await center('[data-hold=lock]')]);await b.until('opts.input.lock');
@@ -127,7 +127,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
     await center(friend('pilot23'));await esc();await phase('paused');
     await check('the solo round survived the challenge at the same tick and camera',
       "sim===activeFlight&&sim.tick===tick&&opts.cockpit&&bounds.join()==='844,390'");
-    await ak('landscape');await check('the portrait setting restores the upright layout',"bounds.join()==='390,844'");
+    await ak('settings');await ak('pref-display');await ak('landscape');await ak('return');await check('the portrait setting restores the upright layout',"bounds.join()==='390,844'");
     await ak('resume');await phase('flight');await b.until('sim.tick>tick');
     await ev('sim.limit=sim.time+.12');await phase('result');
     await ev("window.resultText=document.querySelector('.ak-points').innerText;testRoster.friends=[]");

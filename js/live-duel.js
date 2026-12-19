@@ -114,7 +114,7 @@
         renderer?.command?.(pad);
         const raw=JSON.stringify(pad),repeat=raw===lastPad;
         if(!i.roll&&!i.flare&&now-sendTime<(repeat?110:immediate?0:36))return;
-        if(send('controls',{seq:++seq,input:pad})){
+        if(send('controls',{seq:++seq,input:pad,dial:i.flare&&i.dial?{key:i.dial.key,tick:i.dial.tick}:undefined})){
           renderer?.sent?.(seq);sendTime=now;lastPad=raw;
           held=pad.x||pad.y||pad.fire||pad.lock||pad.boost||pad.brake?{...pad,roll:0,flare:false}:null;
           i.roll=0;i.flare=false;

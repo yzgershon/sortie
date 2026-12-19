@@ -103,23 +103,25 @@ function pilot(s){
   const u=s.u,f=axesOf(u)[2];
   if(u.respawn)return {};
   const cost=e=>length(sub(e.p,u.p))+2400*(1-dot(unit(sub(e.p,u.p)),f));
-  const g=s.mode==='circuit'?s.gates[s.gate]:s.enemies.filter(e=>S.hostile(u,e)&&!e.respawn&&!e.safe).sort((a,b)=>cost(a)-cost(b))[0];
+  const g=s.flags?s.flags[Number(s.flags[1].carrier!==u.id)]:s.mode==='circuit'?s.gates[s.gate]:s.enemies.filter(e=>S.hostile(u,e)&&!e.respawn&&!e.safe).sort((a,b)=>cost(a)-cost(b))[0];
   if(!g)return {x:.8,brake:true};
   const d=sub(g.p,u.p);
   const [x,y,z]=g.v?sub(S.lead({j:g,d,range:length(d)}),u.p):d;
   const r=Math.hypot(x,y,z),yaw=wrap(Math.atan2(x,z)-u.yaw),climb=Math.atan2(y,Math.hypot(x,z))-u.pitch;
   return {x:clamp(yaw*2.8,-1,1),y:clamp(climb*4,-1,1),brake:Math.abs(yaw)>.58,
-    boost:r>1400,
+    boost:s.flags?r>550&&Math.abs(yaw)<.54:r>1400,
     fire:Math.abs(yaw)<.072&&r<1210&&Math.abs(climb)<.067&&u.gunHeat<.82,
-    lock:u.lock<1&&r>550,flare:s.warning&&s.warning.dist<430,reward:u.support&&u.health<60?1:0};
+    lock:u.lock<1&&r>550,flare:!!s.warning?.dial?.ok,reward:u.support&&u.health<60?1:0};
 }
+assert.equal(S.missions.length,36);
 for(const [mission,task] of S.missions.entries()){
-  const run=active=>{
-    const s=flight('quick',{mission,plane:0});
+  const run=(active,plane=0)=>{
+    const s=flight('quick',{mission,plane});
     for(let t=0;t<task.limit*60+1&&!s.ended;t++)S.tick(s,active?pilot(s):{});
     return s;
   };
-  const idle=run(false),flown=run(true);
+  const idle=run(false),flown=run(true),second=run(true,1);
+  assert(second.win,'second starter can complete chapter '+task.chapter);
   check('chapter '+(mission+1)+' requires participation and is winnable with the starter plane',
     idle.ended&&!idle.win&&S.stars(idle)===0&&flown.win&&S.stars(flown)>0&&flown.area===task.area);
 }

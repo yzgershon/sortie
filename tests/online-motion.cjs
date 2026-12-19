@@ -9,9 +9,10 @@ const codec=require('../arcade/frames.js'),win={WingSim:S,WingFrames:codec};
 vm.runInNewContext(fs.readFileSync('arcade/duel-screen.js','utf8'),{window:win,performance:{now:()=>now}});
 const same=(a,b)=>Math.abs(a-b)<.00001;
 function round(team,halfLag,jitter,Hz=60){
-  const crew=Array.from({length:6},(_,id)=>({team:id%2,plane:id%2,paint:0,kit:[2,2,2],name:'W'+id,slot:id}));
-  const roster=team?{crew,area:1,kind:'quick',forms:[0,2]}:null;
-  const match=team?Team.create(402,crew,1,[0,2]):Duel.create(402,[0,1]);
+  const count=team==='flag'?8:6,kind=count===8?'flag':'quick';
+  const crew=Array.from({length:count},(_,id)=>({team:id%2,plane:id%2,paint:0,kit:[2,2,2],name:'W'+id,slot:id}));
+  const roster=team?{crew,area:1,kind,forms:[0,2],size:count/2,seed:402}:null;
+  const match=team?Team.create(402,crew,1,[0,2],kind):Duel.create(402,[0,1]);
   const views=[false,true].map(smooth=>({screen:win.DuelScreen.create(0,'RIVAL',roster,smooth),frozen:0,
     gap:0,start:null,prior:null,turn:0,err:0,steady:0,remoteJump:0,yawJump:0}));
   let input=idle(),sequence=0,serverSeq=0,moveAt=-1,packet=0,until=0,lastTime=0;
@@ -63,7 +64,7 @@ function round(team,halfLag,jitter,Hz=60){
   }
   const [old,modern]=views;
   const report=v=>[Math.round(v.start),v.frozen,+v.remoteJump.toFixed(1),+v.yawJump.toFixed(3),+v.steady.toFixed(4)];
-  console.log((team?'6':'2')+' pilots '+halfLag*2+'ms RTT '+Hz+'Hz'+(jitter?' + jitter':'')+'  before / after',report(old),report(modern));
+  console.log((team?count:2)+' pilots '+halfLag*2+'ms RTT '+Hz+'Hz'+(jitter?' + jitter':'')+'  before / after',report(old),report(modern));
   assert.ok(modern.start!==null&&modern.start<=Math.ceil(1000/Hz)+17,'immediate steering response');
   if(halfLag>30)assert.ok(modern.start<old.start,'own motion no longer gated on server turnaround');
   if(jitter)assert.ok(modern.frozen<old.frozen*.38,'steady opponent motion');
@@ -72,7 +73,61 @@ function round(team,halfLag,jitter,Hz=60){
   assert.ok(modern.remoteJump<9*60/Hz,'bounded opponent correction');
 }
 console.log('Columns: steering response (ms), duplicate opponent positions, largest position step (m), largest turn (rad), final heading error (rad)');
-for(const team of [false,true]){
+for(const team of [false,true,'flag']){
   round(team,5,false);round(team,60,true);round(team,90,true,30);round(team,80,true,120);
 }
 console.log('Online steering, interpolation and reconciliation checks passed');
+
+// Follow a live missile from the authoritative room through the wire codec,
+// interpolated HUD and input queue. Both pilots see the same outcome.
+const {Squad}=require('../multiplayer/squad.cjs');
+let seen=0;
+for(const size of [1,2,3,4])for(const seat of [0,1])for(const green of [false,true])for(const lag of [0,60,90]){
+ const count=2*size,queue=[],kind=size===1?'dogfight':'flag';
+ now=0;let state;
+ const arena=new Squad((i,m)=>{
+  if(i!==seat)return;
+  if(m.type==='squad')state=m;
+  if(m.type==='frame')queue.push([now+lag,JSON.parse(JSON.stringify(codec.pack(m.game)))]);
+ },0,480000,112+size*221,false);
+ const send=(i,type,data={})=>arena.handle(i,{id:arena.id,type,...data},now);
+ for(let i=0;i<count;i++){
+   const index=arena.admit('fake'+i,i===0,now);assert.equal(i,index);arena.attach(i,now);
+   if(!i)send(0,'rules',{size,kind});
+ }
+ for(let i=0;i<count;i++)send(i,'ready',{plane:1,paint:0,kit:[2,2,2],ready:true,area:0,formation:0,protocol:2,size,kind,team:i%2});
+ send(0,'start');assert.equal(state.phase,'count');
+ const m=arena.match,enemy=1-seat;
+ for(let id=0;id<count;id++){
+   const j=m.sides[id].u;j.p=id===seat?[0,952,945]:id===enemy?[0,952,0]:[2200,991,2100+id*15];
+   j.yaw=j.pitch=j.bank=0;j.v=[0,0,176];j.speed=176;
+ }
+ now=3000;arena.advance(now);
+ const screen=win.DuelScreen.create(seat,'PEER',state,true);
+ let tap,acted=false,pressed=false,last;
+ for(let f=0;f<231;f++){
+   now=3000+f*1000/60;arena.advance(now);
+   if(f%3===0&&f<=57)send(enemy,'controls',{seq:f,input:{...idle(),lock:f<51}});
+   while(queue.length&&queue[0][0]<=now)screen.push(queue.shift()[1]);
+   const view=screen.sample(1/60,()=>{});
+   const d=view?.warning?.dial;
+   if(d&&d.ok===green&&!tap&&d.tick>52){
+     assert.equal(view.u.id,seat);assert.equal(view.teamIndex,seat);
+     assert.equal(S.impactTime(view,false),view.warning.eta);
+     tap={key:d.key,tick:d.tick,at:now+lag};pressed=true;
+   }
+   if(pressed&&tap.at<=now){
+     // A second packet in this frame must not clear the first tap.
+     send(seat,'controls',{seq:f,input:{...idle(),flare:true},dial:{key:tap.key,tick:tap.tick}});
+     send(seat,'controls',{seq:f+1,input:idle()});acted=true;pressed=false;
+   }
+   last=view;
+   if(acted&&view?.u.flareCount===4&&!view.warning)break;
+ }
+ const j=m.sides[seat].u;
+ assert.ok(tap&&acted,'dial never reached expected state');
+ assert.equal(j.health,green?100:42);assert.equal(j.flareCount,4);
+ assert.equal(last.u.health,j.health);assert.equal(last.u.flareCount,j.flareCount);assert(!last.warning);
+ assert(!m.rockets.some(r=>r.homing&&r.target===seat));seen++;
+}
+console.log(seen,'real-time timing cases passed from squad through wire codec, interpolation and controls at 0, 120 and 180 ms RTT');

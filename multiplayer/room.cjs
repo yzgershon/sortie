@@ -18,7 +18,8 @@ function validControl(data) {
 // One room represents an already verified friend pair. The HTTP preview
 // assigns the two synthetic seats. There are no identity fields in messages.
 class Room {
-  constructor(send) {
+  constructor(send,{timedFlares=false}={}) {
+    this.timedFlares=timedFlares;
     this.send=send;
     this.online=[false,false];this.lastActivity=0;
     this.idle();
@@ -62,11 +63,12 @@ class Room {
   neutralize(id) {
     this.pad[id]=neutral();this.trigger[id]=false;Match.resetControls(this.match,id);
   }
-  capture(id,input,now) {
+  capture(id,input,now,dial) {
     const prior=this.pad[id];
     if(this.phase==='flight'&&input.fire&&!prior.fire)this.trigger[id]=true;
     this.last[id]=now;
     this.pad[id]={...input,roll:input.roll||prior.roll,flare:input.flare||prior.flare};
+    if(this.timedFlares)this.pad[id].dial=prior.flare?prior.dial:input.flare?dial:null;
   }
   detach(id,now) {
     if(!this.online[id])return;
@@ -118,6 +120,7 @@ class Room {
         this.ready[id]=msg.plane;
         if(this.ready.every(v=>v!=null)){
           this.match=Match.create(globalThis.crypto.getRandomValues(new Uint32Array(1))[0]>>>1,this.ready);
+          this.match.timedFlares=this.timedFlares;
           this.phase='count';this.until=now+COUNT;
         }
         break;

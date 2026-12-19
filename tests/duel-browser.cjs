@@ -195,7 +195,7 @@ async function run(){
     rematch.renderers=await both(u=>u.ev("document.querySelector('.ak').dataset.renderer"));
     console.log('Rematch ticks',JSON.stringify(rematch));
     check('keyboard missile launch and opposing touch flare share the same sky',rematch.launch>0&&rematch.launch<=rematch.dodge&&rematch.flare===rematch.dodge&&rematch.used===rematch.dodge&&!rematch.impact);
-    await click(b,'[data-ak=pause]');await click(b,'[data-ak=exit]');
+    await click(b,'[data-ak=pause]');await click(b,'[data-ak=confirmLeave]');await click(b,'[data-ak=exit]');
     await selector(a,'.ak[data-phase=result]');
     check('forfeit declares a winner and removes the rematch action',r.match.winner===0&&r.match.reason==='left'&&!await a.ev('!!document.querySelector("[data-ak=again]")'));
     await click(a,'[data-ak=exit]');await menu();

@@ -5,7 +5,13 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const root=path.resolve(__dirname,'../arcade');
 const text=file=>fs.readFileSync(path.join(root,file),'utf8').replace(/\r\n?/g,'\n');
 const hash=data=>"'sha256-"+crypto.createHash('sha256').update(data).digest('base64')+"'";
+function seats(){
+ const pictures=Object.fromEntries([0,1,2,4,5,6,7].map(n=>[n,'data:image/webp;base64,'+fs.readFileSync(path.join(root,'seat-'+n+'.webp')).toString('base64')]));
+ return 'window.WingTextures='+JSON.stringify(pictures)+';\n';
+}
 function fonts(styles) {
+ styles=styles.replace(/url\("(actions|navigation|systems)\.webp"\)/g,(_,name)=>
+   'url("data:image/webp;base64,'+fs.readFileSync(path.join(root,name+'.webp')).toString('base64')+'")');
  return styles.replace(/url\("?(?:\/arcade\/)?(rubik-[\w-]+\.woff2)"?\)/g,(_,font)=>
    'url("data:font/woff2;base64,'+fs.readFileSync(path.join(root,font)).toString('base64')+'")');
 }
@@ -13,12 +19,12 @@ function build(){
  let html=text('standalone.template');
  const files=Array.from(html.matchAll(/<script src="([\w-]+\.js)"><\/script>/g),m=>m[1]);
  if(!files.length||files[files.length-1]!=='demo.js')throw Error('Unexpected script list');
- const js=files.map(text).join('\n;\n');
+ const js=seats()+files.map(text).join('\n;\n');
  const license=text('OFL.txt');
  const css=fonts(text('style.css'));
  if(/<\/script/i.test(js)||/<\/style/i.test(css)||/-->/.test(license))throw Error('Unsafe inline content');
  const csp="default-src 'none'; style-src "+hash(css)+"; script-src "+hash(js)+
-   "; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+   "; font-src data:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'";
  html=html.replace(/<meta http-equiv="Content-Security-Policy".*?>/,()=>'<meta http-equiv="Content-Security-Policy" content="'+csp+'">')
    .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css+'</style>\n<!-- Rubik font license\n'+license+'\n-->')
    .replace(/<script src="[\w-]+\.js"><\/script>\s*/g,'')
@@ -30,9 +36,9 @@ function build(){
 // as the network demo, with no socket or identity layers in the file.
 function buildDuo(){
  const {deck}=require('../multiplayer/preview.cjs');
- const data=['arcade/career.js','arcade/sim.js','arcade/airframes.js','arcade/operations.js','arcade/world.js','arcade/hud.js','arcade/audio.js','arcade/game.js',
+ const data=['arcade/career.js','arcade/sim.js','arcade/airframes.js','arcade/operations.js','arcade/world.js','arcade/language.js','arcade/cockpit.js','arcade/hud.js','arcade/radio.js','arcade/audio.js','arcade/game.js',
    'multiplayer/controls.js','arcade/duel-screen.js','multiplayer/local.cjs','multiplayer/deck.js'];
- const js=require('esbuild').buildSync({
+ const js=seats()+require('esbuild').buildSync({
    stdin:{contents:data.map(n=>'require("./'+n+'");').join('\n'),resolveDir:path.resolve(root,'..')},
    bundle:true,write:false,platform:'browser',charset:'utf8',minify:true,target:['safari16','chrome110']
  }).outputFiles[0].text.replace(/\r\n?/g,'\n');

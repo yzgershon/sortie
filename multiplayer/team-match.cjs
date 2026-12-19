@@ -4,7 +4,7 @@
 const S=require('../arcade/sim.js');
 const {combat:{pilot,point,clean,effect,move,weapons,missiles},end,resetControls}=require('./match.cjs');
 const {sin,cos,PI,min,max}=Math;
-const MODES={dogfight:3,quick:10,circuit:18},RESPAWN=165;
+const MODES={dogfight:3,quick:10,circuit:18,flag:3},RESPAWN=165;
 function spawn(m,id,first){
   const item=m.roster[id],{team,plane,paint,kit,name}=item;
   const s=m.sides[id],j=s.u;
@@ -25,6 +25,12 @@ function spawn(m,id,first){
       if(gap>best){best=gap;p=b;yaw=S.wrap(a+PI);}
     }
   }
+  if(m.flags){
+    const home=m.flags[team].p;
+    yaw=Math.atan2(-home[0],-home[2]);
+    p=S.local(home,S.basis(yaw,0),0,0,80);
+    if(slot)p=S.formationPoint({u:{p,yaw},land:s.land,formation:m.forms[team]},slot-1);
+  }
   const fit=S.fit(plane,kit);
   Object.assign(j,{id,team,plane,paint,name,fit,p,yaw,speed:176,bank:0,pitch:0,recoverRoll:0,turn:0,climb:0,
     v:S.mul(S.basis(yaw,0)[2],176),trail:[],cool:0,hit:0,health:100,safe:first?0:1.55,respawn:0,boost:false,
@@ -36,9 +42,10 @@ function create(seed,roster,area,forms,kind='quick'){
   const rand=S.rng(seed),ids=roster.map((_,i)=>i);
   const race=kind==='circuit';
   const sides=roster.map(p=>S.start(seed,race?'circuit':'combat',1,'timed',{area,solo:race,plane:p.plane,paint:p.paint,kit:p.kit}));
-  const m={seed,team:true,area,kind,goal:MODES[kind],ids,roster,forms:[...forms],planes:roster.map(p=>p.plane),sides,rand,
+  const m={seed,team:true,timedFlares:true,area,kind,goal:MODES[kind],ids,roster,forms:[...forms],planes:roster.map(p=>p.plane),sides,rand,
     yaw:rand()*2*PI,offset:(rand()<.5?-1:1)*(.28+rand()*.15),tick:0,score:[0,0],serial:0,rockets:[],
     ended:false,reason:'',winner:null,events:[],gone:new Set()};
+  if(kind==='flag')m.flags=S.flagHomes(area);
   const all=sides.map(v=>v.u);
   for(const id of ids){
     const s=sides[id];
@@ -59,9 +66,18 @@ function create(seed,roster,area,forms,kind='quick'){
   }
   return m;
 }
+function setAway(m,id,away){
+  if(!m.flags||m.ended)return;
+  m.sides[id].u.away=away;
+  if(away)for(const [team,h] of m.flags.entries()){
+    if(h.carrier!==id)continue;
+    h.carrier=null;h.unlock=m.tick+90;
+    effect(m,'returned',id,{team});
+  }
+}
 function retire(m,id){
   if(m.ended||m.gone.has(id))return;
-  m.gone.add(id);
+  m.gone.add(id);setAway(m,id,true);
   const j=m.sides[id].u;
   j.respawn=86400;j.health=0;j.boost=false;resetControls(m,id);
   m.rockets=m.rockets.filter(v=>v.owner!==id&&v.target!==id);
@@ -74,7 +90,8 @@ function down(m,id,attacker,method){
   resetControls(m,id);
   if(attacker!=null){
     const p=m.sides[attacker].u;
-    m.score[p.team]++;p.kills++;
+    if(!m.flags)m.score[p.team]++;
+    p.kills++;
   }
   effect(m,'boom',id,{p:point(j.p),attacker,method});
 }
@@ -125,18 +142,21 @@ function step(m,inputs){
     effect(m,'damage',id,{by:sorted.map(v=>v.id)});
     if(!j.health)down(m,id,sorted[0].id,sorted[0].method);
   }
+  if(m.flags)S.flagsStep(m.flags,m.sides[0].actors,m.score,m.tick,
+    (type,id,team)=>effect(m,type,id,{team}));
   // Equal final volleys go to sudden death instead of forcing a draw.
   if(max(...m.score)>=m.goal&&m.score[0]!==m.score[1])end(m,'goal');
 }
 function snapshot(m){
   return {tick:m.tick,area:m.area,goal:m.goal,limit:0,kind:m.kind,points:m.score.slice(),
+    ...(m.flags?{flags:m.flags.map(h=>({p:point(h.p),carrier:h.carrier,unlock:h.unlock})),captures:m.sides.map(s=>s.u.captures||0)}:{}),
     pilots:m.sides.map((s,id)=>{
       const j=s.u;
       return {...pilot(s,id,m),kills:j.kills,commanded:j.commanded,respawn:clean(j.respawn),safe:clean(j.safe),fuel:clean(j.fuel),
         gunHeat:clean(j.gunHeat),jammed:j.jammed,locked:j.locked?.id??-1,loss:j.loss,
         ...(m.kind==='circuit'?{gate:s.gate,perfect:s.perfect,chain:s.chain,recovering:s.recovering,missed:s.missed}:{})};
     }),
-    rockets:m.rockets.map(r=>({key:r.key,p:point(r.p),owner:r.owner,target:r.target,homing:r.homing})),
+    rockets:m.rockets.map(r=>({key:r.key,...(m.timedFlares?{born:r.born}:{}),p:point(r.p),owner:r.owner,target:r.target,homing:r.homing})),
     events:m.events.splice(0),ended:m.ended,winner:m.winner,reason:m.reason};
 }
-module.exports={create,step,retire,snapshot,end,resetControls,MODES,RESPAWN};
+module.exports={create,step,retire,setAway,snapshot,end,resetControls,MODES,RESPAWN};

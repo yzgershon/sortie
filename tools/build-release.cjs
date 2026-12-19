@@ -15,7 +15,8 @@ const names=['index.html','manifest.webmanifest','assets/cockpit.jpg','icons/ico
 names.push('assets/sortie-adir.jpg','assets/sortie-sufa.jpg','assets/sortie-raam.jpg','assets/sortie-journal.jpg','assets/badge.png');
 for(const match of html.matchAll(/(?:src|href)="((?:js|css)\/[^"?]+)(?:\?[^\"]*)?"/g))names.push(match[1]);
 // The flight game is loaded only from Home or an accepted friend card.
-for(const file of ['style.css','OFL.txt','rubik-he.woff2','rubik-latin.woff2','career.js','sim.js','airframes.js','operations.js','world.js','hud.js','audio.js','duel-screen.js','frames.js','team.js','game.js','shared.js'])names.push('arcade/'+file);
+for(const file of ['style.css','OFL.txt','rubik-he.woff2','rubik-latin.woff2','career.js','sim.js','airframes.js','language.js','cockpit.js','radio.js','actions.webp','navigation.webp','systems.webp',
+  'seat-0.webp','seat-1.webp','seat-2.webp','seat-4.webp','seat-5.webp','seat-6.webp','seat-7.webp','operations.js','world.js','hud.js','audio.js','duel-screen.js','frames.js','team.js','game.js','shared.js'])names.push('arcade/'+file);
 const files={};for(const name of [...new Set(names)].sort()){if(name.endsWith('.js'))new vm.Script(read(name).toString(),{filename:name});files['./'+name]=crypto.createHash('sha256').update(read(name)).digest('hex');}
 const expected=JSON.stringify({version,files},null,2)+'\n';
 if(process.argv.includes('--check')){if(read('release-manifest.json').toString()!==expected)throw Error('Release manifest is stale. Run node tools/build-release.cjs.');}

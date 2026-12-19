@@ -80,7 +80,7 @@ function weapons(m,id,i,damage) {
   } else {
     if(j.lock===1&&!i.lock&&c&&j.locked===c.j&&!j.missileWait&&j.missiles){
       const dir=unit(add(unit(c.d),S.axesOf(j)[2],.5));
-      m.rockets.push({owner:id,target:c.j.id,key:m.serial++,p:local(j.p,S.axesOf(j),2,-1,3),dir,
+      m.rockets.push({owner:id,target:c.j.id,born:m.tick,key:m.serial++,p:local(j.p,S.axesOf(j),2,-1,3),dir,
         speed:412,life:6.5,homing:true});
       j.missiles--;j.missileWait=1.15;
       effect(m,'launch',id,m.team?{target:c.j.id}:undefined);
@@ -107,6 +107,29 @@ function missiles(m,inputs,damage) {
   for(const id of m.ids||IDS) {
     const j=m.sides[id].u;
     if(j.respawn||!inputs[id].flare||j.flareWait||!j.flareCount)continue;
+    if(m.timedFlares){
+      const tap=inputs[id].dial;
+      const missile=m.rockets.find(r=>r.homing&&r.target===id&&(!tap||r.key===tap.key));
+      if(tap&&!missile)continue; // Hit, spun away or already answered.
+      j.flareCount--;j.flareWait=missile ? .55 : 1.4;
+      effect(m,'flare',id);
+      if(!missile)continue;
+      // The local display trails the simulation by a frame plus network
+      // transit. Recreate the visible sample on the server, allowing at
+      // most 300 ms of transit. Never accept a client-supplied success.
+      const tick=tap?.tick??m.tick;
+      const onTime=Number.isSafeInteger(tick)&&tick>=missile.born&&tick<=m.tick&&m.tick-tick<=18;
+      missile.homing=false;
+      if(onTime&&S.timing(m.seed,missile.key,missile.born,tick,true).ok){
+        missile.life=1.2;missile.dir=unit(add(missile.dir,[.6,-.6,0]));
+        effect(m,'dodge',id);
+      }else{
+        missile.life=0;
+        damage(id,missile.owner,58,'missile');
+        effect(m,'impact',id,{p:point(j.p)});effect(m,'mistimed',id);
+      }
+      continue;
+    }
     j.flareCount--;j.flareWait=2;
     effect(m,'flare',id);
     let saved=false;
@@ -176,7 +199,8 @@ function pilot(s,id,m) {
 function snapshot(m) {
   return {tick:m.tick,pass:m.pass,goal:GOAL,limit:LIMIT,pause:m.pause,
     pilots:m.sides.map((s,id)=>pilot(s,id,m)),
-    rockets:m.rockets.map(r=>({key:r.key,p:point(r.p),owner:r.owner,homing:r.homing})),
+    ...(m.timedFlares?{seed:m.seed}:{}),
+    rockets:m.rockets.map(r=>({key:r.key,p:point(r.p),owner:r.owner,homing:r.homing,...(m.timedFlares?{born:r.born}:{})})),
     events:m.events.splice(0),ended:m.ended,winner:m.winner,reason:m.reason};
 }
 module.exports={create,step,snapshot,end,resetControls,GOAL,LIMIT,INTERMISSION,

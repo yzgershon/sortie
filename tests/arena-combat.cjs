@@ -45,5 +45,13 @@ const s=S.start(777,'combat',1,'quick');
 const enemy=s.enemies[1];
 s.rockets.push({owner:enemy,target:s.u,p:S.add(s.u.p,[0,0,-440]),dir:[0,0,1],speed:385,path:[],age:1,life:4});
 S.tick(s);assert.ok(s.warning?.eta>1&&s.warning.source===enemy.name);
-S.tick(s,{flare:true});assert.equal(s.warning,null);assert.equal(s.u.flareCount,4);
+assert(!s.warning.dial.ok);
+assert.equal(S.impactTime(s,false),s.warning.eta);
+for(const [eta,expected] of [[null,null],[.63,1.5],[3,2.35/.42+1]]){
+ const test={...s,warning:{...s.warning,eta}};
+ assert.equal(S.impactTime(test,true),expected);
+ assert.equal(S.impactTime(test,false),eta);
+ assert.equal(S.impactTime({...test,u:{...s.u,flareCount:0}},true),eta);
+}
+S.tick(s,{flare:true});assert.equal(s.u.health,64);assert.equal(s.warning,null);assert.equal(s.u.flareCount,4);
 console.log('First-to-goal wins and losses, projected closure, launch, flare and warning clearance passed');

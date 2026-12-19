@@ -39,14 +39,16 @@
       if(!slot||!notice.name){showingKey='';alertNode?.remove();}
       return;
     }
-    if(showingKey===notice.key&&alertNode?.parentElement===slot)return;
+    const english=slot.closest('.ak')&&g.WingLanguage?.english;
+    const L=english?g.WingLanguage.t:v=>v;
+    if(showingKey===notice.key&&alertNode?.parentElement===slot&&alertNode.dir===(english?'ltr':'rtl'))return;
     alertNode?.remove();showingKey=notice.key;
     const node=alertNode=document.createElement('aside');
-    node.className='sortie-game-invite';node.dir='rtl';
-    node.setAttribute('aria-live','polite');node.setAttribute('aria-label','הזמנה למשחק בשחק');
-    node.innerHTML='<div>'+icon('fighter')+'<span><bdi></bdi> '+(notice.join?'הצטרף למשחק':'הזמין אותך למשחק')+'</span></div>'+
-      '<div><button type="button" data-duel-reply="accept">'+(notice.join?'להצטרף':'אישור')+'</button>'+
-      '<button type="button" data-duel-reply="decline">'+(notice.join?'אחר כך':'דחייה')+'</button></div>';
+    node.className='sortie-game-invite';node.dir=english?'ltr':'rtl';
+    node.setAttribute('aria-live','polite');node.setAttribute('aria-label',L('הזמנה למשחק בשחק'));
+    node.innerHTML='<div>'+icon('fighter')+'<span><bdi></bdi> '+(notice.join?L('הצטרף למשחק'):L('הזמין אותך למשחק'))+'</span></div>'+
+      '<div><button type="button" data-duel-reply="accept">'+(notice.join?L('להצטרף'):L('אישור'))+'</button>'+
+      '<button type="button" data-duel-reply="decline">'+(notice.join?L('אחר כך'):L('דחייה'))+'</button></div>';
     node.querySelector('bdi').textContent=notice.name;
     node.addEventListener('click',async event=>{
       const btn=event.target.closest('[data-duel-reply]');
@@ -73,7 +75,7 @@
         }
       }catch(_){
         if(node.isConnected){
-          node.querySelector('span').textContent='לא ניתן להשיב כרגע. נסו שוב דרך החברים.';
+          node.querySelector('span').textContent=L('לא ניתן להשיב כרגע. נסו שוב דרך החברים.');
           notices.delete(notice.key);
           await new Promise(resolve=>setTimeout(resolve,1800));
         }
@@ -157,6 +159,10 @@
   function open(ui, token) {
     var esc = ui.esc, sheet, root, account, api, generation = 0;
     const game=ui.game;
+    const english=game&&g.WingLanguage?.english;
+    const L=english?g.WingLanguage.t:v=>v;
+    // Keep Sortie’s shared labels and the journal’s language untouched.
+    const T=english?new Proxy({}, {get:(_,key)=>L(g.T[key])}):g.T;
     // Both views use the same account checks, listeners and transactions.
     // Never update the picker behind a challenge that is already in flight.
     const busy=()=>game?!Arena.canStartMatch():Arena.active();
@@ -167,7 +173,7 @@
     function publicName(data) {
       if(data.name)return data.name;
       if(!temporaryName){
-        const words=['בז','סופה','נץ','ברק','שובל','אופק','שחר','עיט'];
+        const words=[L('בז'),L('סופה'),L('נץ'),L('ברק'),L('שובל'),L('אופק'),L('שחר'),L('עיט')];
         const [word,digits]=crypto.getRandomValues(new Uint16Array(2));
         temporaryName=words[word%words.length]+' '+(100+digits%900);
       }
@@ -175,15 +181,17 @@
     }
     let playToken='';
     const inviteUrl=key=>'https://tachkir.com/#/'+(playToken===key?'play/':'friend/')+key;
-    function shareData(key){return {title:playToken===key?'הזמנה לדו־קרב בשחק':T.friendShareTitle,url:inviteUrl(key)};}
+    function shareData(key){return {title:playToken===key?L('הזמנה לדו־קרב בשחק'):T.friendShareTitle,url:inviteUrl(key)};}
     function canShare(key='0'.repeat(32)){
       try{return typeof navigator.share==='function'&&(!navigator.canShare||navigator.canShare(shareData(key)));}
       catch(_){return false;}
     }
-    var privacy = '<p class="friends__privacy">' + icon('lock') + '<span>' + T.friendPrivacy + '</span></p>';
+    const gameIcons={fighter:'jet',share:'send',copy:'copy',x:'exit',chevRight:'back',lock:'padlock',check:'check',personPlus:'pilots'};
+    const pictogram=key=>game&&g.Shahak?.icon&&Object.hasOwn(gameIcons,key)?g.Shahak.icon(gameIcons[key]):icon(key);
+    var privacy = '<p class="friends__privacy">' + pictogram('lock') + '<span>' + T.friendPrivacy + '</span></p>';
     function button(id, label, glyph, cls) {
       return '<button class="btn btn--' + (cls || 'quiet') + '" type="button" data-friend="' + id + '">' +
-        (glyph ? icon(glyph) : '') + esc(label) + '</button>';
+        (glyph ? pictogram(glyph) : '') + esc(label) + '</button>';
     }
     function active() { return sheet.open && root.isConnected; }
     function apiForAccount() {
@@ -198,7 +206,7 @@
       if(game){
         const backButton=sheet.querySelector('[data-arena-back]');
         backButton.onclick=handlers.back||(()=>sheet.close());
-        backButton.setAttribute('aria-label',handlers.back?'חזרה':'חזרה למשחק');
+        backButton.setAttribute('aria-label',handlers.back?L('חזרה'):L('חזרה למשחק'));
         root.className='friends';
       }
       root.innerHTML = html;
@@ -290,7 +298,7 @@
         if (!active() || generation !== run) return;
         apiForAccount();
         if(result.name)watch(api);
-        if (invitation&&result.linked)load(null,'כבר חברים. אפשר לשלוח הזמנה ישירה למשחק.',result.linked);
+        if (invitation&&result.linked)load(null,L('כבר חברים. אפשר לשלוח הזמנה ישירה למשחק.'),result.linked);
         else if (invitation) consent(result, invitation);
         else {
           const c=peer&&result.friends.find(v=>v.id===peer&&!v.unavailable);
@@ -365,23 +373,23 @@
         };
         return button(id,title,glyph,cls);
       }
-      let title='דו־קרב חי',label='',desc='אחרי האישור בוחרים גודל קבוצה ומצב משחק. מנצחים בהפלות או במרוץ שערים, ללא הגבלת זמן.',buttons;
+      let title=L('דו־קרב חי'),label='',desc=L('אחרי האישור בוחרים גודל קבוצה ומצב משחק. נצחו בהפלות, במרוץ שערים או בלכידת הדגל, ללא הגבלת זמן.'),buttons;
       if(offered){
-        title=label=incoming?'הזמנה לדו־קרב חי':'מחכים לאישור';
-        desc='ההזמנה בתוקף עד '+new Date(l.expires).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'.';
-        buttons=(incoming?action('acceptLive','קבלת ההזמנה','accept','check','lit'):'')+
-          action('leaveLive',incoming?'דחייה':'ביטול ההזמנה',incoming?'decline':'cancel','x','glass');
+        title=label=incoming?L('הזמנה לדו־קרב חי'):L('מחכים לאישור');
+        desc=L('ההזמנה בתוקף עד')+' '+new Date(l.expires).toLocaleTimeString(english?'en-GB':'he-IL',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'.';
+        buttons=(incoming?action('acceptLive',L('קבלת ההזמנה'),'accept','check','lit'):'')+
+          action('leaveLive',incoming?L('דחייה'):L('ביטול ההזמנה'),incoming?'decline':'cancel','x','glass');
       }else if(accepted){
-        title=label='ההזמנה אושרה';
-        desc='בחרו מטוס וסמנו שאתם מוכנים לקרב.';
-        buttons=action('joinLive','כניסה לקרב','join','fighter','lit')+action('leaveLive','סיום','end','x','glass');
+        title=label=L('ההזמנה אושרה');
+        desc=L('בחרו מטוס וסמנו שאתם מוכנים לקרב.');
+        buttons=action('joinLive',L('כניסה לקרב'),'join','fighter','lit')+action('leaveLive',L('סיום'),'end','x','glass');
       }else{
-        if(valid&&l.action==='decline'&&l.mine)desc='ההזמנה נדחתה. אפשר לשחק בתורות או להזמין שוב בהמשך.';
-        else if(l?.action==='offer')desc='תוקף ההזמנה פג. אפשר להזמין שוב כששניכם מחוברים.';
-        buttons=action('inviteLive','הזמנה לדו־קרב חי','offer','fighter','lit');
+        if(valid&&l.action==='decline'&&l.mine)desc=L('ההזמנה נדחתה. אפשר לשחק בתורות או להזמין שוב בהמשך.');
+        else if(l?.action==='offer')desc=L('תוקף ההזמנה פג. אפשר להזמין שוב כששניכם מחוברים.');
+        buttons=action('inviteLive',L('הזמנה לדו־קרב חי'),'offer','fighter','lit');
       }
       const html='<section class="duel-invite'+(incoming||accepted?' on':'')+'"><header><strong>'+title+
-        '</strong><span dir="ltr">1 × 1</span></header><p>'+esc(desc)+'</p><div>'+buttons+'</div></section>';
+        '</strong><span dir="ltr">1v1 – 4v4</span></header><p>'+esc(desc)+'</p><div>'+buttons+'</div></section>';
       return {html,actions,incoming,label,expires:offered||accepted?l.expires:null,auto:accepted&&l.key===launchKey};
     }
     function join(c) {
@@ -404,7 +412,7 @@
       const eventName=d?.mode==='circuit'?T.friendCircuit:T.friendCombat;
       let info='';
       if(pending){
-        const until=new Date(d.expires).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+        const until=new Date(d.expires).toLocaleString(english?'en-GB':'he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
         info='<div class="friends__duel"><span>'+eventName+' · '+(status.sent?T.friendScore:T.friendTarget)+'</span><strong dir="ltr">'+d.score+
           '</strong><small>'+T.friendDue+' <bdi>'+esc(until)+'</bdi></small></div>';
       }else if(d&&d.answer>=0) {
@@ -412,21 +420,21 @@
           '<span><strong>'+status.me+'</strong>'+T.friendMine+'</span><small>'+T.friendVersus+'</small>'+
           '<span><strong>'+status.other+'</strong><bdi>'+esc(c.name)+'</bdi></span></div></div>';
       }else if(d)info=note(status.text);
-      const cancelLabel=game?(status.sent?'ביטול':'דחייה'):(status.sent?T.friendWithdraw:T.friendDecline);
+      const cancelLabel=game?(status.sent?L('ביטול'):L('דחייה')):(status.sent?T.friendWithdraw:T.friendDecline);
       const turnActions=(status.action?button('fly',status.action,'fighter','lit'):'')+
         (pending?button('cancelGame',cancelLabel,'x','glass'):'');
-      const turnCard=game?'<section class="duel-invite ak-turns'+(status.incoming?' on':'')+'"><header><strong>אתגר בתורות</strong><span dir="ltr">24h</span></header>'+
+      const turnCard=game?'<section class="duel-invite ak-turns'+(status.incoming?' on':'')+'"><header><strong>'+L('אתגר בתורות')+'</strong><span dir="ltr">24h</span></header>'+
         (info||'<p>'+T.friendDuelHint+'</p>')+'<div class="ak-match-actions">'+turnActions+'</div></section>':'';
       const liveCard=duel?.html||'';
       const gameCard=game?'<div class="ak-rival">'+Insignia.patch(Insignia.friendXP(c))+
         '<div class="friends__identity"><strong>'+esc(Insignia.info(Insignia.friendXP(c)).name)+'</strong>'+
-        '<small>שיא באתגרים · <bdi>'+(c.best||'—')+'</bdi></small></div>'+series(d)+'</div>'+
+        '<small>'+L('שיא באתגרים ·')+' <bdi>'+(c.best||'—')+'</bdi></small></div>'+series(d)+'</div>'+
         '<div class="ak-duels">'+(status.incoming&&!duel?.incoming?turnCard+liveCard:liveCard+turnCard)+'</div>':'';
-      paint(game?'מול '+c.name:T.friendGameLabel,(success?note(success):'')+(game?gameCard:
+      paint(game?L('מול')+' '+c.name:T.friendGameLabel,(success?note(success):'')+(game?gameCard:
         '<div class="friends__dossier" data-craft="'+Insignia.info(Insignia.friendXP(c)).kind+'"><header>'+face(c)+'</header>'+numbers(c)+
         '</div>'+(duel?.html||'')+info+series(d)+
         (d?'':'<p>'+T.friendDuelHint+'</p>')+
-        turnActions+'<p class="friends__privacy">'+icon('lock')+'<span>'+T.friendShared+'</span></p>'+back()),{
+        turnActions+'<p class="friends__privacy">'+pictogram('lock')+'<span>'+T.friendShared+'</span></p>'+back()),{
           ...duel?.actions,back:home,
           fly:function () {
             if(status.incoming&&d.expires<=Date.now()){detail(c);return;}
@@ -450,7 +458,7 @@
         const status=roundStatus(c),duel=liveEntry(c);
         const active=status.incoming||duel?.incoming;
         const hint=duel?.label||(status.incoming?T.friendIncoming+' · '+(c.round.mode==='circuit'?T.friendCircuit:T.friendCombat):
-          c.round?status.text:c.best?'שיא באתגרים · '+c.best:'הזמנה למשחק');
+          c.round?status.text:c.best?L('שיא באתגרים ·')+' '+c.best:L('הזמנה למשחק'));
         handlers['pilot'+i]=()=>{
           rosterPosition={peer:c.id,top:root.scrollTop};
           detail(c);
@@ -462,23 +470,23 @@
           });
           return '<div class="ak-invite-row"><button class="ak-pilot" type="button" data-friend="sendLive'+i+'">'+
             Insignia.patch(Insignia.friendXP(c))+'<span><strong dir="auto">'+esc(c.name)+'</strong><small>'+
-            (active?esc(hint):esc(Insignia.info(Insignia.friendXP(c)).name))+'</small></span><em>הזמנה</em></button>'+
-            '<button class="ak-duel-details" type="button" data-friend="pilot'+i+'" aria-label="'+esc('כרטיס טייס ואתגר בתורות · '+c.name)+'">'+icon('chevLeft')+'</button></div>';
+            (active?esc(hint):esc(Insignia.info(Insignia.friendXP(c)).name))+'</small></span><em>'+L('הזמנה')+'</em></button>'+
+            '<button class="ak-duel-details" type="button" data-friend="pilot'+i+'" aria-label="'+esc(L('כרטיס טייס ואתגר בתורות ·')+' '+c.name)+'">'+pictogram('chevLeft')+'</button></div>';
         }
         return '<button type="button" class="ak-pilot'+(active?' ak-incoming':'')+'" data-friend="pilot'+i+'">'+
-          Insignia.patch(Insignia.friendXP(c))+'<span><strong dir="auto">'+esc(c.name)+'</strong><small>'+esc(hint)+'</small></span>'+icon('chevLeft')+'</button>';
+          Insignia.patch(Insignia.friendXP(c))+'<span><strong dir="auto">'+esc(c.name)+'</strong><small>'+esc(hint)+'</small></span>'+pictogram('chevLeft')+'</button>';
       });
-      const add=api.create?button('add','הוספת חבר','personPlus','glass'):'';
+      const add=api.create?button('add',L('הוספת חבר'),'personPlus','glass'):'';
       const play=api.create&&api.liveInvite&&api.liveTicket&&g.OnlineDuel?
-        '<section class="ak-invite-link">'+button('playLink','שיתוף קישור למשחק','share','lit')+
-          '<p>קישור חד־פעמי לחניכי תחקיר. אישור הקישור מוסיף אתכם כחברים ופותח דו־קרב חי.</p></section>':'';
+        '<section class="ak-invite-link">'+button('playLink',L('שיתוף קישור למשחק'),'share','lit')+
+          '<p>'+L('קישור חד־פעמי לחניכי תחקיר. אישור הקישור מוסיף אתכם כחברים ופותח דו־קרב חי.')+'</p></section>':'';
       const room=ui.createRoom&&api.teamTicket;
       if(room)handlers.teamRoom=ui.createRoom;
-      const modes=room?'<section class="ak-invite-link ak-private">'+button('teamRoom','פתיחת חדר פרטי','fighter','glass')+
-        '<p><bdi>1v1 · 2v2 · 3v3</bdi> · משחק מהיר, דו־קרב או מרוץ שערים. משתפים קישור בלי להוסיף חברים.</p></section>':'';
-      paint('משחק אונליין',(success?note(success):'')+modes+play+
+      const modes=room?'<section class="ak-invite-link ak-private">'+button('teamRoom',L('פתיחת חדר פרטי'),'fighter','glass')+
+        '<p><bdi>1v1 · 2v2 · 3v3 · 4v4</bdi> '+L('· משחק מהיר, דו־קרב, מרוץ שערים ולכידת הדגל. משתפים קישור בלי להוסיף חברים.')+'</p></section>':'';
+      paint(L('משחק אונליין'),(success?note(success):'')+modes+play+
         (rows.length?'<div class="ak-pilots">'+rows.join('')+'</div>':
-          '<div class="ak-no-pilots">'+icon('fighter')+'<h3>עוד אין חברים לטיסה</h3><p>שתפו קישור לחברות כדי לטוס יחד או להתחרות בתורות.</p></div>')+add,handlers);
+          '<div class="ak-no-pilots">'+pictogram('fighter')+'<h3>'+L('עוד אין חברים לטיסה')+'</h3><p>'+L('שתפו קישור לחברות כדי לטוס יחד או להתחרות בתורות.')+'</p></div>')+add,handlers);
       root.classList.add('ak-roster');visiblePeer='';
       // A long roster may reorder when an invitation comes in. Restore the
       // pilot by ID rather than focusing the old row at the same index.
@@ -499,7 +507,7 @@
       var body = success ? note(success) : '';
       body+='<section class="friends__quick">'+
         '<button type="button" class="friends__alias" data-friend="edit" aria-label="'+esc(T.friendAlias+' · '+alias)+'">'+
-        Insignia.patch(Insignia.current())+'<span>'+T.friendName+'<strong dir="auto">'+esc(alias)+'</strong></span>'+icon('pencil')+'</button>'+
+        Insignia.patch(Insignia.current())+'<span>'+T.friendName+'<strong dir="auto">'+esc(alias)+'</strong></span>'+pictogram('pencil')+'</button>'+
         (!data.name?numbers({...stats,best:data.best})+privacy:'')+
         button('new',native?T.friendSend:T.friendCreate,native?'share':'personPlus','lit')+
         '<p>'+T.friendQuickHint+'</p></section>';
@@ -514,7 +522,7 @@
         };
         if(c.unavailable) {
           body+='<article class="friends__row"><header><strong>'+T.friendUnavailable+'</strong>'+
-            '<button type="button" class="iconbtn" data-friend="remove'+i+'" aria-label="'+T.friendRemove+'">'+icon('personMinus')+'</button></header></article>';
+            '<button type="button" class="iconbtn" data-friend="remove'+i+'" aria-label="'+T.friendRemove+'">'+pictogram('personMinus')+'</button></header></article>';
           return;
         }
         const status=roundStatus(c);
@@ -524,15 +532,15 @@
         const label=name+' · '+hint;
         body+='<article class="friends__row friends__pilot'+(status.incoming||duel?.incoming?' has-challenge':'')+'"><header>'+
           face(c)+'<button type="button" class="iconbtn" data-friend="remove'+i+'" aria-label="'+esc(T.friendRemove+' '+name)+'">'+
-          icon('personMinus')+'</button></header>'+numbers(c)+
+          pictogram('personMinus')+'</button></header>'+numbers(c)+
           '<button type="button" class="friends__open" data-friend="pilot'+i+'" aria-label="'+esc(label)+'">'+
-          icon('fighter')+'<span>'+esc(hint)+'</span>'+icon('chevLeft')+'</button></article>';
+          pictogram('fighter')+'<span>'+esc(hint)+'</span>'+pictogram('chevLeft')+'</button></article>';
       });
       if (data.pending.length) {
         body += '<h3>' + T.friendPending + '</h3>';
         data.pending.forEach(function (i,index) {
           actions['pending'+index] = function () { link(i.token,false,!!i.play); };
-          var until = new Date(i.expires).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+          var until = new Date(i.expires).toLocaleString(english?'en-GB':'he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
           body += button('pending'+index, T.friendUntil + ' ' + until, 'clock', 'glass');
         });
       }
@@ -550,14 +558,14 @@
       var stats = ui.totals();
       var head = invitation ? '<p>' + T.friendFrom + ' <strong dir="auto">' + esc(data.inviter) + '</strong></p>' : '';
       const play=!!(data.play&&invitation);
-      if(play)head='<p><strong dir="auto">'+esc(data.inviter)+'</strong> הזמין אותך לדו־קרב חי בשחק. האישור יוסיף אתכם כחברים ויפתח את המשחק.</p>';
-      paint(play?'הזמנה למשחק בשחק':invitation ? T.friendJoin : T.friendAlias, head +
+      if(play)head='<p><strong dir="auto">'+esc(data.inviter)+'</strong> '+L('הזמין אותך לדו־קרב חי בשחק. האישור יוסיף אתכם כחברים ויפתח את המשחק.')+'</p>';
+      paint(play?L('הזמנה למשחק בשחק'):invitation ? T.friendJoin : T.friendAlias, head +
         '<label class="friends__field">' + T.friendName +
           '<input class="input" dir="auto" data-friend-name maxlength="40" autocomplete="off" placeholder="' +
           esc(T.friendNameHint) + '" value="' + esc(publicName(data)) + '"></label>' +
         '<div class="friends__row"><h3>' + T.friendYourCard + '</h3>' + numbers({...stats,best:data.best}) + '</div>' + privacy +
         (invitation ? '' : '<p>' + T.friendLinkHint + '</p>') +
-        '<p role="alert" hidden></p>' + button('submit', play?'אישור חברות והצטרפות':invitation ? T.friendAccept : canShare()?T.friendSend:T.friendCreate, invitation ? 'check' : canShare()?'share':'personPlus','lit') +
+        '<p role="alert" hidden></p>' + button('submit', play?L('אישור חברות והצטרפות'):invitation ? T.friendAccept : canShare()?T.friendSend:T.friendCreate, invitation ? 'check' : canShare()?'share':'personPlus','lit') +
         (invitation ? button('decline',T.cancel) : back()), {
           back:home, decline:function () { sheet.close(); },
           submit:function () {
@@ -584,7 +592,7 @@
       playToken=play?key:'';
       if(play)issued.set(key,Date.now()+86400000);
       const url=inviteUrl(key),native=canShare(key);
-      paint(play?'קישור למשחק':T.friendLink,'<p>' + (play?'השאירו את המסך פתוח. כשהחבר יאשר תעברו להאנגר. הקישור חד־פעמי ותקף ל־24 שעות.':T.friendLinkHint) + '</p><input class="input" readonly dir="ltr" aria-label="' + T.friendLink +
+      paint(play?L('קישור למשחק'):T.friendLink,'<p>' + (play?L('השאירו את המסך פתוח. כשהחבר יאשר תעברו להאנגר. הקישור חד־פעמי ותקף ל־24 שעות.'):T.friendLinkHint) + '</p><input class="input" readonly dir="ltr" aria-label="' + T.friendLink +
         '" value="' + esc(url) + '"><div class="friends__actions">' +
         (native ? button('share',T.friendShare,'share','lit') : '') +
         button('copy',T.friendCopy,'copy',native ? 'glass' : 'lit') + '</div>' +
@@ -617,7 +625,7 @@
         try {
           await navigator.share(shareData(key));
           // Resolving the OS picker is not proof of delivery.
-          if(current())send.innerHTML=icon('share')+esc(T.friendShareAgain);
+          if(current())send.innerHTML=pictogram('share')+esc(T.friendShareAgain);
         } catch (err) {
           if(!current()||err?.name==='AbortError')return;
           status.hidden=false;status.textContent=T.friendReady;
@@ -630,8 +638,8 @@
       // inherits its orientation. The game controls are hidden underneath.
       sheet=game;
       sheet.innerHTML='<section class="ak-social-card"><header class="ak-panel-heading">'+
-        '<button type="button" class="ak-icon" data-arena-back aria-label="חזרה למשחק">'+icon('chevRight')+'</button>'+
-        '<h2 class="ak-social-title"></h2><button type="button" class="ak-icon friends__close" aria-label="סגירה">'+icon('x')+'</button>'+
+        '<button type="button" class="ak-icon" data-arena-back aria-label="'+L('חזרה למשחק')+'">'+pictogram('chevRight')+'</button>'+
+        '<h2 class="ak-social-title"></h2><button type="button" class="ak-icon friends__close" aria-label="'+L('סגירה')+'">'+pictogram('x')+'</button>'+
         '</header><div class="friends" tabindex="-1"></div></section>';
       root=sheet.querySelector('.friends');
       sheet.querySelector('.friends__close').onclick=()=>sheet.close();

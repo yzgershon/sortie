@@ -5,7 +5,8 @@
   const {project,model}=root.WingWorld;
   const {cos,sin,min,max,round,abs,atan2,sqrt,hypot}=Math;
   const sky='#73eeff',white='#f8fdff',orange='#ffcd75',red='#ff6955',mint='#78ffcc',navy='#051627';
-  const phrases={decoy:'היריב פיזר נורים',kill:'הפלה',supply:'סיוע זמין',repair:'תיקון בוצע',resupply:'החימוש חודש',shield:'מגן פעיל',ground:'פגיעה בקרקע',down:'המטוס נפגע',return:'חזרה לזירה',gate:'שער',dodge:'התחמקות'};
+  const L=root.WingLanguage.t;
+  const phrases=()=>({decoy:L('היריב פיזר נורים'),kill:L('הפלה'),supply:L('סיוע זמין'),repair:L('תיקון בוצע'),resupply:L('החימוש חודש'),shield:L('מגן פעיל'),ground:L('פגיעה בקרקע'),down:L('המטוס נפגע'),return:L('חזרה לזירה'),gate:L('שער'),dodge:L('התחמקות')});
   const timeLabel=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
   const rangeLabel=n=>n>999?(n/1000).toFixed(1)+' km':round(n)+' m';
   const rect=(x,y,w,h)=>[x-w/2,y-h/2,w,h];
@@ -30,7 +31,7 @@
       if(border){ctx.strokeStyle=border;ctx.lineWidth=1;ctx.stroke();}
     }
     function label(value,x,y,color=white,size=12,weight=700,mono=true,align='center',outline=false) {
-      ctx.direction=mono?'ltr':'rtl';
+      ctx.direction=mono||root.WingLanguage.english?'ltr':'rtl';
       ctx.font=weight+' '+size+'px '+(mono?'"SFMono-Regular",Consolas,monospace':'ShahakRubik,"Rubik",Arial,sans-serif');
       ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=color;
       if(outline){ctx.strokeStyle='#041729ab';ctx.lineWidth=3;ctx.strokeText(value,x,y);}
@@ -178,7 +179,7 @@
       ctx.save();
       ctx.globalAlpha=alpha;
       const name=String(k.name||'').slice(0,13);
-      const msg='הפלה  ·  '+name;
+      const msg=L('הפלה  ·')+'  '+name;
       const width=min(w*.69,clamp(112+name.length*7,116,215)),half=width/2;
       const slide=o.calm?0:Math.pow(max(0,1-age*6),2)*14;
       ctx.translate(x,y+slide);
@@ -247,211 +248,6 @@
         ctx.globalAlpha=1;
       }
     }
-    function fastener(x,y,r){
-      circle(x,y+1,r+.7,'#8399a68c',1,true);
-      circle(x,y,r+.45,'#020912',1,true);
-      circle(x,y,r*.76,'#607382',1,true);
-      line(x-r*.44,y+r*.29,x+r*.44,y-r*.29,'#162231',.91);
-    }
-    function cockpit(){
-      const bottomY=h*.82,center=w*.5;
-      const glass=ctx.createLinearGradient(0,bottomY-46,0,h);
-      glass.addColorStop(0,c.haze?'#6c5a51':'#455764');
-      glass.addColorStop(.15,'#2a3640');glass.addColorStop(.25,'#111923');glass.addColorStop(1,'#060c14');
-      const skyLight=clamp(dot(c.sun,c.axes[2]),0,1);
-      const rimLight=c.haze?'#f8b679':'#bad9ec';
-      for(const sign of [1,-1]) {
-        ctx.save();if(sign<0){ctx.translate(w,0);ctx.scale(-1,1);}
-        ctx.beginPath();ctx.moveTo(-5,h*.77);
-        ctx.bezierCurveTo(w*.04,h*.37,-w*.1,h*.28,w*.25,-h*.07);
-        const thick=max(10,min(35,w*.021));
-        for(const [k,col] of [[1,'#080f17'],[.83,'#3e5161'],[.67,'#182635'],[.31,'#203441'],[.05,'#687e8a']]){
-          ctx.lineWidth=thick*k;ctx.strokeStyle=col;ctx.stroke();
-        }
-        // Small recessed screws follow the same cubic arch as the canopy.
-        if(!tiny)for(let i=1;i<=8;i++){
-          const a=i*.105,b=1-a;
-          const x=-5*b*b*b+w*(.12*b*b*a-.30*b*a*a+.25*a*a*a);
-          const y=h*(.77*b*b*b+1.11*b*b*a+.84*b*a*a-.07*a*a*a);
-          if(y>top+49)fastener(x,y,thick*.117);
-        }
-        ctx.restore();
-      }
-      const hudWidth=min(w*.56,h*.54),k=hudWidth/2,y=h*.29,x=center;
-      // Transparent combiner. These marks show the actual pitch and bank.
-      const combiner=[[x-k,bottomY-26],[x-k*.85,y],[x-k*.74,y-15],[x+k*.74,y-15],[x+k*.85,y],[x+k,bottomY-26]];
-      const film=ctx.createLinearGradient(x-k,y-11,x+k,bottomY);
-      film.addColorStop(0,'#87f8e840');film.addColorStop(.155,'#20876521');
-      film.addColorStop(.52,'#13342c30');film.addColorStop(1,'#0b474c45');
-      path(combiner,film,0,true);
-      path(combiner.map(([p,q])=>[p,q+2]),'#071d286e',2);
-      path(combiner,'#c8ffebae',1.6);
-      ctx.save();ctx.clip();ctx.translate(x,c.cy);
-      ctx.rotate(atan2(c.axes[0][1],c.axes[1][1]));
-      const pitch=Math.asin(clamp(c.axes[2][1],-1,1));
-      const plane=round(pitch*180/PI/5);
-      for(let n=plane-3;n<=plane+3;n++){
-        const dy=Math.tan(pitch-n*PI/36)*c.f;
-        const span=k*(n===0?.75:n%2?.34:.46),inner=min(29,span*.60);
-        if(abs(dy)>h*.20)continue;
-        for(const sign of [-1,1]){
-          const x0=sign*inner,x1=sign*span;
-          ctx.setLineDash(n<0?[4,3]:[]);
-          const ticks=[[x0,dy],[x1,dy],[x1,dy+Math.sign(n)*5]];
-          path(ticks,'#1035278c',2.7);path(ticks,'#91ffcdcc',1.1);ctx.setLineDash([]);
-          if(n%2===0&&k>(n===0?157:95))label(n*5,x1+sign*15,dy,mint,10,600,true,'center',true);
-        }
-      }
-      ctx.restore();
-      const rim=[[0,h*.7],[w*.23,bottomY],[x-k,bottomY-20],[x-k*.84,bottomY-38],[x+k*.84,bottomY-38],
-        [x+k,bottomY-20],[w*.77,bottomY],[w,h*.7]];
-      path([...rim,[w,h],[0,h]],glass,1,true);
-      path(rim,'#060b13',8);path(rim,'#354859',4);
-      path(rim,rimLight,1);
-      ctx.save();
-      path([...rim,[w,h],[0,h]],'#070c1518',1,true);ctx.clip();
-      // The coaming catches the light as the aircraft turns.
-      const lightPos=x+w*.8*dot(c.sun,c.axes[0]);
-      const reflection=ctx.createRadialGradient(lightPos,bottomY-60,5,lightPos,bottomY-50,w*.47);
-      reflection.addColorStop(0,rimLight);reflection.addColorStop(1,rimLight+'00');
-      ctx.globalAlpha=.28*skyLight;ctx.fillStyle=reflection;ctx.fillRect(0,h*.57,w,h*.43);
-      ctx.restore();
-      for(const side of [-1,1]){
-        const inset=x+side*k*.844;
-        const mount=[[inset-side*11,bottomY-40],[inset+side*2,bottomY-40],
-          [x+side*(k+11),bottomY-17],[x+side*(k+7),bottomY+23],[inset-side*6,bottomY+19]];
-        path(mount,'#0a121b',1,true);path(mount,'#53616c',1);
-        fastener(inset-side*3,bottomY-32,2.2);
-        if(!compact&&!tiny){
-          fastener(x+side*(k-7),bottomY-11,2.4);
-          const flange=x+side*w*.368;
-          for(let i=0;i<7;i++){
-            const q=flange+side*(i-3)*6,t=bottomY-11-side*(q-flange)*.34;
-            line(q,t,q+side*6,t+9,'#010913',3.2);
-            line(q-1,t,q+side*5,t+9,'#7892a047',.86);
-          }
-        }
-      }
-      // Angled glareshield, recessed instruments and a live attitude gyro.
-      // Fit the two auxiliary displays between the thumb zones. In a very
-      // narrow view, retain the combiner and the center engine panel.
-      const space=(w-(o.safeLeft||0)-(o.safeRight||0))*.5-(coarse?(tiny?150:142):20);
-      const dialH=min(128,h*.194),dialW=min(dialH*1.25,(space-45)*.66);
-      const middle=min(174,max(86,h*.275),w*.40);
-      const cy=h-bottom-dialH*.5-7;
-      const sc=clamp(dialH/100,.57,1.23);
-      const engine=clamp((u.speed-85)/260,0,1),fuel=clamp(u.gas??1,0,1);
-      const thrust=u.boost?1:engine*.84+.16;
-      const heading=round((atan2(c.axes[2][0],c.axes[2][2])*180/PI+360)%360)%360;
-      const alt=u.p[1],clearance=alt-(s.land||root.WingSim).floor(u.p[0],u.p[2]);
-      function bezel(mx,my,bw,bh) {
-        panel(mx,my+3,bw+17*sc,bh+19*sc,'#03070a',6*sc,'#000');
-        const face=ctx.createLinearGradient(mx,my-bh*.5-7*sc,mx,my+bh*.5+7*sc);
-        face.addColorStop(0,'#55646b');face.addColorStop(.06,'#27313a');face.addColorStop(.92,'#141b21');face.addColorStop(1,'#080d12');
-        panel(mx,my,bw+15*sc,bh+16*sc,face,5*sc,'#111823');
-        panel(mx,my,bw+4*sc,bh+5*sc,'#02080b',3,'#65717a');
-        panel(mx,my,bw,bh,'#061c1c',2,'#091011');
-        for(const q of [-1,1]){
-          for(let n=-2;n<=2;n++){
-            const bx=mx+n*bw/5.8,by=my+q*(bh/2+5.5*sc);
-            panel(bx,by+sc,bw*.113,4.7*sc,'#05090b',1);
-            panel(bx,by,bw*.099,4*sc,'#536062',1);
-            line(bx-bw*.03,by-sc,bx+bw*.03,by-sc,'#abbabc66',.7);
-          }
-          for(const a of [-1,1])fastener(mx+q*(bw/2+4*sc),my+a*(bh/2+4*sc),1.9*sc);
-        }
-      }
-      const dataY=cy+1;
-      const cap=middle*.5+10*sc;
-      panel(x,cy,middle+20*sc,dialH+20*sc,'#080e14',5,'#36424c');
-      bezel(x,cy,middle,dialH);
-      const chip=tiny?9:clamp(middle*.085,10,14);
-      const hp=clamp(u.health/100,0,1);
-      const gun=u.reload>0?'RLD':u.ammo;
-      label(s.mode==='circuit'?'NAV   '+s.gate+'/'+s.goal:'GUN '+gun+'   MSL '+u.missiles,x,cy-dialH*.36,'#d2fff0',chip);
-      for(const [i,n,v,col] of [[-1,'HP',hp,hp>.35?mint:red],[0,'AB',1-u.heat,u.cooling?orange:sky],[1,'FUEL',fuel,fuel<.2?orange:mint]]){
-        const y1=dataY+dialH*(.09+i*.215);
-        const tx=x-middle*.46,track=middle*.365;
-        label(n,tx,y1,col,chip-1,600,true,'left');
-        const x1=x-middle*.13;
-        for(let m=0;m<15;m++){
-          const a=x1+m*track/15;
-          ctx.fillStyle=m<round(v*15)?col:'#204342';ctx.fillRect(a,y1-3,track/15*.74,6);
-        }
-        label(round(v*100),x+middle*.455,y1,col,chip,700,true,'right');
-      }
-      if(dialW>=62&&cap+12*sc+dialW<space+18){
-        for(const sign of [-1,1]){
-          const mx=x+sign*(cap+11*sc+dialW*.5),my=cy;
-          const dw=dialW,dh=dialH;
-          bezel(mx,my,dw,dh);
-          const radius=min(dw*.35,dh*.397);
-          ctx.save();ctx.translate(mx,my);
-          if(sign===-1){
-            circle(0,0,radius+2,'#a0f7f3',.8);
-            ctx.save();ctx.beginPath();ctx.arc(0,0,radius,0,TAU);ctx.clip();
-            ctx.rotate(atan2(c.axes[0][1],c.axes[1][1]));
-            const off=pitch*radius*.87;
-            ctx.fillStyle='#207598';ctx.fillRect(-radius,-radius,radius*2,radius*2);
-            ctx.fillStyle='#75462e';ctx.fillRect(-radius,off,radius*2,radius*3);
-            line(-radius,off,radius,off,'#f8f4d8',1.3);
-            for(let i=-8;i<=8;i++){
-              if(!i)continue;
-              const dx=radius*(i%2?.15:.30),dy=off+radius*i*.15;
-              line(-dx,dy,dx,dy,'#e2eff0aa',1);
-            }
-            ctx.restore();
-            for(let a=-6;a<=6;a++){
-              const phi=PI*a/12,r=radius+(a%3?2:4);
-              line(sin(phi)*r,-cos(phi)*r,sin(phi)*(radius-2),-cos(phi)*(radius-2),white,1);
-            }
-            for(const q of [-1,1]){
-              const pts=[[q*radius*.69,0],[q*radius*.3,0],[q*radius*.21,4*sc],[q*2*sc,0]];
-              path(pts,'#010910',4);path(pts,'#ffe477',1.7);
-            }
-            panel(0,radius*.81,radius*1.05,chip+2,'#031516',1);
-            label(String(heading).padStart(3,'0'),0,radius*.83,white,chip);
-          }else{
-            const r=radius*.82,dy=-dh*.112;
-            for(let i=0;i<=20;i++){
-              const a=PI*(.78+1.44*i/20);
-              const l=r-(i%5?2:5)*sc;
-              line(cos(a)*l,dy+sin(a)*l,cos(a)*r,dy+sin(a)*r,i>17?orange:mint,i%5?.7:1.3);
-            }
-            circle(0,dy,r+3*sc,u.boost?orange:mint,3*sc,false,PI*.78,PI*(.78+1.44*thrust));
-            label(round(thrust*100)+'%',0,dy,white,chip+1);
-            label(u.boost?'A/B':o.input.brake?'BRK':'RPM',0,dy+r*.75,u.boost?orange:mint,chip-1);
-            label('AGL '+round(clearance),0,dh*.337,clearance<120?orange:mint,chip);
-          }
-          ctx.restore();
-        }
-      }
-      // Collimated tapes, flight path, bank index and a live clearance cue.
-      const tape=min(k-25,h*.188),mid=c.cy;
-      for(const q of [-1,1]){
-        const tx=x+q*tape,val=q<0?u.speed*3.6:alt;
-        const step=q<0?25:50;
-        panel(tx,mid,42,18,'#092218a8',1,mint);
-        label(round(val),tx,mid,mint,12,700,true,'center',true);
-        label(q<0?'KM/H':'ALT M',tx,mid+17,mint,9,600,true,'center',true);
-        for(let i=-5;i<=5;i++){
-          const pos=(i+val%step/step)*9;
-          if(pos>=-11&&pos<24||abs(pos)>h*.105)continue;
-          const xx=tx+q*15;
-          line(xx,mid+pos,xx-q*(i%2?6:12),mid+pos,mint,1);
-        }
-      }
-      if(!o.orbit&&!o.lookY){
-        const [vx,vy]=project(c,add(c.eye,u.v));
-        if(hypot(vx-x,vy-c.cy)>10&&abs(vx-x)<tape-15&&vy>y-12&&vy<bottomY-44){
-          circle(vx,vy,5,mint,1.6);
-          for(const q of [-1,1])line(vx+q*5,vy,vx+q*12,vy,mint,1.4);
-          line(vx,vy-5,vx,vy-11,mint,1.4);
-        }
-      }
-      if(clearance<130)label('ALT '+round(clearance),center,c.cy+min(60,h*.14),orange,12,700,true,'center',true);
-      if(u.shield>0)label('מגן '+Math.ceil(u.shield),center,cy-dialH*.5-21,sky,13,700,false,'center',true);
-    }
     function gateTarget(g){
       const p=project(c,g.p);
       if(!within(p))return;
@@ -480,6 +276,13 @@
       const attacking=target.firingAtYou>s.time;
       const color=attacking?'#ff6741':locked&&u.lock>=1?mint:locked?orange:near?'#fff8d6':'#ffad88';
       if(z<5||x<20||y<top+54||x>w-20||y>h-bottom-48)return;
+      if(s.flags&&!locked&&!attacking&&distance>1450){
+        // At long range a small contact is enough. Let pilots read the
+        // flag marker before the formation spreads out.
+        path([[x-4,y],[x,y-4],[x+4,y],[x,y+4],[x-4,y]],'#3e1a19',3);
+        path([[x-4,y],[x,y-4],[x+4,y],[x,y+4],[x-4,y]],'#ff816d',1.5);
+        return;
+      }
       const r=clamp(11+c.f*7/max(z,48),12,42);
       ctx.save();
       ctx.shadowColor='rgba(10,27,39,.65)';ctx.shadowBlur=2;
@@ -492,7 +295,11 @@
         circle(x,y,r+6,'#12253482',4);
         circle(x,y,r+6,color,3,false,-PI/2,-PI/2+TAU*u.lock);
       }
-      if(attacking||first||locked||(!compact&&distance<1500)){
+      const baseInSight=s.flags&&s.flags.some(b=>{
+        const [bx,by,bz]=project(c,b.p);
+        return bz>0&&hypot(x-bx,y-by)<40;
+      });
+      if(attacking||locked||!baseInSight&&(first||!compact&&distance<1500)){
         const range=rangeLabel(distance),title=target.name+'  '+range,ty=y-r-17;
         const width=title.length*6.7+12,tx=clamp(x,width/2+2,w-width/2-2);
         panel(tx,ty,width,18,attacking?'#520f08ec':'rgba(35,24,32,.72)',4);
@@ -502,7 +309,7 @@
       }
       ctx.restore();
     }
-    function pointer(p,gate) {
+    function pointer(p,gate,color=null) {
       const d=sub(p,u.p),X=dot(d,c.axes[0]),Y=-dot(d,c.axes[1]),Z=dot(d,c.axes[2]);
       const [x,y]=project(c,p);
       if(Z>0&&x>20&&x<w-20&&y>top+66&&y<h-bottom-64)return;
@@ -516,7 +323,7 @@
       const px=c.cx+cos(angle)*q,py=c.cy+sin(angle)*q;
       ctx.save();ctx.translate(px,py);ctx.rotate(angle);
       const triangle=[[9,0],[-7,-8],[-4,0],[-7,8]];
-      path(triangle,'#061732aa',5);path(triangle,gate?sky:orange,0,true);ctx.restore();
+      path(triangle,'#061732aa',5);path(triangle,color||(gate?sky:orange),0,true);ctx.restore();
       label(rangeLabel(length(d)),px-cos(angle)*12,py+17,white,11,700,true,'center',true);
     }
     function aim() {
@@ -560,7 +367,7 @@
           circle(x,y,25,u.jammed?red:u.gunHeat>.7?orange:sky,3,false,from,mix(from,to,u.gunHeat));
         }
       }
-      if(u.lock)label(u.lock>=1?'שחרור לשיגור':'נעילה',x,y+43,u.lock>=1?mint:orange,14,700,false,'center',true);
+      if(u.lock)label(u.lock>=1?L('שחרור לשיגור'):L('נעילה'),x,y+43,u.lock>=1?mint:orange,14,700,false,'center',true);
       if(!coarse && o.cursor) {
         const [mx,my]=o.cursor;
         line(x,y,mx,my,'#f4ffff44',1);
@@ -605,46 +412,129 @@
       label(Math.round(val),x,y,white,wide?15:13);
       label(unitLabel,x,y+19,white,10,700,true,'center',true);
     }
+    function flagColor(team){return ((s.teamIndex||0)^team)?'#ff615b':'#5cb7ff';}
+    // The capture boundary follows the same finite cylinder as scoring.
+    // All guides and the cloth use world coordinates and the live camera.
+    function flagScene(){
+      if(!s.flags||u.respawn)return;
+      const {FLAG_RADIUS:r,FLAG_HEIGHT:t}=root.WingSim;
+      for(const [team,home] of s.flags.entries()){
+        const color=flagColor(team),center=project(c,home.p);
+        const dist=length(sub(home.p,u.p));
+        const count=dist<1200?48:24;
+        let pair=null;
+        for(let i=0;i<=count;i++){
+          const a=TAU*i/count;
+          const xyz=y=>project(c,add(home.p,[cos(a)*r,y,sin(a)*r]));
+          const hi=xyz(t),lo=xyz(-t);
+          if(pair&&min(hi[2],lo[2],pair[0][2],pair[1][2])>4){
+            path([pair[0],hi,lo,pair[1]],color+'1d',0,true);
+            path([pair[0],hi],color+'b5',1.45);path([pair[1],lo],color,2.1);
+            if(i%4===0)path([hi,lo],color+'76',1.2);
+          }
+          pair=[hi,lo];
+        }
+        if(within(center,45)&&dist>215){
+          const [x,y]=center;
+          const r=clamp(c.f*40/center[2],7,19);
+          const on=home.carrier==null&&s.tick>=home.unlock;
+          circle(x,y,r+4,'#041b30aa',0,true);
+          circle(x,y,r+4,color,1.6);
+          if(on){
+            line(x-r*.4,y-r*.73,x-r*.4,y+r*.75,white,1.7);
+            path([[x-r*.38,y-r*.72],[x+r*.8,y-r*.72],[x+r*.5,y-r*.22],[x+r*.8,y+r*.18],[x-r*.38,y+r*.18]],color,0,true);
+          }else path([[x-r*.6,y],[x,y-r*.58],[x+r*.6,y],[x,y+r*.58],[x-r*.6,y]],color,1.7);
+          if(!team&&s.flags[1].carrier===u.id||team&&home.carrier==null)
+            label(rangeLabel(dist),x,y+r+16,white,12,700,true,'center',true);
+        }
+        if(home.carrier==null)continue;
+        const pilot=s.actors.find(j=>j.id===home.carrier);
+        if(!pilot||pilot.respawn||pilot===u&&o.enter>.45)continue;
+        const axes=basis(pilot.yaw,pilot.pitch,root.WingSim.rollAngle(pilot));
+        const hand=local(pilot.p,axes,pilot===u?1:0,1.8,-3.5);
+        const d=length(sub(hand,c.eye)),scale=pilot===u?.85:clamp(d/c.f*7,1,5);
+        const rootP=project(c,hand);
+        if(!within(rootP,80))continue;
+        let prev;
+        for(let i=0;i<=12;i++){
+          const a=i/12,k=sin(a*8-s.time*9)*a;
+          const seam=y=>project(c,local(hand,axes,scale*a*4.3,scale*(y+1.6+k*.47),scale*(-a*6.3+cos(a*4-s.time*4)*a*.7)));
+          const band=[seam(2.45),seam(.2)];
+          if(!i)path([rootP,band[0]],'#e2edf6',1.6);
+          else if(band[0][2]>1&&band[1][2]>1){
+            const flap=[prev[0],band[0],band[1],prev[1]];
+            path(flap,color,1);path(flap,color,0,true);
+            path(flap,'rgba(15,18,39,'+(.1+.1*cos(a*9-s.time*8))+')',0,true);
+            path([prev[0],band[0]],'#f8f4dcaf',1);
+          }
+          prev=band;
+        }
+        if(pilot!==u){
+          const [x,y]=rootP;
+          const h=clamp(15+c.f*5/max(1,d),15,35);
+          path([[x-h-8,y-12],[x-h-8,y+6]],white,2);
+          path([[x-h-8,y-12],[x-h+7,y-12],[x-h+4,y-8],[x-h+7,y-3],[x-h-8,y-3]],color,0,true);
+        }
+      }
+    }
     function threatCompass(){
       if(u.respawn||s.interval||s.mode==='circuit')return false;
       const shots=s.enemies.filter(e=>e.firingAtYou>s.time&&!e.respawn);
       const missile=s.warning;
       if(!missile&&!shots.length)return false;
-      const bearing=j=>{const d=sub(j.p,u.p);return wrap(atan2(d[0],d[2])-u.yaw);};
-      const clk=a=>((Math.round(a*6/PI)+12)%12)||12;
-      const wedge=(a,missile)=>{
-        const r=tiny?43:59,rot=a-PI*.5,col=missile?'#ff4939':'#ffb23e';
-        ctx.save();ctx.translate(c.cx,c.cy);ctx.rotate(rot);
-        circle(0,0,r,'#281519bf',7,false,-.33,.33);
-        circle(0,0,r,col,3.4,false,-.33,.33);
-        path([[r+11,0],[r-1,6],[r-1,-6]],'#290c10',3);
-        path([[r+11,0],[r-1,6],[r-1,-6]],col,0,true);
-        ctx.restore();
+      // Project the bearing against the actual camera, including a roll,
+      // so a silent edge cue never points into the wrong half of the glass.
+      const wedge=(p,alert)=>{
+        const d=sub(p,u.p),a=atan2(dot(d,c.axes[0]),dot(d,c.axes[2]));
+        const r=tiny?39:54,col=alert?'#ff6048':'#ffb23e';
+        ctx.save();ctx.translate(c.cx,c.cy);ctx.rotate(a-PI*.5);
+        circle(0,0,r,'#301617a8',6,false,-.26,.26);
+        circle(0,0,r,col,3,false,-.26,.26);
+        path([[r+9,0],[r,4],[r,-4]],'#2c1212',2);
+        path([[r+9,0],[r,4],[r,-4]],col,0,true);ctx.restore();
       };
-      shots.sort((a,b)=>b.firingAtYou-a.firingAtYou);
-      for(const j of shots)wedge(bearing(j),false);
-      const x=w/2,y=top+(tiny?62:76);
-      if(missile){
-        wedge(missile.angle,true);
-        const eta=missile.eta;
-        const urgent=eta!=null&&eta<1.35;
-        const action=!u.flareCount?'אין נורים':u.flareWait>0?'טעינה '+u.flareWait.toFixed(1)+' ש׳':
-          (coarse||s.mode==='duel'?'נורים עכשיו':'נורים עכשיו  F');
-        const name=String(missile.source||'').slice(0,10);
-        const header='טיל · '+name+' · שעה '+clk(missile.angle);
-        const width=min(w<510?w-28:300,276);
-        panel(x,y,width,41,urgent?'#9c2318f5':'#401419ef',3,'#ff7556');
-        label(header,x,y-9,'#ffcab3',12,700,false);
-        label((eta==null?'—':'≈'+max(.1,eta).toFixed(1)+'s')+'   '+round(missile.dist)+'m',x-width*.235,y+8,white,13);
-        label(action,x+width*.222,y+8,'#ffdc97',13,750,false);
-        line(x-width/2,y+20,x-width/2+width*clamp((eta??4)/4,.01,1),y+20,'#ff674c',2.5);
-      }else{
-        const j=shots[0],a=bearing(j);
-        const text='ירי · '+j.name+' · שעה '+clk(a)+(shots.length>1?'  +'+(shots.length-1):'');
-        panel(x,y-5,min(240,text.length*8+22),23,'#341a11ec',3,'#f49e44');
-        label(text,x,y-5,'#ffda9b',13,750,false);
+      for(const j of shots)wedge(j.p,false);
+      if(!missile)return true;
+      const {dial}=missile,eta=root.WingSim.impactTime(s,o.solo);
+      const rocket=dial&&s.rockets.find(v=>v.key===dial.key);
+      if(rocket)wedge(rocket.p,true);
+      const urgency=eta!=null&&eta<1.25,ready=u.flareCount>0&&u.flareWait<=0;
+      const action=!u.flareCount?L('אין נורים'):u.flareWait>0?L('טעינה')+' '+u.flareWait.toFixed(1):
+        !dial?L('נורים'):dial.ok?L('עכשיו'):coarse?L('לחצו בירוק'):L('F בירוק').replace('F',o.flareKey||'F');
+      const ratio=tiny?.83:1,base=top+(tiny?44:53);
+      ctx.save();ctx.translate(w/2,base);ctx.scale(ratio,ratio);
+      const a=ready&&dial?.ok;
+      panel(0,40,221,78,'#071724f0',9,a?'#67ffb8':urgency?'#ff866b':'#ffab688c');
+      const angle=f=>PI*(1.12+f*.76),cx=0,cy=78,r=63;
+      if(dial){
+        const green=ready?'#4af597':'#64766c';
+        ctx.lineCap='butt';
+        circle(cx,cy,r,'#486170',9,false,angle(0),angle(1));
+        for(let n=0;n<=20;n++){
+          const t=angle(n/20);
+          line(cos(t)*(r+6),cy+sin(t)*(r+6),cos(t)*(r+(n%5?8:10)),cy+sin(t)*(r+(n%5?8:10)),'#afcaddaa',1);
+        }
+        circle(cx,cy,r,green,10,false,angle(dial.center-dial.half),angle(dial.center+dial.half));
+        for(const s of [-1,1]){
+          const t=angle(dial.center+dial.half*s);
+          line(cos(t)*(r-7),cy+sin(t)*(r-7),cos(t)*(r+7),cy+sin(t)*(r+7),'#e5fff4',1.6);
+        }
+        const t=angle(dial.needle);
+        ctx.save();ctx.translate(cx,cy);ctx.rotate(t);
+        const needle=[[25,-1],[r+8,-2.5],[r+11,0],[r+8,2.5],[25,1],[25,-1]];
+        path(needle,'#071827',2.5);path(needle,'#fff',0,true);ctx.restore();
       }
-      return true;
+      const ink=urgency?'#ff856c':'#ffe0b4';
+      label(eta==null?'—':max(.1,eta).toFixed(1)+' s',-79,22,ink,14);
+      label(rangeLabel(missile.dist),80,22,white,12);
+      panel(0,60,99,24,a?'#74ffc2':'#1a3243',5);
+      label(action,0,60,a?'#032918':ready?'#c5ffda':orange,13,750,false);
+      for(const k of [-1,1]){
+        const x=k*81;
+        path([[x-k*10,54],[x,60],[x-k*10,66]],a?'#77ffc3':'#8da5b6',2);
+        path([[x-k*2,54],[x+k*8,60],[x-k*2,66]],a?'#77ffc3':'#8da5b6',2);
+      }
+      ctx.restore();return true;
     }
     function compass(){
       const heading=(atan2(c.axes[2][0],c.axes[2][2])/TAU*360+360)%360, y=top+(tiny?49:61);
@@ -668,18 +558,21 @@
       edge.addColorStop(0,'#041732bc');edge.addColorStop(.23,'#04173200');
       edge.addColorStop(.68,'#04173200');edge.addColorStop(1,'#021223d9');
       ctx.fillStyle=edge;ctx.fillRect(0,0,w,h);
-      if(o.cockpit)cockpit();
+      if(c.seat>.63)root.WingCockpit.draw(ctx,c,s,o);
       const circuit=s.mode==='circuit',duel=s.mode==='duel'||s.format==='dogfight',ct=circuit?s.gate:u.kills;
       const left=s.limit?max(0,Math.ceil(s.limit-s.time)):Math.floor(s.time);
       const center=w/2,small=compact||tiny;
       const statusY=top+(tiny?23:30);
-      const pad=compact?51:74;
-      panel(center,statusY,pad*2+46,32,'rgba(6,23,44,.77)',9,'#e2faff40');
-      label(s.points?s.points[1]:duel?'יריב '+s.enemies[0].kills:ct+'/'+s.goal,center-pad,statusY,s.points?red:duel?orange:sky,small?13:15,700,!duel);
-      label(s.points&&!s.limit?'×'+s.goal:timeLabel(left),center,statusY,s.limit&&left<=10?orange:white,small?15:17);
-      label(s.points?s.points[0]:duel?'אני '+ct:s.score,center+pad,statusY,s.points?mint:duel?sky:orange,small?13:15,700,!duel);
-      for(const a of [-1,1])line(center+a*pad*.5,statusY-6,center+a*pad*.5,statusY+6,'#fff4');
-      if(!s.warning&&!s.enemies.some(e=>e.firingAtYou>s.time))compass();
+      const versus=duel&&!s.points;
+      const pad=versus?(compact?clamp((w-198)/2,48,59):75):(compact?51:74);
+      const statusSize=versus&&w<370?11:small?13:15;
+      panel(center,statusY,pad*2+(versus?84:46),32,'rgba(6,23,44,.77)',9,'#e2faff40');
+      label(s.points?s.points[1]:duel?L('יריב')+' '+s.enemies[0].kills:ct+'/'+s.goal,center-pad,statusY,s.flags?flagColor(1):s.points?red:duel?orange:sky,statusSize,700,!duel);
+      label((s.points||duel)&&!s.limit?'×'+s.goal:timeLabel(left),center,statusY,s.limit&&left<=10?orange:white,small?15:17);
+      label(s.points?s.points[0]:duel?L('אני')+' '+ct:s.score,center+pad,statusY,s.flags?flagColor(0):s.points?mint:duel?sky:orange,statusSize,700,!duel);
+      const divide=pad*(versus&&!s.limit?.42:.5);
+      for(const a of [-1,1])line(center+a*divide,statusY-6,center+a*divide,statusY+6,'#fff4');
+      if(c.seat<.65&&!s.warning&&!s.enemies.some(e=>e.firingAtYou>s.time))compass();
       if(!u.respawn){
         if(circuit){
           if(s.gates[s.gate]) {gateTarget(s.gates[s.gate]);pointer(s.gates[s.gate].p,true);}
@@ -691,16 +584,35 @@
             return length(d)+1400*(1-dot(unit(d),c.axes[2]));
           };
           contacts.sort((a,b)=>rank(a)-rank(b));
-          for(let i=contacts.length-1;i>=0;i--)marker(contacts[i],i===0);
-          if(contacts.length)pointer(contacts[0].p,false);
+          // Distant formations can project into one reticle. Keep the
+          // nearest bracket unless the other pilot is firing or locked.
+          const marked=[];
+          for(const j of contacts){
+            const [x,y,z]=project(c,j.p);
+            if(z<5)continue;
+            if(u.locked!==j&&j.firingAtYou<=s.time&&marked.some(p=>hypot(x-p[0],y-p[1])<21))continue;
+            marked.push([x,y,j]);
+          }
+          for(let i=marked.length-1;i>=0;i--)marker(marked[i][2],i===0);
+          if(s.flags){
+            const dest=root.WingSim.flagTarget(s);
+            pointer(dest.p,false,flagColor(dest.team));
+          }else if(contacts.length)pointer(contacts[0].p,false);
         }
         aim();
-        if(o.cockpit)return;
+        if(c.seat>.65)return;
         const margin=compact?35:53;
         const height=tiny&&coarse?min(c.cy,h-bottom-202):c.cy;
         const y=coarse&&tiny?max(top+95,height):c.cy;
-        if(s.format!=='quick'||y>205)gauge(margin+(o.safeLeft||0),y,u.speed*3.6,'KM/H',0,25);
-        else if(w>=590)label(round(u.speed*3.6)+' KM/H',146+(o.safeLeft||0),top+69,white,11);
+        // Short screens can have eight names and a two-line flag objective
+        // down the left edge. Give airspeed its own space below Pause.
+        const crowded=(s.format==='quick'||s.points)&&y<(s.flags?246:205);
+        if(!crowded)gauge(margin+(o.safeLeft||0),y,u.speed*3.6,'KM/H',0,25);
+        else if(w>=488){
+          const x=(h<=450?138:166)+(o.safeLeft||0);
+          panel(x,top+63,73,20,'rgba(6,23,44,.75)',5);
+          label(round(u.speed*3.6)+' KM/H',x,top+63,white,11);
+        }
         if(coarse&&w>h&&h-top-bottom<297&&!circuit){
           // A short browser viewport leaves no room for a two-line
           // altimeter above Roll. Align a single readout with the leader.
@@ -709,7 +621,7 @@
           label(round(u.p[1])+' M',x,top+65,white,12);
         }else gauge(w-margin-(o.safeRight||0),y,u.p[1],'M',1,50);
       }
-      if(o.cockpit)return;
+      if(c.seat>.65)return;
       const y=h-bottom-(coarse?(tiny?26:40):35);
       // Leave space for both thumbs and the screen cutout on short phones.
       const width=w-(o.safeLeft||0)-(o.safeRight||0);
@@ -719,7 +631,7 @@
       if(u.shield>0){
         const gy=y-(coarse?36:41);
         panel(x,gy,64,21,'#08476ae6',6,'#8af7ff9e');
-        label('מגן '+Math.ceil(u.shield),x,gy,sky,13,700,false);
+        label(L('מגן')+' '+Math.ceil(u.shield),x,gy,sky,13,700,false);
       }
       panel(x,y,bar+18,coarse?42:56,'#03182dcf',9,'#d0f2ff38');
       if(!coarse){
@@ -765,14 +677,14 @@
       let msg='',color=white;
       if(s.interval>0){
         const trading=!u.health&&!s.enemies[0].health;
-        msg=(trading?'הפלה הדדית':u.health?'הפלה לזכותך':'הפלה ליריב')+' · סיבוב נוסף בעוד '+Math.ceil(s.interval);
+        msg=(trading?L('הפלה הדדית'):u.health?L('הפלה לזכותך'):L('הפלה ליריב'))+' '+L('· סיבוב נוסף בעוד')+' '+Math.ceil(s.interval);
         color=trading?white:u.health?mint:orange;
-      }else if(u.respawn>0)msg=s.recovering?'השער הוחמץ · ניסיון נוסף':'חזרה לאוויר בעוד '+Math.ceil(u.respawn);
+      }else if(u.respawn>0)msg=s.recovering?L('השער הוחמץ · ניסיון נוסף'):L('חזרה לאוויר בעוד')+' '+Math.ceil(u.respawn);
       else if(s.warning||first?.key==='kill'||s.enemies.some(j=>j.firingAtYou>s.time)||s.confirmed&&s.time-s.confirmed.at<1.44)return;
-      else if(s.near<93&&u.pitch<-.03){msg='גובה נמוך · למשוך למעלה';color=orange;}
-      else if(s.auto)msg=phrases.return;
-      else if(u.jammed){msg='התותח מתקרר';color=orange;}
-      else if(u.reload>0)msg='טעינה מחדש · '+u.reload.toFixed(1);
+      else if(s.near<93&&u.pitch<-.03){msg=L('גובה נמוך · למשוך למעלה');color=orange;}
+      else if(s.auto)msg=phrases().return;
+      else if(u.jammed){msg=L('התותח מתקרר');color=orange;}
+      else if(u.reload>0)msg=L('טעינה מחדש ·')+' '+u.reload.toFixed(1);
       // Keep gate points out of the line of flight. The next distance
       // can project directly beneath the upper-center message banner.
       else if(first?.key==='gate'){
@@ -785,14 +697,23 @@
         panel(x,cy+(second?8:0),second?76:60,second?40:23,'#062237ed',7,'#96ffdc6b');
         label('+'+first.arg,x,cy,s.chain?orange:mint,14);
         if(delta!==null)label((delta>0?'+':'')+delta.toFixed(1)+' s',x,cy+17,delta>0?orange:mint,12);
-        else if(second)label('רצף '+s.chain,x,cy+17,white,12);
+        else if(second)label(L('רצף')+' '+s.chain,x,cy+17,white,12);
         return;
       }
-      else if(first?.key==='harder'){msg='דרגת קרב '+(s.pressure+1)+' · היריבים מתחזקים';color=orange;}
+      else if(first?.key==='mistimed'){msg=L('תזמון שגוי · פגיעת טיל');color=red;}
+      else if(first&&['stolen','returned','captured'].includes(first.key)){
+        const text={
+          stolen:[L('הדגל שלנו נלקח'),L('הדגל בידינו')],
+          returned:[L('הדגל שלנו חזר'),L('דגל היריב חזר לבסיס')],
+          captured:[L('נקודה ליריבים'),L('נקודה לקבוצה שלנו')]
+        };
+        msg=text[first.key][first.arg?1:0];color=first.good?mint:orange;
+      }
+      else if(first?.key==='harder'){msg=L('דרגת קרב')+' '+(s.pressure+1)+' '+L('· היריבים מתחזקים');color=orange;}
       else if(first) {
-        msg=first.key==='supply'?'רצף '+first.arg+' · '+phrases.supply:phrases[first.key]+(first.arg?'  \u2066+'+first.arg+'\u2069':'');
+        msg=first.key==='supply'?L('רצף')+' '+first.arg+' · '+phrases().supply:phrases()[first.key]+(first.arg?'  \u2066+'+first.arg+'\u2069':'');
         color=first.good?mint:orange;
-      }else if(o.target!=null){msg=s.score>o.target?'עברתם את היעד':'יעד  '+(o.target+1);color=s.score>o.target?mint:white;}
+      }else if(o.target!=null){msg=s.score>o.target?L('עברתם את היעד'):L('יעד')+'  '+(o.target+1);color=s.score>o.target?mint:white;}
       if(msg){
         const x=w/2,width=min(w-20,28+msg.replace(/[\u2066\u2069]/g,'').length*9);
         let cy=u.respawn||s.interval?c.cy:compact&&coarse?(w<360?y+48:y+30):y;
@@ -812,8 +733,8 @@
       vapour();
       if(c.menu)return;
       effects();
-      if(s.format==='replay'){replayHUD();return;}
-      instruments();feedback();confirmation();threatCompass();
+      if(s.format==='replay'){root.WingCockpit.draw(ctx,c,s,o);replayHUD();return;}
+      flagScene();instruments();feedback();confirmation();threatCompass();
     }
     return {draw};
   }

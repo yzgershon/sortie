@@ -3,7 +3,7 @@
 (function(root){
   'use strict';
   let pending=null,current=null;
-  const renderer=['airframes.js','operations.js','world.js','hud.js','audio.js','duel-screen.js','frames.js','team.js','game.js'];
+  const renderer=['airframes.js','operations.js','world.js','language.js','cockpit.js','hud.js','radio.js','audio.js','duel-screen.js','frames.js','team.js','game.js'];
   function load() {
     if(pending)return pending;
     function attach(path) {
@@ -31,10 +31,15 @@
     }
     const el=document.createElement('dialog');
     el.className='shahak-shell';
-    el.setAttribute('aria-label',T.arena);
+    const prefersEnglish=()=>{
+      try{return JSON.parse(localStorage.getItem('sortie:shahak:v1')||'{}').language==='en';}catch{return false;}
+    };
+    const english=prefersEnglish();
+    el.setAttribute('aria-label',english?'Shahak':T.arena);
     el.innerHTML='<div class="shahak-loading" tabindex="-1" role="status"></div>';
     let mount=el.firstElementChild;
-    mount.textContent=T.arenaLoading;
+    mount.lang=english?'en':'he';mount.dir=english?'ltr':'rtl';
+    mount.textContent=english?'Loading Shahak…':T.arenaLoading;
     document.body.appendChild(el);
     let closed=false,run,aborted=false,swap=false,timer;
     const leave=(submitted=false)=>{
@@ -73,7 +78,7 @@
       swap=true;
       try{run.close();}finally{swap=false;run=null;}
       const frame=document.createElement('iframe');
-      frame.title='שחק · שניים על מקלדת אחת';
+      frame.title=prefersEnglish()?'Shahak · Shared keyboard':'שחק · שניים על מקלדת אחת';
       frame.className='shahak-split';
       frame.allow='fullscreen';
       frame.onload=()=>{
@@ -95,9 +100,9 @@
     function unavailable(error){
       if(closed)return;
       console.error('Arcade failed to start',error);
-      mount.className='shahak-loading';mount.textContent=T.arenaError;el.replaceChildren(mount);
+      mount.className='shahak-loading';mount.textContent=prefersEnglish()?'Shahak couldn’t load. Check your connection and try again.':T.arenaError;el.replaceChildren(mount);
       const button=document.createElement('button');
-      button.className='btn btn--glass';button.textContent=T.friendClose;button.onclick=()=>leave();
+      button.className='btn btn--glass';button.textContent=prefersEnglish()?'Close':T.friendClose;button.onclick=()=>leave();
       mount.appendChild(button);button.focus();
     }
     load().then(solo).catch(unavailable);

@@ -1,5 +1,5 @@
 'use strict';
-// Distinct browser profiles, separate origins, the shipped WebSocket protocol
+// Distinct browser contexts, separate origins, the shipped WebSocket protocol
 // and the bundled Worker with only Google identity and enrollment stubbed.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {fixture,token}=require('./shahak-runtime.cjs');
@@ -7,30 +7,33 @@ const {enrollment}=require('./team-runtime.cjs');
 const {browser}=require('./support.cjs');
 const pause=t=>new Promise(r=>setTimeout(r,t));
 (async()=>{
- const pool=[],ids=Array.from({length:6},(_,i)=>'browser-'+i);
+ const flags=process.argv.includes('--flags'),count=flags?8:6;
+ const instance={},pool=[],ids=Array.from({length:count},(_,i)=>'browser-'+i);
  const all=fn=>Promise.all(pool.map(fn));
  const phase=(b,x)=>b.until("document.querySelector('.ak')?.dataset.phase==='"+x+"'",18000);
  const act=(b,k)=>b.click('[data-ak="'+k+'"]');
  const journal=b=>b.ev('JSON.stringify([Store.all(),Store.drafts(),Workspace.all()])');
  const shot=async(b,name)=>{
    if(!process.env.SHAHAK_SHOTS)return;
+   fs.mkdirSync('dev/v45',{recursive:true});
    const {data}=await b.send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
-   fs.writeFileSync('dev/v44-multi-'+name+'.png',Buffer.from(data,'base64'));
+   fs.writeFileSync('dev/v45/multi-'+(flags?'flag-':'')+name+'.png',Buffer.from(data,'base64'));
  };
  let run,endpoint='',n=0;
  const check=(what,ok)=>{assert.ok(ok,what);console.log(++n,what);};
  try{
    const sizeView=async(b,width,height)=>b.send('Emulation.setDeviceMetricsOverride',{width,height,mobile:true,deviceScaleFactor:1});
-   for(let i=0;i<6;i++){
-     const b=await browser({canvas:true,source(file,d){
-       if(file.endsWith('index.html'))return d.toString().replace("connect-src 'self'","connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:*");
+   for(let i=0;i<count;i++){
+     const b=await browser({canvas:true,pool:instance,source(file,d){
+       if(file.endsWith('index.html'))return d.toString().replace(/<link [^>]*href="https:\/\/fonts\.[^>]*>/g,'').replace("connect-src 'self'","connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:*");
        if(file.endsWith('team.js'))return d.toString().replace('wss://sortie-shahak.yzgershon.workers.dev/play',endpoint);
        return d;
      }});
-     pool.push(b);await sizeView(b,i===1?568:844,i===1?320:390);
+     pool.push(b);if(flags)console.log('Context',i+1,'ready');await sizeView(b,i===1?568:844,i===1?320:390);
      await b.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
    }
    const before=await all(journal);
+   if(flags)await all((p,i)=>i%2?true:p.ev("localStorage.setItem('sortie:shahak:v1',JSON.stringify({language:'en'}))"));
    run=await fixture({extraOrigins:pool.map(b=>new URL(b.base).origin),outbound:enrollment(ids)});
    endpoint=run.url.replace('http:','ws:')+'/play';
    const [a,b,c,d,f,g]=pool;
@@ -53,9 +56,13 @@ const pause=t=>new Promise(r=>setTimeout(r,t));
      Object.defineProperty(navigator,'share',{value:async data=>{window.invitation=data;}});
    })()`));
    await a.click('[data-topact=shahak]');await phase(a,'hangar');
-   await act(a,'team');await act(a,'teamGate');await phase(a,'teamGate');
+   if(flags){
+     await act(a,'flag');await phase(a,'squad');await act(a,'seats4');
+   }else await act(a,'team');
+   await act(a,'teamGate');await phase(a,'teamGate');
    await shot(a,'create');
    await act(a,'teamHost');await phase(a,'room');
+   if(flags)await a.until("document.querySelector('[data-ak=teamSize4][aria-pressed=true]')&&document.querySelector('[data-ak=teamMode3][aria-pressed=true]')");
    await act(a,'teamShare');
    const invite=await a.ev('invitation');
    check('host shares a game fragment with no credential or journal data',/^#\/team\/[a-f0-9]{104}$/.test(new URL(invite.url).hash));
@@ -68,24 +75,30 @@ const pause=t=>new Promise(r=>setTimeout(r,t));
    check('signed-in players must explicitly join, and the fragment is removed',true);
    await shot(b,'join');
    for(const p of pool.slice(1)){await act(p,'teamJoin');await phase(p,'room');}
-   await all(p=>p.until("document.querySelectorAll('.ak-crew li:not(.ak-room-free)').length===6"));
-   check('six real browsers can share one team lobby',true);
+   await all(p=>p.until("document.querySelectorAll('.ak-crew li:not(.ak-room-free)').length==="+count));
+   check(count+' browser contexts can share one team lobby',true);
+   if(flags){
+     check('an eight-seat flag room cannot change to a smaller mode',
+       (await all(p=>p.ev("document.querySelector('[data-ak=teamMode1]').disabled&&!document.querySelector('[data-ak=teamSize1]')"))).every(Boolean));
+     check('the room language is local to each player',
+       (await all((p,i)=>p.ev("document.querySelector('.ak').lang==='"+(i%2?'he':'en')+"'"))).every(Boolean));
+   }
    await act(a,'teamArea');await act(b,'teamForm');
-   await all(p=>p.until("document.querySelector('[data-ak=teamArea]').innerText.includes(WingSim.arenas[1])"));
+   await all(p=>p.until("document.querySelector('[data-ak=teamArea]').innerText.includes(WingLanguage.t(WingSim.arenas[1]))"));
    await act(c,'teamCraft');await c.until("document.querySelector('[data-ak=teamCraft]').textContent==='F-16I'");
    await act(g,'teamGear');await phase(g,'setup');
    await act(g,'dec2');await act(g,'inc0');await act(g,'launchSetup');await phase(g,'room');
    await a.until("document.querySelectorAll('.ak-crew li.ready').length===1");
-   await all((p,i)=>i<5?act(p,'teamReady'):true);
+   await all((p,i)=>i!==5?act(p,'teamReady'):true);
    await a.until("!!document.querySelector('[data-ak=teamStart]')");
    await shot(a,'lobby');await shot(b,'tiny');
    check('host sees the start button after all pilots have confirmed their loadout',true);
    await all(p=>p.ev("window.cam=WingWorld.camera;WingWorld.camera=(s,...a)=>{window.observed=s;return cam(s,...a)};true"));
    await act(a,'teamStart');await phase(a,'count');await pause(320);await shot(a,'vs');
    await all(p=>phase(p,'flight'));
-   await all(p=>p.until("window.observed?.tick>8&&observed.actors.length===6"));
-   const same=await all(p=>p.ev("observed.area===1&&observed.actors.filter(j=>j.team===0).length===3&&observed.actors.find(j=>j.id===2)?.plane===1&&observed.actors.find(j=>j.id===5)?.missiles===5"));
-   check('all players see the selected arena, two friendly wings, aircraft and ordnance',same.every(Boolean));
+   await all(p=>p.until("window.observed?.tick>8&&observed.actors.length==="+count));
+   const same=await all(p=>p.ev("observed.area===1&&observed.actors.filter(j=>j.team===0).length==="+(count/2)+"&&observed.actors.find(j=>j.id===2)?.plane===1&&observed.actors.find(j=>j.id===5)?.missiles===5"));
+   check('all players see the selected arena, their teammates, aircraft and ordnance',same.every(Boolean));
    await shot(a,'flying');
    // Hold the pilot's outgoing packets until the browser has actually
    // rendered the turn. Network speed cannot mask this regression.
@@ -114,7 +127,46 @@ const pause=t=>new Promise(r=>setTimeout(r,t));
    check('a touch in the smallest browser fires visible countermeasures in every client',true);
    await b.send('Page.bringToFront');
    await act(b,'pause');await phase(b,'quit');await act(b,'keep');await phase(b,'flight');
-   for(const p of [b,d,g]){await act(p,'pause');await act(p,'exit');await phase(p,'hangar');}
+   if(flags){
+     await all(p=>p.until("observed.flags?.length===2&&observed.goal===3&&observed.limit===0"));
+     check('red and blue pilots see the same two bases from opposite sides',
+       await a.ev("JSON.stringify(observed.flags[1].p)")===await b.ev("JSON.stringify(observed.flags[0].p)")&&
+       await a.ev("observed.teamIndex===0")&&await b.ev("observed.teamIndex===1"));
+     // Send normal pilot input via the browser. No server positions, points
+     // or outcomes are injected. The blue formation actually flies the route.
+     await all((p,i)=>i%2?true:p.ev(`(()=>{
+       const S=WingSim;
+       const before=WingWorld.camera;
+       const follow=(s,o)=>{
+         if(s.ended||!s.flags)return;
+         const j=s.u,returning=s.flags[1].carrier===j.id,base=s.flags[returning?0:1];
+         const [x,y,z]=S.sub(base.p,j.p),a=S.wrap(Math.atan2(x,z)-j.yaw);
+         o.cursor=[250,135];
+         o.input.x=S.clamp(a*2.8,-1,1);
+         o.input.y=S.clamp((Math.atan2(y,Math.hypot(x,z))-j.pitch)*4,-1,1);
+       };
+       WingWorld.camera=(s,o,...r)=>{follow(s,o);return before(s,o,...r);};
+     })()`));
+     await a.until("observed.flags[1].carrier!=null",42000);
+     await all((p,i)=>p.until("observed.flags["+(i%2?0:1)+"].carrier!=null",6000));
+     await shot(a,'carry');await shot(b,'red');
+     check('a steal is visible in every cockpit before the first point',await a.ev("observed.points[0]===0"));
+     await a.until("observed.points[0]>0",55000);
+     await all((p,i)=>p.until("observed.points["+(i%2?1:0)+"]>0",6000));
+     check('one return scores for blue in all eight views',true);
+     await a.until("observed.ended",160000);
+     await all(p=>phase(p,'result'));
+     await shot(a,'win');await shot(b,'loss');
+     check('first to three wins with the same score for every pilot',
+       (await all((p,i)=>p.ev("observed.points["+(i%2?1:0)+"]===3&&!!observed.win==="+!(i%2)))).every(Boolean));
+     await all(p=>act(p,'teamQuit'));await all(p=>phase(p,'hangar'));
+     await all(p=>act(p,'exit'));await all(p=>p.until("!Arena.active()"));
+     assert.deepEqual(await all(journal),before);
+     for(const p of pool)assert.deepEqual(p.errors,[]);
+     check('all eight pilots return to the journal without edits or browser errors',true);
+     console.log(n+' eight-player capture the flag checks passed');return;
+   }
+   for(const p of [b,d,g]){await act(p,'pause');await act(p,'confirmLeave');await act(p,'exit');await phase(p,'hangar');}
    await phase(a,'result');await phase(c,'result');await phase(f,'result');await shot(a,'end');
    check('the opposing team leaving concludes the match and idle pilots get no XP',
      await a.ev("observed.win&&observed.reason==='abandon'&&Insignia.current()===0"));
@@ -148,7 +200,7 @@ const pause=t=>new Promise(r=>setTimeout(r,t));
        check('race gates update in real time for both teams',true);
        await sizeView(a,354,702);await pause(220);
        await a.until("document.querySelector('.ak').classList.contains('ak-wide')||document.querySelector('.ak-tally')");
-       if(await a.ev("document.querySelector('.ak').classList.contains('ak-wide')")){await act(a,'pause');await phase(a,'quit');await act(a,'landscape');await act(a,'keep');await phase(a,'flight');}
+       if(await a.ev("document.querySelector('.ak').classList.contains('ak-wide')")){await act(a,'pause');await phase(a,'quit');await act(a,'settings');await act(a,'pref-display');await act(a,'landscape');await act(a,'return');await act(a,'keep');await phase(a,'flight');}
        await pause(220);await shot(a,'portrait');
        check('in portrait the standings, goal, brake and boost are distinct',await a.ev(`(()=>{
          const rect=q=>document.querySelector(q).getBoundingClientRect();
@@ -157,7 +209,7 @@ const pause=t=>new Promise(r=>setTimeout(r,t));
        await sizeView(a,844,390);await pause(180);
      }
      for(const p of pilots.filter((_,i)=>i%2)){
-       await act(p,'pause');await act(p,'exit');await phase(p,'hangar');
+       await act(p,'pause');await act(p,'confirmLeave');await act(p,'exit');await phase(p,'hangar');
      }
      for(const p of pilots.filter((_,i)=>!(i%2))){
        await phase(p,'result');await act(p,'teamQuit');await phase(p,'hangar');
@@ -172,7 +224,7 @@ const pause=t=>new Promise(r=>setTimeout(r,t));
    assert.deepEqual(await all(journal),before);
    for(const p of pool)assert.deepEqual(p.errors,[]);
    check('all six return to the journal without edits or browser errors',true);
-   console.log(n+' real six-browser squad checks passed');
+   console.log(n+' six-player browser squad checks passed');
  }catch(e){
    for(const [i,p] of pool.entries()){
      console.error(i,p.errors.slice(0,1),await p.ev("[document.querySelector('.ak')?.dataset.phase,document.querySelector('.ak')?.innerText.slice(0,120),window.observed?.tick]"));

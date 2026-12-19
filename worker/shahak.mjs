@@ -6,7 +6,7 @@ import {verify,PROJECT} from './auth.mjs';
 import roomAPI from '../multiplayer/room.cjs';
 import squadAPI from '../multiplayer/squad.cjs';
 import frames from '../arcade/frames.js';
-const {Room,REJOIN}=roomAPI,{Squad}=squadAPI;
+const {Room,REJOIN}=roomAPI,{Squad,CAPACITY}=squadAPI;
 const origins=new Set(['https://tachkir.com','https://yzgershon.github.io','https://sortie-7900c.web.app','https://sortie-7900c.firebaseapp.com']);
 const UID=/^[\w-]{1,128}$/, KEY=/^[a-f0-9]{32}$/;
 const DAY=86400000, SESSION=480000, TICKET=20000;
@@ -178,7 +178,7 @@ export class GamePasses {
         const day=Math.floor(Date.now()/DAY);
         let b=await tx.get('budget');
         if(!b||b.day!==day)b={day,n:0,pilots:{},rooms:{}};
-        if(![1,2,3].includes(cost)||Object.keys(b.rooms).length+(b.used||0)+cost>90)return false;
+        if(![1,2,3,4].includes(cost)||Object.keys(b.rooms).length+(b.used||0)+cost>90)return false;
         b.used=(b.used||0)+cost;await tx.put('budget',b);return true;
       });
       return Response.json({allowed},{status:allowed?200:429});
@@ -280,7 +280,7 @@ export class Airspace {
        !this.players.every(p=>p?.modern))return;
     const owners=this.players.map(p=>p.owner);
     this.team=true;
-    this.players.push(null,null,null,null);this.received.push(0,0,0,0);
+    while(this.players.length<CAPACITY){this.players.push(null);this.received.push(0);}
     this.room=new Squad(this.deliver,now,this.until,crypto.getRandomValues(new Uint32Array(1))[0]>>>1,true);
     this.room.bindPair(owners,now);
   }
@@ -346,7 +346,7 @@ export class Airspace {
       const now=Date.now();
       if(!this.until&&create){
         this.team=this.begun=true;
-        this.players=Array(6).fill(null);this.received=Array(6).fill(0);
+        this.players=Array(CAPACITY).fill(null);this.received=Array(CAPACITY).fill(0);
         this.room=new Squad(this.deliver,now,until,crypto.getRandomValues(new Uint32Array(1))[0]>>>1);
       }
       if(!this.team||this.admission&&this.admission!==until){socket.close(4001,'');return response;}

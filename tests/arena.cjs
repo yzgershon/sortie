@@ -13,7 +13,7 @@ function pilot(s) {
  if(!c)return {brake:true,x:.8};
  const [x,y,z]=sub(c.p,u.p),r=length([x,y,z]),yaw=wrap(Math.atan2(x,z)-u.yaw);
  return {x:clamp(yaw*2.8,-1,1),y:clamp((Math.atan2(y,Math.hypot(x,z))-u.pitch)*4,-1,1),
-   boost:r>1400,brake:Math.abs(yaw)>.58,fire:Math.abs(yaw)<.2,lock:u.lock<1&&r>1100,flare:s.warning&&s.warning.dist<600};
+   boost:r>1400,brake:Math.abs(yaw)>.58,fire:Math.abs(yaw)<.2,lock:u.lock<1&&r>1100,flare:!!s.warning?.dial?.ok};
 }
 for(const yaw of [-2,0,.82,2.7]){
  const [a,b,c]=basis(yaw,1.2,-.8);
@@ -76,7 +76,16 @@ function incoming(s){
 }
 const flare=S.start();
 incoming(flare);S.tick(flare);assert.ok(flare.warning);
+check('a missile slows solo time and opens a moving timing arc',S.timeScale(flare)===.42&&!flare.warning.dial.ok);
+while(flare.warning&&!flare.warning.dial.ok)S.tick(flare);
 S.tick(flare,{flare:true});S.tick(flare,{flare:true});
+assert.equal(S.timeScale(flare),1);
+const failed=S.start();
+incoming(failed);S.tick(failed);S.tick(failed,{flare:true});
+check('missing the arc consumes one flare and registers exactly one hit',
+  failed.u.health===64&&!failed.rockets.length&&!failed.warning&&failed.u.flareCount===4);
+const a=S.timing(22,0,0,4),b=S.timing(22,1,0,4);
+check('each new threat changes the band and the needle returns',a.center!==b.center&&Math.abs(S.timing(22,0,0,32).needle-a.needle)<1e-12);
 check('flares break guidance, clear the warning and consume only one charge',flare.u.flareCount===4&&!flare.warning&&flare.dodges===1&&flare.score===45);
 const roll=S.start();step(roll,20,{roll:1});incoming(roll);S.tick(roll);
 check('timed roll avoids a missile',roll.dodges===1&&roll.u.health===100);
