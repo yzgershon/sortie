@@ -119,7 +119,17 @@ async function run(){
     check('a full tab reload rejoins without another invitation',r.id===first&&r.match.score[0]===1&&r.match.planes[1]===1);
     await key(b,'ArrowDown',true);
     await until(()=>r.pad[1].y<0,'second pilot steering');
-    await until(()=>r.phase==='result','three points from normal controls',26000);
+    // With unrestricted pitch, full deflection loops. Pulse the key to
+    // maintain a dive instead and let terrain contact end the pass.
+    const deadline=Date.now()+29000;
+    let pressing=true;
+    while(r.phase==='flight'&&Date.now()<deadline){
+      const p=r.match.sides[1].u.pitch;
+      const next=pressing?p>-.99:p>-.63;
+      if(next!==pressing){pressing=next;await key(b,'ArrowDown',pressing);}
+      await new Promise(resolve=>setTimeout(resolve,55));
+    }
+    await until(()=>r.phase==='result','three points from controlled dives',2500);
     await key(b,'ArrowDown',false);await phase('result');
     await shot(a,'winner');await shot(b,'runner');
     const outcomes=await both(u=>u.ev("document.querySelector('.ak h2').innerText+' '+Array.from(document.querySelectorAll('.ak-duel-score strong'),el=>el.innerText).join(',')"));

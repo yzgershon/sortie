@@ -9,7 +9,7 @@ function pass(s,v=true){assert.ok(v,s);checks++;console.log('PASS '+s);}
 function bundle(legacy){
  let source=fs.readFileSync(path.join(root,'tools/firebase-adapter.mjs'),'utf8');
  if(withDuels)source=source.replace("const token=await auth.currentUser.getIdToken();","const token=window.testMatch.mock;")
-   .replace("'https://sortie-shahak.yzgershon.workers.dev/join'","window.testMatch.http");
+   .replace("'https://sortie-shahak.yzgershon.workers.dev/'+path","window.testMatch.http.replace(/join$/,path)");
  if(legacy)source=source.replace('initializeAuth, indexedDBLocalPersistence,','getAuth, initializeAuth, indexedDBLocalPersistence,').replace('initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] })','getAuth(app)');
  source="import {connectAuthEmulator} from 'firebase/auth';import {connectFirestoreEmulator} from 'firebase/firestore';\n"+source;
  source=source.replace('const db = getFirestore(app);',"const db = getFirestore(app);connectAuthEmulator(auth,'http://127.0.0.1:9198',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8188);");

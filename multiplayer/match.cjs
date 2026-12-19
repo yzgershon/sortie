@@ -66,7 +66,12 @@ function move(m,id,i) {
 }
 function weapons(m,id,i,damage) {
   const s=m.sides[id],j=s.u,c=s.sight=S.contact(s);
+  if(m.team){
+    j.gunHeat=max(0,j.gunHeat-STEP*(j.jammed?.55:i.fire?.09:.62));
+    if(j.gunHeat<=.13)j.jammed=false;
+  }
   if(i.lock&&!j.missileWait&&j.missiles&&c){
+    if(j.locked!==c.j)j.lock=0;
     const before=j.lock;
     j.locked=c.j;
     j.lock=min(1,j.lock+STEP*(c.facing>.982?1.35:.95));
@@ -75,14 +80,18 @@ function weapons(m,id,i,damage) {
   } else {
     if(j.lock===1&&!i.lock&&c&&j.locked===c.j&&!j.missileWait&&j.missiles){
       const dir=unit(add(unit(c.d),S.axesOf(j)[2],.5));
-      m.rockets.push({owner:id,key:m.serial++,p:local(j.p,S.axesOf(j),2,-1,3),dir,
+      m.rockets.push({owner:id,target:c.j.id,key:m.serial++,p:local(j.p,S.axesOf(j),2,-1,3),dir,
         speed:412,life:6.5,homing:true});
       j.missiles--;j.missileWait=1.15;
-      effect(m,'launch',id);
+      effect(m,'launch',id,m.team?{target:c.j.id}:undefined);
     }
     resetControls(m,id);
   }
-  if(i.fire&&!j.cool&&j.ammo>0){
+  if(i.fire&&!j.cool&&j.ammo>0&&!j.jammed){
+    if(m.team){
+      j.gunHeat=min(1,j.gunHeat+.052);
+      if(j.gunHeat>=1)j.jammed=true;
+    }
     j.cool=.063;j.ammo--;
     if(!j.ammo)j.reload=2.6;
     const hit=!!c&&c.range<1320&&c.facing>cos(.043+min(.052,21/c.range))&&
@@ -90,37 +99,38 @@ function weapons(m,id,i,damage) {
     const axes=S.axesOf(j);
     const from=local(j.p,axes,j.ammo%2?1.8:-1.8,-.24,5);
     const to=hit?c.j.p:local(from,axes,sin(m.tick*8)*10,cos(m.tick*4)*10,1270);
-    effect(m,'gun',id,{from:point(from),to:point(to),hit});
-    if(hit)damage[1-id]+=5;
+    effect(m,'gun',id,{from:point(from),to:point(to),hit,...(m.team?{aim:c?.j.id??-1}:{})});
+    if(hit)damage(c.j.id,id,5,'gun');
   }
 }
 function missiles(m,inputs,damage) {
-  for(const id of IDS) {
+  for(const id of m.ids||IDS) {
     const j=m.sides[id].u;
-    if(!inputs[id].flare||j.flareWait||!j.flareCount)continue;
+    if(j.respawn||!inputs[id].flare||j.flareWait||!j.flareCount)continue;
     j.flareCount--;j.flareWait=2;
     effect(m,'flare',id);
     let saved=false;
-    for(const r of m.rockets)if(r.owner!==id&&r.homing){
+    for(const r of m.rockets)if((r.target??(1-r.owner))===id&&r.homing){
       saved=true;r.homing=false;r.life=1.2;r.dir=unit(add(r.dir,[.6,-.6,0]));
     }
     if(saved)effect(m,'dodge',id);
   }
   m.rockets=m.rockets.filter(r=>{
-    const id=1-r.owner,j=m.sides[id].u;
+    const id=r.target??(1-r.owner),j=m.sides[id].u;
+    if(j.respawn||j.safe)r.homing=false;
     if(r.homing){
       const d=sub(j.p,r.p),dist=length(d);
       if(dist<152&&j.spin>.18&&j.spin<.8){
         r.homing=false;r.life=.76;effect(m,'dodge',id);
       }else if(dist<24){
-        damage[id]+=58;effect(m,'impact',id,{p:point(r.p)});return false;
+        damage(id,r.owner,58,'missile');effect(m,'impact',id,{p:point(r.p)});return false;
       }else{
         const target=unit(add(d,j.v,min(.85,dist/r.speed*.6)));
         r.dir=unit(add(r.dir,sub(target,r.dir),STEP*7.5));
       }
     }
     r.p=add(r.p,r.dir,r.speed*STEP);r.speed=min(620,r.speed+STEP*83);r.life-=STEP;
-    return r.life>0&&r.p[1]>S.floor(r.p[0],r.p[2]);
+    return r.life>0&&r.p[1]>m.sides[id].land.floor(r.p[0],r.p[2]);
   });
 }
 function step(m,inputs) {
@@ -129,12 +139,12 @@ function step(m,inputs) {
   if(m.pause){
     if(!--m.pause){m.pass++;freshPass(m);}
   }else{
-    const damage=[0,0];
+    const damage=[0,0],hit=(target,attacker,amount)=>{damage[target]+=amount;};
     for(const id of IDS)move(m,id,inputs[id]);
     // Resolve damage after both pilots have acted. Swapping the ports must
     // never give either player an advantage on simultaneous hits.
-    for(const id of IDS)if(!m.sides[id].u.respawn)weapons(m,id,inputs[id],damage);
-    missiles(m,inputs,damage);
+    for(const id of IDS)if(!m.sides[id].u.respawn)weapons(m,id,inputs[id],hit);
+    missiles(m,inputs,hit);
     for(const id of IDS){
       const j=m.sides[id].u;
       if(damage[id]){
@@ -157,7 +167,7 @@ function step(m,inputs) {
 }
 function pilot(s,id,m) {
   const j=s.u;
-  return {p:point(j.p),yaw:clean(j.yaw),pitch:clean(j.pitch),bank:clean(j.bank),speed:round(j.speed),
+  return {p:point(j.p),turn:clean(j.turn),climb:clean(j.climb),keyTurn:clean(j.keyTurn||0),keyLift:clean(j.keyLift||0),yaw:clean(j.yaw),pitch:clean(j.pitch),bank:clean(j.bank),recoverRoll:clean(j.recoverRoll||0),speed:round(j.speed),
     plane:m.planes[id],health:j.health,kills:m.score[id],boost:j.boost,heat:clean(j.heat),cooling:j.cooling,
     lock:clean(j.lock),spin:clean(j.spin),rollRate:j.rollRate,rollWait:clean(j.rollWait),ammo:j.ammo,
     reload:clean(max(0,j.reload)),flareCount:j.flareCount,flareWait:clean(j.flareWait),
@@ -169,4 +179,5 @@ function snapshot(m) {
     rockets:m.rockets.map(r=>({key:r.key,p:point(r.p),owner:r.owner,homing:r.homing})),
     events:m.events.splice(0),ended:m.ended,winner:m.winner,reason:m.reason};
 }
-module.exports={create,step,snapshot,end,resetControls,GOAL,LIMIT,INTERMISSION};
+module.exports={create,step,snapshot,end,resetControls,GOAL,LIMIT,INTERMISSION,
+  combat:{pilot,point,clean,effect,move,weapons,missiles}};

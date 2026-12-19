@@ -10,7 +10,7 @@ let n=0;
  const shot=async name=>{
   if(!process.env.SHAHAK_SHOTS)return;
   const png=await b.send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
-  fs.writeFileSync('dev/v43-flight-'+name+'.png',Buffer.from(png.data,'base64'));
+  fs.writeFileSync('dev/v44-flight-'+name+'.png',Buffer.from(png.data,'base64'));
  };
  const size=async(width,height)=>{
   await b.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
@@ -44,6 +44,8 @@ let n=0;
     S.tick=(s,i)=>{
       if(!window.round){
         window.round=s;s.time=25;s.tick=1500;
+        // Fix the heading before placing the clock-direction fixtures.
+        Object.assign(s.u,{yaw:0,v:[0,0,170]});
         const a=s.enemies[0],d=s.enemies[1];
         a.p=S.add(s.u.p,[340,13,-200]);a.firingAtYou=26;d.kills=3;
         s.enemies[2].p=S.add(s.u.p,[0,0,410]);

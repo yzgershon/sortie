@@ -59,27 +59,28 @@ async function test(a,b,edgeA,edgeB,pass) {
     pass('declining clears the offer on both screens',(await edgeA.get()).data().live.action==='decline');
     await click(a,'[data-friend=inviteLive]');
     await click(b,'[data-friend=acceptLive]');
-    await wait('hangar');
+    await wait('room');
     pass('both browser accounts join a single workerd match after explicit acceptance',reads===2);
-    await click(a,'[data-ak=next]');await click(a,'[data-ak=start]');
-    await select(b,'.ak-lobby-status .ready');
-    pass('server waits for both ready signals',await b.ev("document.querySelector('.ak').dataset.phase==='hangar'"));
-    await click(b,'[data-ak=start]');await wait('flight');
+    await click(a,'[data-ak=teamMode1]');await select(b,'[data-ak=teamMode1][aria-pressed=true]');
+    await click(a,'[data-ak=teamCraft]');await click(a,'[data-ak=teamReady]');
+    await select(b,'.ak-crew li.ready');
+    pass('server waits for both ready signals',await b.ev("document.querySelector('.ak').dataset.phase==='room'"));
+    await click(b,'[data-ak=teamReady]');await wait('flight');
     pass('synchronized takeoff in the authenticated interface');
     await a.shot('v38-live-match');
     await click(a,'[data-ak=pause]');await click(a,'[data-ak=exit]');
     await select(b,'.ak[data-phase=result]');await select(a,'[data-friend=inviteLive]');
     pass('forfeit ends signaling without erasing the winner screen',(await edgeA.get()).data().live.action==='end'&&
       await b.ev("document.querySelector('.ak').innerText.includes('ניצחת בקרב')"));
-    await click(b,'[data-ak=exit]');await both(p=>select(p,'[data-friend=inviteLive]'));
+    await click(b,'[data-ak=teamQuit]');await both(p=>select(p,'[data-friend=inviteLive]'));
     assert.deepEqual((await edgeB.get()).data().duel,score);
     assert.deepEqual(await both(journal),before);
     pass('live gameplay never changes either journal or the async match');
-    await click(b,'[data-friend=inviteLive]');await click(a,'[data-friend=acceptLive]');await wait('hangar');
+    await click(b,'[data-friend=inviteLive]');await click(a,'[data-friend=acceptLive]');await wait('room');
     pass('reversed roles can open a fresh private room',reads===4);
-    await click(a,'[data-ak=exit]');
+    await click(a,'[data-ak=teamQuit]');
     await select(b,'.ak[data-phase=lost], .friends [data-friend=inviteLive]');
-    if(await b.ev("Arena.active()"))await click(b,'[data-ak=exit]');
+    if(await b.ev("Arena.active()"))await click(b,'[data-ak=teamQuit]');
     await both(p=>select(p,'[data-friend=inviteLive]'));
     pass('leaving the hangar returns both pilots to the same friend card',pages.every(p=>!p.errors.length));
 
@@ -101,17 +102,17 @@ async function test(a,b,edgeA,edgeB,pass) {
     pass('the other pilot sees the offer in the hangar before opening the card',
       reads===4&&await b.ev("!document.querySelector('#sheet').open&&!document.querySelector('.ak-social')"));
     await click(b,'.ak-screen [data-duel-reply=accept]');
-    await both(p=>select(p,'.ak[data-phase=hangar][data-duel]'));
+    await both(p=>select(p,'.ak[data-phase=room][data-duel]'));
     pass('in-game offer and acceptance each request one seat without closing Shahak',
       reads===6&&(await both(p=>p.ev("Arena.active()&&!Arena.canStartMatch()&&document.querySelector('.ak-screen').dataset.turn==='1'"))).every(Boolean));
-    await game(a,'start');await select(b,'.ak-lobby-status .ready');
-    await game(b,'start');await wait('flight');
+    await game(a,'teamReady');await select(b,'.ak-crew li.ready');
+    await game(b,'teamReady');await wait('flight');
     await game(b,'pause');await game(b,'landscape');await game(b,'keep');await wait('flight');
     pass('live pilots can change their orientation independently',
       await a.ev("document.querySelector('.ak-screen').dataset.turn==='1'")&&
       await b.ev("document.querySelector('.ak-screen').dataset.turn==='0'"));
     await game(a,'pause');await game(a,'exit');
-    await select(b,'.ak[data-phase=result]');await game(b,'exit');
+    await select(b,'.ak[data-phase=result]');await game(b,'teamQuit');
     await both(p=>select(p,'.ak-social:not([hidden]) [data-friend=inviteLive]'));
     assert.deepEqual((await edgeB.get()).data().duel,score);
     pass('both pilots return to the original in-game picker and retain scores',
@@ -150,15 +151,15 @@ async function test(a,b,edgeA,edgeB,pass) {
       reads===6&&!(await edgeA.get()).exists&&!(await edgeB.get()).exists&&
       await b.ev("document.querySelector('.friends').innerText.includes('דו־קרב')"));
     await click(b,'#sheet [data-friend=submit]');
-    await both(p=>select(p,'.ak[data-phase=hangar][data-duel]'));
+    await both(p=>select(p,'.ak[data-phase=room][data-duel]'));
     const fresh=(await edgeA.get()).data();
     assert.deepEqual(fresh,(await edgeB.get()).data());
     pass('link consent opens one workerd room for the two named pilots',reads===8&&fresh.token===hash.slice(7)&&fresh.live.action==='accept');
     const refused=await b.ev("Cloud.friends().view("+JSON.stringify(fresh.token)+").then(()=>false,()=>true)");
     pass('accepted game link cannot be replayed',refused);
-    await game(a,'exit');
+    await game(a,'teamQuit');
     await select(b,'.ak[data-phase=lost], #sheet [data-friend=inviteLive]');
-    if(await b.ev("Arena.active()"))await game(b,'exit');
+    if(await b.ev("Arena.active()"))await game(b,'teamQuit');
     await select(a,'.ak-social:not([hidden]) [data-friend=inviteLive]');
     await click(a,'.ak-social .friends__close');await game(a,'exit');
     await click(a,'[data-topact=friends]');await click(a,'#sheet [data-friend=pilot0]');

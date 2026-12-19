@@ -6,9 +6,9 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v43';   // keep in step with VERSION in sw.js
+  var BUILD = 'v44';   // keep in step with VERSION in sw.js
   // Content version: maintenance releases must not repeat a dismissed notice.
-  var ANNOUNCEMENT = 'v43';
+  var ANNOUNCEMENT = 'v44';
 
   var appEl, viewEl, topbarEl, tabbarEl, toasterEl, sheetEl, lockEl;
   var route = { name: 'home', param: null };
@@ -254,7 +254,7 @@
   var ROUTES = ['home', 'brief', 'debrief', 'log', 'flight', 'trends', 'settings', 'summary', 'syllabus',
     'next', 'scan', 'notebook', 'progress', 'feedback', 'whatsnew', 'recovery', 'profile', 'cloud', 'instructor'];
 
-  var pendingInvite = '';
+  var pendingInvite = '', pendingTeam = '';
   function journalStats() {
     var minutes = loggedMinutes() + (+Store.settings().hoursAdjust || 0);
     return {tenths:Math.round(Math.max(0,minutes)/6), briefs:Store.count()};
@@ -288,8 +288,8 @@
     if (Cloud.status().phase==='synced') Friends.refresh(friendTotals);
   }
   global.addEventListener('sortie:rank-change', updateRank);
-  function showFriends(token, game) {
-    Friends.open({openSheet:openSheet, esc:esc, totals:friendTotals, game:game}, token);
+  function showFriends(token, game, createRoom) {
+    Friends.open({openSheet:openSheet, esc:esc, totals:friendTotals, game:game, createRoom:createRoom}, token);
   }
   function navigate() {
     Arena.close();
@@ -303,6 +303,11 @@
       }
     }
     var h = (location.hash || '#/').replace(/^#\/?/, '').split('/');
+    if (h[0] === 'team') {
+      pendingTeam = /^[a-f0-9]{104}$/.test(h[1]) && h.length === 2 ? h[1] : 'invalid';
+      history.replaceState(null, '', '#/');
+      h = [];
+    }
     if (h[0] === 'friend' || h[0] === 'play') {
       pendingInvite = /^[a-f0-9]{32}$/.test(h[1]) && h.length === 2 ? h[1] : 'invalid';
       history.replaceState(null, '', '#/');
@@ -427,7 +432,14 @@
   }
   // Wait for Home after sign-in, course selection and PIN unlock. An editor
   // or a notification deep link can finish without an interruption.
+  function openArena(teamKey) {
+    Arena.open({teamKey:teamKey,onFriends:function (panel, createRoom) { showFriends(null, panel, createRoom); }, incoming:Friends.pending});
+  }
   function maybeRelease() {
+    if (Arena.active()) return;
+    if (pendingTeam && !appEl.hidden && lockEl.hidden && route.name === 'home' && !sheetEl.open) {
+      var key = pendingTeam; pendingTeam = ''; openArena(key); return;
+    }
     if (pendingInvite && !appEl.hidden && lockEl.hidden && route.name === 'home' && !sheetEl.open) {
       var token = pendingInvite; pendingInvite = ''; showFriends(token); return;
     }
@@ -611,7 +623,7 @@
 
     renderTopbar({ title: T.app, actions:[{
       id:'shahak', ic:'fighter', label:T.arena, run:function () {
-        Arena.open({onFriends:function (panel) { showFriends(null, panel); }, incoming:Friends.pending});
+        openArena();
       }
     }, {
       id:'friends', ic:'personPlus', label:T.friends, run:function () { showFriends(); }

@@ -90,6 +90,18 @@
     return {
       xp(){return owner===scope()&&owner===who?xp():0;},
       equipment(){return owner===who?{...kit}:{};},
+      operations(){
+        return owner&&owner===who&&owner===scope()?read(prefix+owner+':ops'):{};
+      },
+      saveOperations(config){
+        if(!owner||owner!==who||scope()!==owner)return false;
+        try{
+          const latest=read(prefix+owner+':ops');
+          const stars=config.stars.map((n,i)=>Math.max(n,Math.min(3,clean(latest.stars?.[i]))));
+          localStorage.setItem(prefix+owner+':ops',JSON.stringify({...config,stars}));
+          return true;
+        }catch(_){return false;}
+      },
       equip(plane,paint){
         if(!owner||owner!==who||scope()!==owner)return;
         kit={plane,paint};

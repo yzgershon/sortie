@@ -14,6 +14,7 @@
 <script src="career.js"></script>
 <script src="sim.js"></script>
 <script src="airframes.js"></script>
+<script src="operations.js"></script>
 <script src="world.js"></script>
 <script src="hud.js"></script>
 <script src="audio.js"></script>

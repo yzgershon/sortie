@@ -32,7 +32,10 @@
       (tier>=5?'<path fill="#fff2b2" d="m38 7 8 2 4-9 4 9 8-2-5 9H43Z"/>':'')+'</svg>';
   }
   function reward(s,live=false){
-    if(!s||!s.ended||s.reason==='left'||s.reason==='offline'||s.time<1)return 0;
+    if(!s||!s.ended||s.reason==='left'||s.reason==='offline'||s.reason==='abandon'&&!s.u.kills||s.time<1)return 0;
+    // A wingman can win a team round while the pilot stays parked, and
+    // the first gate may line up on entry. Neither alone earns activity XP.
+    if(s.u.commanded===false&&!s.u.kills)return 0;
     const circuit=s.mode==='circuit';
     const activity=circuit?clean(s.passed)*6+clean(s.perfect)*4:
       clean(s.u.kills)*(live?45:24)+Math.min(50,clean(s.hits)*2)+Math.min(30,clean(s.dodges)*5);

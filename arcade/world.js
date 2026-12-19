@@ -53,14 +53,14 @@
       cx+=shake*sin(s.tick*1.74);cy+=shake*cos(s.tick*2.41);
       const actual=basis(u.yaw,u.pitch,roll);
       const yaw=u.yaw+(o.orbit||0), pitch=u.pitch+(o.lookY||0);
-      const bank=o.calm?0:u.bank*(o.cockpit?.7:.185);
+      const bank=o.calm?0:o.cockpit?roll:u.bank*.185+(u.recoverRoll||0);
       axes=basis(yaw,pitch,bank);
       const fit=clamp(14*f/(w*(tall?.47:.28)),31,67);
       eye=o.cockpit?local(u.p,actual,0,1.5,3.7):local(u.p,axes,0,fit*(tall&&h<610?.206:.228),-fit);
       if(!o.cockpit&&!u.respawn)items.push({id:o.id,paint:o.paint||0,p:u.p,axes:actual,scale:1,jet:u});
       for(const jet of s.enemies) if(!jet.respawn){
         const d=S.length(sub(jet.p,eye));
-        items.push({id:jet.plane??3,paint:jet.paint||0,small:d>265,p:jet.p,axes:jet.spin?basis(jet.yaw,jet.pitch,S.rollAngle(jet)):S.axesOf(jet),jet,scale:clamp(d/278,1,3.8)});
+        items.push({id:jet.plane??3,paint:jet.paint||0,small:d>265,p:jet.p,axes:(jet.spin||jet.recoverRoll)?basis(jet.yaw,jet.pitch,S.rollAngle(jet)):S.axesOf(jet),jet,scale:clamp(d/278,1,3.8)});
       }
     }
     const sun=unit(isMenu?(o.sunset?[-.466,.051,-.885]:[-.72,.165,-.69]):o.sunset?[.62,.20,.96]:[-.89,.46,.82]);
@@ -545,8 +545,8 @@
   // material so the surface underneath the wheels, houses and roads is
   // always the same mesh as the rest of the valley.
   let atlas;
-  function coastalMap(){
-    if(atlas)return atlas;
+  function coastalMap(site){
+    if(atlas?.id===site.id)return atlas;
     const page=document.createElement('canvas'),buildings=[],rand=S.rng(48732);
     page.width=1024;page.height=2048;
     const g=page.getContext('2d');
@@ -568,7 +568,7 @@
     // Small patches of dark brush follow the low ground.
     for(let i=0;i<195;i++){
       const x=rand()*2270-1370,z=rand()*4650-2360;
-      if(S.coast(z)-x<65||S.surface(x,z)>260||abs(x-102)<230&&abs(z-865)<700)continue;
+      if(site.coast(z)-x<65||site.surface(x,z)>260||abs(x-102)<230&&abs(z-865)<700)continue;
       for(let n=0;n<105;n++) {
         const X=x+rand()*153-75,Z=z+rand()*86-40;
         g.fillStyle=n%3?'#65552f47':'#50593080';
@@ -619,10 +619,10 @@
         for(let n=0;n<4;n++) {
           const x=x0+(n%2?.72:.27)*pitch+rand()*5-2.5;
           const z=z0+(n>1?.73:.27)*pitch+rand()*5-2.5;
-          if(S.coast(z)-x<52||rand()<.125)continue;
+          if(site.coast(z)-x<52||site.surface(x,z)<10||rand()<.125)continue;
           const w=4+rand()*4,d=4+rand()*4;
-          const base=S.surface(x,z),f=4+rand()*3.2;
-          const heights=[[-w,-d],[w,-d],[w,d],[-w,d]].map(([a,b])=>S.surface(x+a,z+b));
+          const base=site.surface(x,z),f=4+rand()*3.2;
+          const heights=[[-w,-d],[w,-d],[w,d],[-w,d]].map(([a,b])=>site.surface(x+a,z+b));
           if(max(...heights)-min(...heights)>4.35)continue;
           const top=min(base+f,min(...heights)+8.05);
           if(top<max(...heights)+1.25)continue;
@@ -655,11 +655,11 @@
     line([[166,-448],[181,-514],[290,-594]],'#a08b72cd',9);
     g.restore();
     g.resetTransform();
-    atlas={page,buildings};return atlas;
+    atlas={id:site.id,page,buildings};return atlas;
   }
   let fieldArt;
-  function fieldMesh() {
-    if(fieldArt)return fieldArt;
+  function fieldMesh(site) {
+    if(fieldArt?.id===site.id)return fieldArt;
     const verts=[],quads=[],p=S.field;
     let drawSoftware=true;
     const v=(x,y,z)=>[p.x+x,p.y+y,p.z+z];
@@ -738,18 +738,18 @@
     // atlas. In WebGL the same footprints carry low three-dimensional
     // structures beneath the nine-unit terrain clearance.
     drawSoftware=false;
-    for(const b of coastalMap().buildings){
+    for(const b of coastalMap(site).buildings){
       block(b.x-p.x,b.base-p.y,b.z-p.z,b.w*2,b.top-b.base,b.d*2,0xd0b79f,b.tone);
     }
-    fieldArt={vertices:new Float32Array(verts),quads};
+    fieldArt={id:site.id,vertices:new Float32Array(verts),quads};
     return fieldArt;
   }
-  function terrain(){
+  function terrain(site){
     const {side,step,mid}=S.grid,tile=21,tiles=[];
     const verts=new Float32Array(side*side*10),idx=new Uint16Array((side-1)*(side-1)*6);
     const h=new Float32Array(side*side);
     for(let i=0;i<side;i++)for(let j=0;j<side;j++) {
-      h[i*side+j]=S.terrainVertex(j-mid,i-mid);
+      h[i*side+j]=site.terrainVertex(j-mid,i-mid);
     }
     // Bake soft ridge shadows for the two light settings into the static
     // buffer. Changing the sun never adds a per-frame terrain pass.
@@ -771,7 +771,7 @@
       const x=(j-mid)*step,z=(i-mid)*step;
       const day=h[k]<0?1:exposure(i,j,k,-.735,.678,.38);
       const dusk=h[k]<0?1:exposure(i,j,k,.543,.84,.175);
-      verts.set([x,max(0,h[k]),z,...n,S.coast(z)-x,day,dusk,h[k]],10*k);
+      verts.set([x,max(0,h[k]),z,...n,site.id===2?h[k]*1.6:site.coast(z)-x,day,dusk,h[k]],10*k);
     }
     // Group consecutive cells in tiles. Rejecting a tile uses a bounding
     // sphere, so even a fast bank cannot expose the edge of a missing hill.
@@ -787,7 +787,7 @@
     }
     return {verts,idx,tiles,radius};
   }
-  function hardware(canvas,gl) {
+  function hardware(canvas,gl,site) {
     const resources=[];
     const free=()=>{for(const f of resources.splice(0))f();};
     function program(vert,frag) {
@@ -852,7 +852,7 @@
     resources.push(()=>gl.deleteTexture(terrainTex));
     const town=gl.createTexture();
     gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,town);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,coastalMap().page);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,coastalMap(site).page);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -896,8 +896,8 @@
       return craft;
     }
     const quad=buffer(new Float32Array([-1,-1,3,-1,-1,3]));
-    const {verts,idx,tiles,radius}=terrain(),groundBuffer=buffer(verts),indices=buffer(idx,gl.ELEMENT_ARRAY_BUFFER);
-    const meshes=[],rings=[],wakes=[],strip=buffer(fieldMesh().vertices);
+    const {verts,idx,tiles,radius}=terrain(site),groundBuffer=buffer(verts),indices=buffer(idx,gl.ELEMENT_ARRAY_BUFFER);
+    const meshes=[],rings=[],wakes=[],strip=buffer(fieldMesh(site).vertices);
     return {
       kind:'webgl',free,
       draw(c){
@@ -939,7 +939,7 @@
           gl.uniform3f(a.anchor,0,0,0);gl.uniform1f(a.scale,1);
           gl.uniform1f(a.flash,0);gl.uniform1f(a.boost,0);
           gl.uniformMatrix3fv(a.frame,false,identity);
-          bind(strip);gl.drawArrays(gl.TRIANGLES,0,fieldMesh().vertices.length/10);
+          bind(strip);gl.drawArrays(gl.TRIANGLES,0,fieldMesh(site).vertices.length/10);
         }
         if(c.gates.length){
           gl.uniform1f(a.flash,0);gl.uniform1f(a.boost,0);
@@ -984,14 +984,15 @@
       }
     };
   }
-  function create(canvas,low=false,realtime=false) {
+  function create(canvas,low=false,realtime=false,area=0) {
+    const site=S.region(area);
     // Two competing software GL processes can starve even the input queue.
     // For live play respect the browser's own graphics performance check.
     const opts={alpha:false,antialias:true,powerPreference:'high-performance',depth:true,
       failIfMajorPerformanceCaveat:realtime};
     const gl=!low&&canvas.getContext('webgl',opts);
-    if(gl)return hardware(canvas,gl);
-    return software(canvas);
+    if(gl)return hardware(canvas,gl,site);
+    return software(canvas,site);
   }
   // Canvas mode still uses the actual aircraft geometry. A depth buffer
   // confined to each jet's screen bounds keeps the canopy, wings and tiny
@@ -1221,10 +1222,10 @@
   // CPU fallback. Draw into a bounded depth buffer behind the full
   // resolution aircraft and instruments. Every pixel samples a fixed
   // position on the same triangles, even as the camera banks and rolls.
-  function groundPainter(ctx) {
+  function groundPainter(ctx,site) {
     const sheet=document.createElement('canvas'),art=sheet.getContext('2d');
-    const {page}=coastalMap(),town=page.getContext('2d').getImageData(0,0,page.width,page.height).data;
-    const stone=strata(),{verts,idx,tiles,radius}=terrain();
+    const {page}=coastalMap(site),town=page.getContext('2d').getImageData(0,0,page.width,page.height).data;
+    const stone=strata(),{verts,idx,tiles,radius}=terrain(site);
     // Two scratch vertices are sufficient for clipping a triangle against
     // the near plane. Keep per-frame allocations out of the tile pass.
     const count=verts.length/10,screen=new Float32Array((count+2)*3);
@@ -1369,7 +1370,7 @@
     }
     return {land,visible};
   }
-  function software(canvas) {
+  function software(canvas,site) {
     const ctx=canvas.getContext('2d',{alpha:false});
     const rgb=c=>'rgb('+c.map(v=>Math.round(clamp(v,0,1)*255)).join(',')+')';
     function airfield(c,q){
@@ -1401,7 +1402,7 @@
       ctx.closePath();ctx.fill();
     }
     const jet=aircraftPainter(ctx);
-    const {land,visible}=groundPainter(ctx);
+    const {land,visible}=groundPainter(ctx,site);
     return {
       kind:'canvas',free(){},
       draw(c) {
@@ -1409,7 +1410,7 @@
         skyLayer(ctx,c);
         land(c);
         const z=project(c,[S.field.x,S.field.y,S.field.z])[2];
-        if(z>-700&&z<3300)for(const q of fieldMesh().quads)airfield(c,q);
+        if(z>-700&&z<3300)for(const q of fieldMesh(site).quads)airfield(c,q);
         for(let g=c.gates.length-1;g>=0;g--){
           const gate=c.gates[g],ax=basis(gate.yaw,0),r=gate.r*1.045;
           let a;

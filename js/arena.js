@@ -3,7 +3,7 @@
 (function(root){
   'use strict';
   let pending=null,current=null;
-  const renderer=['airframes.js','world.js','hud.js','audio.js','duel-screen.js','game.js'];
+  const renderer=['airframes.js','operations.js','world.js','hud.js','audio.js','duel-screen.js','frames.js','team.js','game.js'];
   function load() {
     if(pending)return pending;
     function attach(path) {
@@ -59,7 +59,12 @@
       if(closed)return;
       mount=document.createElement('div');mount.tabIndex=-1;
       el.replaceChildren(mount);
-      run=root.Shahak.mount(mount,{...options,onExit:leave,onPair:options.opponent||options.live?null:split});
+      const teamTicket=(key,signal)=>{
+        const service=root.Cloud.friends();
+        if(!service.teamTicket)throw Error('SYNC_REQUIRED');
+        return service.teamTicket(key,signal);
+      };
+      run=root.Shahak.mount(mount,{...options,teamTicket,onExit:leave,onPair:options.opponent||options.live?null:split});
     }
     function split(){
       if(closed||!run)return;

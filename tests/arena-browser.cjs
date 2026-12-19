@@ -30,6 +30,13 @@ const {finishRound}=require('./arcade-fixture.cjs');
      return window.view=cameraProbe(s,o,w,h);
    };
  })()`);
+ // Lock and release input tests need a predictable target. Live starts
+ // now deliberately vary the entry heading and do not give a free lock.
+ const target=()=>ev(`(()=>{
+   const s=currentFlight,j=s.enemies[0];
+   Object.assign(s.u,{yaw:0,p:[0,880,-1300],v:[0,0,170]});
+   Object.assign(j,{p:[0,880,-230],v:[0,0,170],yaw:0,pitch:0,respawn:0,safe:0});
+ })()`);
  const quick=async k=>b.until(k,6000);
  const bounds=`[...document.querySelectorAll('.ak-wordmark,.ak-deck-head,.ak-tail,.ak-briefing,.ak button:not(.ak-phone-hint)')].every(e=>{
    const r=e.getBoundingClientRect();return r.width===0||r.left>=-1&&r.right<innerWidth+1&&r.top>=-1&&r.bottom<innerHeight+1
@@ -81,7 +88,7 @@ const {finishRound}=require('./arcade-fixture.cjs');
   await tapKey('KeyV');
   await check('a launch focus handoff leaves the controls neutral',"!inputs.input.fire&&currentFlight.u.ammo===300");
   await check('first frame exposes desktop controls and five computer rivals',`!inputs.touch&&currentFlight.enemies.length===5`);
-  await key('Space');await quick('currentFlight.u.lock===1');await key('Space',false);
+  await target();await key('Space');await quick('currentFlight.u.lock===1');await key('Space',false);
   await quick('currentFlight.missilesFired===1');
   await check('real hold and release launches a single missile',`currentFlight.u.missiles===3&&!currentFlight.u.lock`);
   await key('Enter');await key('KeyW');await key('ArrowRight');
@@ -139,7 +146,7 @@ const {finishRound}=require('./arcade-fixture.cjs');
   // A stable practice target stays in range through cancellation and retry.
   // The initial desktop release above also flies under full Combat rules.
   await click('level0');await click('start');await wait('flight');
-  await touch('Start',[{...await at(hold('lock')),id:1}]);await quick('currentFlight.u.lock===1');await touch('Cancel',[]);
+  await target();await touch('Start',[{...await at(hold('lock')),id:1}]);await quick('currentFlight.u.lock===1');await touch('Cancel',[]);
   await delay(180);await check('cancelled pointer never launches a held missile',`!currentFlight.missilesFired&&!inputs.input.lock`);
   await touch('Start',[{...await at(hold('lock')),id:2}]);await quick('currentFlight.u.lock===1');await touch('End',[]);
   await quick('currentFlight.missilesFired===1');await check('touch missile release works',true);

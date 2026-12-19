@@ -365,7 +365,7 @@
         };
         return button(id,title,glyph,cls);
       }
-      let title='דו־קרב חי',label='',desc='טסים יחד בזמן אמת. הראשון ל־3 הפלות או המוביל אחרי 90 שניות מנצח.',buttons;
+      let title='דו־קרב חי',label='',desc='אחרי האישור בוחרים גודל קבוצה ומצב משחק. מנצחים בהפלות או במרוץ שערים, ללא הגבלת זמן.',buttons;
       if(offered){
         title=label=incoming?'הזמנה לדו־קרב חי':'מחכים לאישור';
         desc='ההזמנה בתוקף עד '+new Date(l.expires).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'.';
@@ -472,7 +472,11 @@
       const play=api.create&&api.liveInvite&&api.liveTicket&&g.OnlineDuel?
         '<section class="ak-invite-link">'+button('playLink','שיתוף קישור למשחק','share','lit')+
           '<p>קישור חד־פעמי לחניכי תחקיר. אישור הקישור מוסיף אתכם כחברים ופותח דו־קרב חי.</p></section>':'';
-      paint('משחק אונליין',(success?note(success):'')+play+
+      const room=ui.createRoom&&api.teamTicket;
+      if(room)handlers.teamRoom=ui.createRoom;
+      const modes=room?'<section class="ak-invite-link ak-private">'+button('teamRoom','פתיחת חדר פרטי','fighter','glass')+
+        '<p><bdi>1v1 · 2v2 · 3v3</bdi> · משחק מהיר, דו־קרב או מרוץ שערים. משתפים קישור בלי להוסיף חברים.</p></section>':'';
+      paint('משחק אונליין',(success?note(success):'')+modes+play+
         (rows.length?'<div class="ak-pilots">'+rows.join('')+'</div>':
           '<div class="ak-no-pilots">'+icon('fighter')+'<h3>עוד אין חברים לטיסה</h3><p>שתפו קישור לחברות כדי לטוס יחד או להתחרות בתורות.</p></div>')+add,handlers);
       root.classList.add('ak-roster');visiblePeer='';

@@ -30,7 +30,7 @@ function build(){
 // as the network demo, with no socket or identity layers in the file.
 function buildDuo(){
  const {deck}=require('../multiplayer/preview.cjs');
- const data=['arcade/career.js','arcade/sim.js','arcade/airframes.js','arcade/world.js','arcade/hud.js','arcade/audio.js','arcade/game.js',
+ const data=['arcade/career.js','arcade/sim.js','arcade/airframes.js','arcade/operations.js','arcade/world.js','arcade/hud.js','arcade/audio.js','arcade/game.js',
    'multiplayer/controls.js','arcade/duel-screen.js','multiplayer/local.cjs','multiplayer/deck.js'];
  const js=require('esbuild').buildSync({
    stdin:{contents:data.map(n=>'require("./'+n+'");').join('\n'),resolveDir:path.resolve(root,'..')},

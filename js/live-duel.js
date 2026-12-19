@@ -8,6 +8,7 @@
     if(session||!Arena.canStartMatch()||peer.live?.action!=='accept')return;
     const seat=peer.live.mine?0:1,other=1-seat;
     const state0={phase:'joining',id:''};
+    let group=false;
     let state=state0,socket,renderer,recent,seq=0,retries=0,joined=false;
     let connected=false,disposed=false,failed='',lastAt=performance.now(),firstLoss=0;
     let retry,attempt,handshake,idle,held,release=null,sendTime=-Infinity,sampleTime=-Infinity,lastPad='';
@@ -36,14 +37,19 @@
     }
     function receive(m){
       lastAt=performance.now();
-      if(m.type==='state'){
+      if(m.type==='squad'){
+        const mine=m.crew.find(v=>v.seat===seat);
+        if(!mine||mine.gone){fail('closed');return;}
+        if(!group||m.id!==state.id||m.phase==='lobby'){renderer=recent=held=null;lastPad='';sendTime=-Infinity;}
+        group=true;state=m;connected=joined=true;clearTimeout(handshake);retries=0;firstLoss=0;
+      }else if(m.type==='state'){
         if(m.phase==='idle'){fail('closed');return;}
         if(m.phase!=='arrival')joined=true;
         if(m.id!==state.id){renderer=recent=held=null;lastPad='';sendTime=-Infinity;}
         if(m.waiting||!['flight','count'].includes(m.phase))held=null;
         state=m;connected=true;clearTimeout(handshake);retries=0;firstLoss=0;
       }else if(m.type==='frame'&&m.id===state.id){
-        recent=m;renderer?.push(m);
+        recent=group?{...m.game,id:m.id}:m;renderer?.push(recent);
       }
     }
     async function connect(){
@@ -56,6 +62,10 @@
         if(disposed||failed||attemptID!==attempt)return;
         if(grant.seat!==seat||!/^[a-f0-9]{48}\.[a-f0-9]{64}$/.test(grant.ticket))return fail('closed');
         const ws=socket=new WebSocket(endpoint,['shahak-v1',grant.ticket]);
+        // A v43 or shared-keyboard client can finish on the original
+        // protocol. The server upgrades only after both modern web clients
+        // opt in, before either side commits to a flight.
+        ws.onopen=()=>{if(socket===ws)ws.send('{"type":"teamClient"}');};
         ws.onmessage=event=>{
           if(socket!==ws)return;
           try{receive(JSON.parse(event.data));}catch{fail('network');}
@@ -86,30 +96,38 @@
       if(end)release=api.liveInvite(peer.id,peer.token,'end',peer.live.key).catch(()=>{});
     }
     const live={
-      seat,paired:false,
+      seat,paired:false,send,
+      get team(){return group;},
+      get link(){return g.WingTeam?.shareURL(state.invite)||'';},
       get status(){
+        if(group)return {...g.WingTeam.roster(state),connected,failed};
         return {...state,connected,failed,readyMe:state.ready?.[seat]!=null,readyOther:state.ready?.[other]!=null,
           plane:state.ready?.[seat],otherGone:state.closed?.[other],asked:state.again?.[seat],
           invited:state.again?.[other],over:recent?.ended};
       },
       ready:(plane,outfit)=>send('ready',{plane:plane>2?(plane===6?0:1):plane,outfit}),again:()=>send('again'),leave,
-      neutral(){held=null;lastPad='';send('neutral');},
+      neutral(){held=null;lastPad='';renderer?.command?.();send('neutral');},
       input(i,immediate=false){
         if(!connected||state.waiting||document.hidden||!['count','flight'].includes(state.phase))return;
         const now=sampleTime=performance.now();
         const pad={x:i.x,y:i.y,fire:i.fire,lock:i.lock,flare:i.flare,boost:i.boost,brake:i.brake,roll:i.roll,digital:i.digital};
+        renderer?.command?.(pad);
         const raw=JSON.stringify(pad),repeat=raw===lastPad;
         if(!i.roll&&!i.flare&&now-sendTime<(repeat?110:immediate?0:36))return;
         if(send('controls',{seq:++seq,input:pad})){
-          sendTime=now;lastPad=raw;
+          renderer?.sent?.(seq);sendTime=now;lastPad=raw;
           held=pad.x||pad.y||pad.fire||pad.lock||pad.boost||pad.brake?{...pad,roll:0,flare:false}:null;
           i.roll=0;i.flare=false;
         }
       },
       sample(dt,play){
         if(!recent||recent.id!==state.id)return null;
-        if(!renderer){renderer=DuelScreen.create(seat,peer.name);renderer.push(recent);}
-        return renderer.sample(dt,play);
+        if(!renderer){
+          const slot=group?state.crew.find(p=>p.seat===seat).slot:seat;
+          renderer=DuelScreen.create(slot,peer.name,group?state:null,true);renderer.push(recent);
+        }
+        const s=renderer.sample(dt,play);
+        return group?g.WingTeam.section(s,this.status):s;
       },
       reconcile(uid,links){
         if(uid!==api.uid||!links||links.get(peer.id)?.token!==peer.token)return fail('removed');
@@ -130,7 +148,7 @@
       if(now-lastAt>8500){socket?.close();return;}
       if(now-ping>3000){ping=now;send('ping');}
       if(!held||document.hidden||state.waiting||now-sampleTime>850)return;
-      if(now-sendTime>85&&send('controls',{seq:++seq,input:held}))sendTime=now;
+      if(now-sendTime>85&&send('controls',{seq:++seq,input:held})){renderer?.sent?.(seq);sendTime=now;}
     },90);
     Arena.open({opponent:peer.name,live,onExit:async()=>{
       await Promise.race([release,new Promise(r=>setTimeout(r,2400))]);

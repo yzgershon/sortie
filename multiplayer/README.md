@@ -1,6 +1,6 @@
 # שחק · SHAHAK
 
-SHAHAK is an original browser arcade game. The seven flyable aircraft, desert coast, gates, cockpit, insignia and sound effects are made in code. Flight handling is fictional. Rubik is packaged under the license in `arcade/OFL.txt`.
+SHAHAK is an original browser arcade game. The seven flyable aircraft, three fictional arenas, gates, cockpit, insignia and sound effects are made in code. Flight handling is fictional. Rubik is packaged under the license in `arcade/OFL.txt`.
 
 ## Play in Sortie
 
@@ -10,11 +10,27 @@ Shahak shows a short, skippable Hebrew rotation cue and opens in landscape on ph
 
 Tap **משחק אונליין** on the flight deck or **אתגר חבר** on pause or after a solo round. The indicator marks incoming invitations. Choose a pilot to offer a live duel or start a separate 24-hour score challenge. A solo score is never sent. The return arrow steps back through the picker and the close button returns to the previous screen, including a paused solo flight. Online matches keep running while their menu is open. Use **תפריט** or M for controls and **השיאים שלי** for the six local records.
 
-**משחק מהיר** is a local first-to-ten free-for-all with five computer pilots and a live standings table. **דו־קרב מול המחשב** is first to three against one bot. **מסלול שערים** is a timed course. The separate 24-hour friend score challenge retains its fixed score rules.
+**משחק מהיר** is a local first-to-ten free-for-all with five computer pilots and live standings. Rivals step up after 22, 44 and 72 seconds alive or after two, four and seven consecutive kills. Losing a plane resets that pressure. **דו־קרב** is first to three against one bot. **שערים** is a timed solo course. **קבוצות** puts two simulated wingmen on your side against three opponents. **מערכה** unlocks six sequential missions with separate objectives and up to three stars per mission.
+
+Tap the radar or press G to expand the map. Solo flight pauses. Online play stays live and the team lead can mark a formation. The last few seconds leading to a loss are held in memory for an optional replay from the opponent's cockpit. Replays are discarded on the next game. Reduced motion disables automatic playback.
+
+### Private live matches
+
+Open **משחק אונליין → פתיחת חדר פרטי** or **קבוצות → חדר אונליין**. Share the room link from the lobby. The invite is reusable within its room for eligible, signed-in accounts while it is open. Opening a link asks for confirmation. It creates no new friendship. Pilot slots display temporary callsigns. Direct friends can also enter a lobby from a named invitation and expand the teams.
+
+The host chooses the arena, one to three human pilots per side, and the format. Each player chooses equipment and confirms readiness. A rule change clears readiness. A full side swap needs someone on the other team to accept. After takeoff there is no countdown to a draw.
+
+| Live format | Win condition |
+| --- | --- |
+| דו־קרב | First side to three eliminations |
+| משחק מהיר | First side to ten eliminations |
+| מרוץ שערים | First pilot to clear 18 gates wins for the team |
+
+Simultaneous final eliminations continue until one team leads. Friendly fire does no damage. Each pilot respawns independently. When everyone votes to play again the room returns to setup. The old shared keyboard and asynchronous score challenges retain their separate rules.
 
 The journal and the game show one progression from Bronze I through Grandmaster III. Existing logged flight time contributes 60 XP per hour, rounded to tenths of an hour, plus 25 per brief. Journal adjustments update that component. Game activity adds XP once per completed round, excluding disconnects, forfeits and two-player shared keyboards. Private per-installation counters merge by maximum within an account. Friends see the division on the shared card. Game XP is self-reported for cosmetic rewards and is unsuitable for competitive verification.
 
-Open **האנגר** to preview and equip aircraft and paint schemes. The F-15I and F-16I are available immediately. Higher ranks unlock five additional airframes and four additional paint schemes. Flight handling is identical across choices. The loadout is a local preference. Each live pilot sends a bounded visual selection alongside a compatible base slot.
+Open **האנגר** to preview and equip aircraft and paint schemes. The F-15I and F-16I are available immediately. Higher ranks unlock five additional airframes and four additional paint schemes. In solo play and new live rooms, aircraft differ in pace, turn rate, acceleration and afterburner reserve. Open **חימוש ומפה** to allocate up to six points across missiles, reserve and cannon rounds. Standard flight continues after the afterburner runs dry. Campaign stars, arena, formation and per-aircraft loadouts are local preferences scoped to the current pilot. Private game XP retains the existing account sync.
 
 Solo flight starts at **קרבי**. Choose **אימון** for the original handling and existing high scores, or **עילית** for the tightest course and quickest rivals. Each mode and difficulty has its own device record. Friend challenges keep fixed rules, including challenges created by older builds.
 
@@ -36,7 +52,7 @@ Use the project's installed dependencies and run `npm.cmd run preview:duel` from
 | First independent window, נועם | http://127.0.0.1:41961/ |
 | Second independent window, דניאל | http://127.0.0.1:41962/ |
 
-The two independent windows share a room. Each split screen has its own room. Narrow windows can switch pilots using the tabs. Widen the window to see both jets at once. The expand icon next to the keyboard guide puts both views into full screen in supporting browsers. To use different ports, run `node tools/duel-preview.cjs 42060` for ports 42060 through 42062. Stop a foreground preview with Ctrl+C.
+This runner exercises the earlier two-pilot protocol and its timed rounds. Use the team browser tests below for the new room protocol. The two independent windows share a room. Each split screen has its own room. Narrow windows can switch pilots using the tabs. Widen the window to see both jets at once. The expand icon next to the keyboard guide puts both views into full screen in supporting browsers. To use different ports, run `node tools/duel-preview.cjs 42060` for ports 42060 through 42062. Stop a foreground preview with Ctrl+C.
 
 1. Open a friend card. Press **הזמנה לדו־קרב חי** on one side and **קבלת ההזמנה** on the other. An unanswered invitation expires after a minute.
 2. Choose an aircraft on each side. Press **מוכן לקרב** on both. Either pilot can change their mind while the other is still selecting.
@@ -53,7 +69,7 @@ The two independent windows share a room. Each split screen has its own room. Na
 | Boost / brake | E / Q | ] / [ | W / S |
 | Cockpit | V | Slash | V |
 
-Drag on the left to steer and hold the double chevrons on the right to boost. Releasing them stops boost. An amber pointer and a callsign show where incoming fire originates. A red warning shows the nearest threat by time to impact, with its clock bearing, range, and an approximate impact time. Turns, packet timing and changes in speed affect the estimate. The large red button fires the cannon. Hold the missile button and release on green. The star-shaped flare button and roll button can break an incoming lock. Opening the keyboard guide drops held controls for both pilots without firing a missile. The match clock keeps running.
+Drag on the left to steer and hold the double chevrons on the right to boost. Releasing them stops boost. An amber pointer and a callsign show where incoming fire originates. A red warning shows the nearest threat by time to impact, with its clock bearing, range, and an approximate impact time. Turns, packet timing and changes in speed affect the estimate. The large red button fires the cannon. Hold the missile button and release on green. Use the star-shaped flare button or double tap empty sky while steering toward the side you want to roll. Holding full pitch up or down continues through a loop. Releasing while inverted rolls the aircraft upright. Opening the keyboard guide drops held controls for both pilots without firing a missile. The match clock keeps running.
 
 For a presentation, use full screen or a window wider than 664 CSS pixels. Live play asks the browser to avoid WebGL drivers with a major performance caveat. If the driver is too slow, Canvas draws the same models with a smaller set of effects. Persistent stalls first reduce scene resolution, then switch to Canvas without replacing the controls, the score or the HUD. The browser can keep a held control active briefly between rendered frames. After 350 ms with no control messages the server neutralizes that seat.
 
@@ -74,16 +90,16 @@ The integrated app initializes the renderer only when a pilot opens the game. It
 
 Never expose the preview ports to the internet.
 
-**Online live duels** use the separate `sortie-shahak` Worker. Firestore stores a short invitation state on both links. The Worker checks Google identity, sign-in revocation and the requesting user's current, accepted link. A signed single-use pass allows one seat for 20 seconds on the issuing origin. The WebSocket protocol carries the pass. The game never receives a Firebase token in a URL, class list, profile, notebook or flight data. Its server owns the same simulation as the local demo. Live results stay in memory.
+**Online live duels** use the separate `sortie-shahak` Worker. Firestore stores a short invitation state on both links. The Worker checks Google identity, sign-in revocation and the requesting user's current, accepted link. A signed single-use pass allows one seat for 20 seconds on the issuing origin. The WebSocket protocol carries the pass. The game never receives a Firebase token in a URL, class list, profile, notebook or flight data. The server controls damage, progress and results. Only positions and control response are predicted on the player's device. The client draws the other aircraft between timestamped updates. Live results stay in memory.
 
-An accepted session lasts up to eight minutes. Both sides have to connect within 75 seconds of the first arrival. A disconnect during a match pauses both sides for up to 15 seconds. If a round ends, both pilots may ask for a rematch within the same session while time and input budgets permit. A duplicate tab cannot take an active seat. If the session has ended, close it and send a fresh invitation.
+A direct invitation needs both pilots to connect within 75 seconds of the first arrival. The team lobby allows up to four minutes to join. Links and initial admission expire after eight minutes. During play the server can renew its allocation without extending the invitation. A lost connection releases the controls while remaining players keep flying. The same verified account has a 15-second window to reclaim its seat, even if the link has expired. Losing an entire side ends the round by forfeit. Mixed-version direct invitations and the local shared keyboard keep their legacy protocol. For the untimed choices, both friends must be on v44 or later.
 
 ## Live service operation
 
 - Always target `worker/shahak.jsonc`. The default configuration controls the separate notebook reader and reminders.
 - The two SQLite Durable Object classes use a one-use pass registry and one private room per accepted invitation. Keep the signing key only as an encrypted Worker secret. The configuration defaults to disabled. For a specifically approved deployment, run `wrangler deploy --config shahak.jsonc --var GAME_ENABLED:true` in `worker/`. Omitting the override stops new admissions. Keep existing secrets intact.
-- Check HEAD and OPTIONS on `/join` from both approved site origins. Check signed-out POST rejection and the WebSocket gate. A readiness response alone cannot confirm a full signed-in match.
-- UTC day caps are 90 new rooms, 1,800 passes total, 100 passes per pilot and 22 per room, including reconnect attempts. More than one round can use the same room. The caps preserve shared service headroom. Validate actual usage, costs and capacity before expanding access.
+- Check HEAD and OPTIONS on `/join` and `/team` from both approved site origins. Check signed-out POST rejection and the WebSocket gate. A readiness response alone cannot confirm a full signed-in match.
+- The shared cap is 90 two-pilot room allocations per UTC day. Larger rooms reserve an allocation per pair. Long matches draw another allocation per pair when the session or input budget needs renewal. Hitting the limit closes the room without awarding a draw. Other UTC day limits are 1,800 passes total, 100 passes per pilot and 22 per room, including reconnect attempts. More than one round can use the same room. The caps preserve shared service headroom. Validate actual usage, costs and capacity before expanding access.
 
 ## Verification
 
@@ -94,4 +110,7 @@ An accepted session lasts up to eight minutes. Both sides have to connect within
 - `node tests/arcade-offline.cjs` opens both portable games with Chrome offline. Both this and the shared-screen test also accept `$env:SHAHAK_WEBGL='1'` to enable GPU acceleration.
 - `node tests/duel-shared.cjs` verifies two seats and both sets of controls inside the installed offline app.
 - `node tests/shahak-runtime.cjs` runs workerd with mocked provider responses. `node tests/shahak-load.cjs` runs 24 simulated clients for 90 seconds through 12 independent local rooms, then checks results and rematches. The runtime tests require the Worker's dependencies and x64 Node on Windows ARM.
-- `node tools/test.cjs`, `node tests/notebook-upgrade.cjs --v42` and `node tools/test-cloud-emulators.cjs --duels` cover app regressions, local data preservation and the Firebase emulator. Run the three commands sequentially.
+- `node tests/arena-operations.cjs` and `node tests/arena-operations-browser.cjs` check all six missions, the mobile gesture and replay path, map and equipment.
+- `node tests/team-match.cjs` covers the nine team sizes and formats, respawns and voting. `node tests/online-motion.cjs` checks client motion at controlled latencies and frame rates.
+- With workerd dependencies, run `node tests/team-runtime.cjs`, `node tests/team-runtime.cjs --lease` for shortened admission expiry, and `node tests/team-browser.cjs` for six separate Chrome profiles. `node tests/team-load.cjs` runs 24 local pilots for 94 seconds across four room instances. All of these use synthetic identities. On Windows ARM use x64 Node for workerd.
+- `node tools/test.cjs`, `node tests/notebook-upgrade.cjs --v43` and `node tools/test-cloud-emulators.cjs --duels` cover app regressions, local data preservation and the Firebase emulator. Run the three commands sequentially.

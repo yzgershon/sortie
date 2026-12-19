@@ -45,7 +45,7 @@ class Room {
     if(this.match)this.frame();
   }
   frame() {
-    this.broadcast({type:'frame',id:this.id,...Match.snapshot(this.match)});
+    this.broadcast({type:'frame',id:this.id,acks:this.seq.slice(),...Match.snapshot(this.match)});
   }
   attach(id,now) {
     if(this.online[id])return false;

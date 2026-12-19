@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const S=require('../arcade/sim.js')
 function test(seed,level,x){
   const s=S.start(seed,'combat',level,'dogfight'),j=s.enemies[0];
-  Object.assign(s.u,{p:[1300,1100,-1300],v:[0,0,183],speed:183});
+  Object.assign(s.u,{p:[1300,1100,-1300],yaw:0,v:[0,0,183],speed:183});
   Object.assign(j,{p:[1300,1100,-2050],yaw:0,v:[0,0,183],launch:100,cool:0});
   s.time=7;s.tick=420;
   let shot;

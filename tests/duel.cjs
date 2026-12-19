@@ -27,7 +27,9 @@ for(const action of ['hit','roll','flare']){
   const m=run(empty(),250,(_,t)=>({lock:t<50}),(_,t)=>({flare:action==='flare'&&t===60,roll:action==='roll'&&t===146?1:0}));
   check('live missile '+action,m.sides[0].u.missiles===3&&m.sides[1].u.health===(action==='hit'?42:100));
 }
-const crash=run(empty(),5400,{y:-1});
+// Full stick now completes an outside loop. Sustained partial deflection
+// tests terrain contact without looping back above the ground.
+const crash=run(empty(),5400,{y:-.22});
 check('three terrain losses end a round',crash.reason==='goal'&&crash.winner===1&&crash.score[1]===3);
 const fair=[];
 for(let n=1;n<=18;n++){
@@ -89,7 +91,7 @@ r.attach(0,clock);advance(100);
 check('reconnect restores the same two aircraft and clock',r.phase==='flight'&&r.match.tick===stopped+6&&r.match.planes.join()==='2,1');
 const frame=()=>messages[0].at(-1);
 for(let n=0;n<1000&&r.phase==='flight';n++){
-  controls(n,{fire:true,y:-1});
+  controls(n,{fire:true,y:-.22});
   advance(50);
 }
 check('ordinary inputs reach an authoritative final result for both clients',r.phase==='result'&&frame().ended&&frame().winner===0&&frame().pilots[0].kills===3);

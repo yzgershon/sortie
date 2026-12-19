@@ -175,13 +175,15 @@ function friendService(db, auth, uid) {
       return key;
     });
   }
-  async function liveTicket(other,key,signal) {
+  function liveTicket(other,key,signal) {return gamePass('join',{other,key},signal);}
+  function teamTicket(key,signal){return gamePass('team',key?{key}:{create:true},signal);}
+  async function gamePass(path,payload,signal) {
     check();
     const token=await auth.currentUser.getIdToken();
     check();
-    const response=await fetch('https://sortie-shahak.yzgershon.workers.dev/join',{
+    const response=await fetch('https://sortie-shahak.yzgershon.workers.dev/'+path,{
       method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal,
-      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({other,key})
+      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload)
     });
     check();
     if (!response.ok) throw Error(response.status===429?'GAME_BUSY':[401,403,409].includes(response.status)?'STALE_MATCH':'GAME_OFFLINE');
@@ -204,7 +206,7 @@ function friendService(db, auth, uid) {
   check();
   return {
     uid,
-    liveInvite, liveTicket,
+    liveInvite, liveTicket, teamTicket,
     watchProgress(fn,failed) {
       check();
       return onSnapshot(collection(db,'shahakCareers',uid,'devices'),snapshot=>{

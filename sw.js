@@ -1,5 +1,5 @@
 /* Verified offline shell. A partial release never replaces a working cache. */
-var VERSION = 'sortie-v43';
+var VERSION = 'sortie-v44';
 var SHELL = VERSION + '-shell';
 var FONTS = 'sortie-fonts';
 var manifestPromise;
