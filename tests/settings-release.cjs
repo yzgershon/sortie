@@ -97,11 +97,19 @@ const released=(file,data)=>path.relative(root,file).replace(/\\/g,'/')==='js/ap
  await b.route('whatsnew','[data-starttour]');await b.click('[data-starttour]');
  await b.until("!!document.querySelector('.tour')&&!document.querySelector('.tour').classList.contains('is-moving')",8000);
  ok('the manual tour starts on the flight card with the app inert beneath it',await b.ev("[document.querySelector('.tour__title').textContent,document.querySelector('#app').inert,document.querySelector('#sheet').open,Store.settings().releaseSeen]"),[await b.ev('T.tourSteps[0][1]'),true,false,'v44']);
- await b.ev("Promise.all(document.querySelector('.tour__spot').getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished))");
+ // Home can replace the card while the first spotlight animation is playing.
+ // Measure this frame's target only when both the new card and light have settled.
+ const spotSettled=`(()=>{
+   const spot=document.querySelector('.tour.is-open:not(.is-moving) .tour__spot');
+   const card=document.querySelector('.flightcard');
+   return !!spot&&!!card&&[spot,card].every(el=>el.getAnimations().every(a=>
+     a.effect.getTiming().iterations===Infinity||a.playState==='finished'));
+ })()`;
+ await b.until(spotSettled,5000);
  ok('the spotlight sits on its element',await b.ev("(()=>{const s=document.querySelector('.tour__spot').getBoundingClientRect(),t=document.querySelector('.flightcard').getBoundingClientRect();return Math.abs(s.top-(t.top-8))<3&&Math.abs(s.height-(t.height+16))<3;})()"),true);
  await b.ev("window.oldTourTarget=document.querySelector('.flightcard');const install=new Event('beforeinstallprompt',{cancelable:true});install.prompt=async()=>{};install.userChoice=Promise.resolve({outcome:'dismissed'});dispatchEvent(install)");
  await b.until("!oldTourTarget.isConnected&&!!document.querySelector('.tour')&&!document.querySelector('.tour').classList.contains('is-moving')",8000);
- await b.ev("Promise.all(document.querySelector('.tour__spot').getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished))");
+ await b.until(spotSettled,5000);
  ok('tour follows the replacement card after install prompt redraw',await b.ev("(()=>{const s=document.querySelector('.tour__spot').getBoundingClientRect(),t=document.querySelector('.flightcard').getBoundingClientRect();return Math.abs(s.top-(t.top-8))<3&&Math.abs(s.height-(t.height+16))<3;})()"),true);
  ok('focus is on the next step',await b.ev("document.activeElement===document.querySelector('.tour [data-t=next]')"),true);
  await b.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await b.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});

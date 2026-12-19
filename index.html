@@ -80,43 +80,44 @@
 <div class="toaster" id="toaster" role="status" aria-live="polite"></div>
 <dialog class="sheet" id="sheet"></dialog>
 
-<script src="js/strings.js"></script>
-<script src="js/auth-config.js"></script>
-<script src="js/auth.js"></script>
+<!-- Fetch in parallel, execute in dependency order. The app boots last. -->
+<script defer src="js/strings.js"></script>
+<script defer src="js/auth-config.js"></script>
+<script defer src="js/auth.js"></script>
 <!-- courses before store: the category vocabulary and the spelling aliases are
      read off the active course. syllabus before its data files, which register
      themselves into it. -->
-<script src="js/courses.js"></script>
-<script src="js/syllabus.js"></script>
-<script src="js/syllabus-data.js"></script>
-<script src="js/syllabus-mitkadem.js"></script>
-<script src="js/icons.js"></script>
-<script src="js/visuals.js"></script>
-<script src="js/motion.js"></script>
-<script src="js/tour.js"></script>
-<script src="js/store.js"></script>
-<script src="js/workspace.js"></script>
-<script src="js/feedback-config.js"></script>
-<script src="js/features.js"></script>
-<script src="js/summary.js"></script>
-<script src="js/weekly.js"></script>
-<script src="js/notebook-import-config.js"></script>
-<script src="js/notebook-import-core.js"></script>
-<script src="js/notebook-camera.js"></script>
-<script src="js/notebook-import.js"></script>
-<script src="js/cloud-config.js"></script>
-<script src="js/firebase-adapter.js"></script>
-<script src="js/cloud-core.js"></script>
-<script src="js/account-sync.js"></script>
-<script src="js/cloud.js"></script>
-<script src="js/instructor.js"></script>
-<script src="js/departure.js"></script>
-<script src="js/reminders.js"></script>
-<script src="arcade/career.js"></script>
-<script src="js/insignia.js"></script>
-<script src="js/arena.js"></script>
-<script src="js/live-duel.js"></script>
-<script src="js/friends.js"></script>
-<script src="js/app.js"></script>
+<script defer src="js/courses.js"></script>
+<script defer src="js/syllabus.js"></script>
+<script defer src="js/syllabus-data.js"></script>
+<script defer src="js/syllabus-mitkadem.js"></script>
+<script defer src="js/icons.js"></script>
+<script defer src="js/visuals.js"></script>
+<script defer src="js/motion.js"></script>
+<script defer src="js/tour.js"></script>
+<script defer src="js/store.js"></script>
+<script defer src="js/workspace.js"></script>
+<script defer src="js/feedback-config.js"></script>
+<script defer src="js/features.js"></script>
+<script defer src="js/summary.js"></script>
+<script defer src="js/weekly.js"></script>
+<script defer src="js/notebook-import-config.js"></script>
+<script defer src="js/notebook-import-core.js"></script>
+<script defer src="js/notebook-camera.js"></script>
+<script defer src="js/notebook-import.js"></script>
+<script defer src="js/cloud-config.js"></script>
+<script defer src="js/firebase-adapter.js"></script>
+<script defer src="js/cloud-core.js"></script>
+<script defer src="js/account-sync.js"></script>
+<script defer src="js/cloud.js"></script>
+<script defer src="js/instructor.js"></script>
+<script defer src="js/departure.js"></script>
+<script defer src="js/reminders.js"></script>
+<script defer src="arcade/career.js"></script>
+<script defer src="js/insignia.js"></script>
+<script defer src="js/arena.js"></script>
+<script defer src="js/live-duel.js"></script>
+<script defer src="js/friends.js"></script>
+<script defer src="js/app.js"></script>
 </body>
 </html>

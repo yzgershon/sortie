@@ -32,8 +32,8 @@ http.createServer((req,res)=>{
  if(!file.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
  fs.readFile(file,(err,data)=>{
   if(err){res.writeHead(404);res.end();return;}
-  if(p==='/'||p==='/index.html') data=Buffer.from(data.toString().replace('<script src="js/app.js"></script>',
-   '<script src="/preview-bootstrap.js"></script><script src="js/app.js"></script><div style="position:fixed;bottom:0;inset-inline:0;padding:8px;text-align:center;background:#122038;color:#fff;z-index:300;font-size:13px" dir="rtl">נתוני הדגמה בלבד. לא מחובר למערכת הצוערים.</div>'));
+  if(p==='/'||p==='/index.html') data=Buffer.from(data.toString().replace('<script defer src="js/app.js"></script>',
+   '<script defer src="/preview-bootstrap.js"></script><script defer src="js/app.js"></script><div style="position:fixed;bottom:0;inset-inline:0;padding:8px;text-align:center;background:#122038;color:#fff;z-index:300;font-size:13px" dir="rtl">נתוני הדגמה בלבד. לא מחובר למערכת הצוערים.</div>'));
   res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webmanifest':'application/manifest+json'})[path.extname(file)]+';charset=utf-8');res.end(data);
  });
 }).listen(port,'127.0.0.1',()=>console.log('Synthetic instructor preview: http://127.0.0.1:'+port+'/#/instructor'));

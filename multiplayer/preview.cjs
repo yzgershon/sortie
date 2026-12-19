@@ -37,8 +37,8 @@ function assets(n,origins){
         .replace(/<link rel="preconnect"[\s\S]*?<link rel="stylesheet" href="css\/app.css">/,'<link rel="stylesheet" href="css/app.css">')
         .replace(/<title>.*?<\/title>/,'<title>שחק · '+(n===1?'נועם':'דניאל')+' · הדגמה מקומית</title>')
         .replace('</head>','<link rel="stylesheet" href="multiplayer/preview.css"></head>')
-        .replace('<script src="js/app.js">','<script src="multiplayer/controls.js"></script>'+
-          '<script src="multiplayer/client.js" data-seat="'+(n-1)+'" data-deck="'+origins[0]+'"></script><script src="js/app.js">');
+        .replace('<script defer src="js/app.js">','<script defer src="multiplayer/controls.js"></script>'+
+          '<script defer src="multiplayer/client.js" data-seat="'+(n-1)+'" data-deck="'+origins[0]+'"></script><script defer src="js/app.js">');
       if(!data.includes('data-deck=')||data.includes('https://'))throw Error('Check local HTML stubs');
     }
     if(name==='js/app.js'){

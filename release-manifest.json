@@ -1,5 +1,5 @@
 {
-  "version": "sortie-v44",
+  "version": "sortie-v44.1",
   "files": {
     "./arcade/OFL.txt": "46a250495a963b0b84f2736c0185d0e3af8df9d23427bd425b92a8ece020283c",
     "./arcade/airframes.js": "f8541ad8967e73ac861d38c0d8d833038a3acf89666ade6818b75f73fcf572ca",
@@ -31,9 +31,9 @@
     "./icons/icon-512.png": "9fa6e13f60188a23d542b62615c48aad396187b6a1af8ea7fb7a4f4c2f0bd28c",
     "./icons/icon-maskable-512.png": "4b7258cfa608fc105839039198942b900bee3033dfb9dd295ccd5276595c2695",
     "./icons/notification-badge.png": "04aa1047fdf9187b8bbeb870877eba9bac8c2beb05b6aa46727c70d3a0ab4dc4",
-    "./index.html": "42b6813ee4108bc15620f2f08bca07d10f45d15485378a90d393d07d8df7c77c",
+    "./index.html": "d7f55d3fc843e47bec788f7d743d3a0c15632dd62bb423b3f4dc7ae4f7576591",
     "./js/account-sync.js": "2ea3c8433356e23ba298ce9f6f8906efe8d012b88b9249264d2db9f00ab1419b",
-    "./js/app.js": "5ab481fb88f8f492df2f2455aa707f0a8c363da1cb74684b9090f3e1fa17910b",
+    "./js/app.js": "dc53713064f0fd28d907a189d6cd691e280aa2b71837f31d970772e1b8d18d8f",
     "./js/arena.js": "93129f82ebb7b47aa613b38adceaab0fbfcfc1daf842e5f7cafdec4ca61dcb58",
     "./js/auth-config.js": "98f6f824b6cf7697a90d9f3a6e402f56b6b02eeace3468b3ad1498518adc5965",
     "./js/auth.js": "02a59e0521d16bc98d6db582a793f1d79f0047305e209c949d88b126058dac63",
