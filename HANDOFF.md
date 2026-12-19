@@ -1,6 +1,12 @@
 # Sortie handoff
 
-Updated 2026-12-18. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
+Updated 2026-12-19. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
+
+## v44 · Shahak teams, online response and campaign · December 19
+
+Published to **https://tachkir.com/ only** from local branch `tachkir` at `eb06376`. Keep GitHub Pages and `main` unchanged at v41. Firebase Hosting and the existing Cloudflare `sortie-shahak` Worker were updated. No live database rules, enrollment, notebook or reminders deployment. See `dev/v44-production-handoff.md` and `dev/v44-receipt.json` for the exact publication, verification and outstanding hardware checks.
+
+Both pilots should reopen Sortie. Live private 1v1, 2v2 and 3v3 rooms choose three or ten eliminations or an 18-gate race in the lobby. The game clock no longer decides live results. The service remains capped at 90 two-pilot allocations per UTC day, shared across rooms and renewals. See `multiplayer/README.md` for details and the additional test commands. Campaign stars and loadouts are device-local per account. XP still syncs. Keep the v44 notice acknowledgment on maintenance releases.
 
 ## v43 · Shahak progression, combat and invitations · December 18
 
