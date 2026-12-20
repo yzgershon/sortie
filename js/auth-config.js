@@ -88,12 +88,13 @@
       '7ce7b9679773c3d1c6eef55d4453e73f09bf72dcd6e985d193d11a2548a50488',
       'dcfd6bc3315f239c212e50e6eb716e4d21616a036ebf55778e4e67036297bd02',
 
-      /* --- test account, added 2026-09-26 ------------------------------ */
-      '317bb01e75d2d4e366ab0cc4c3f7b5512d2651ab40d2f5b15b4284e53f6c9b01'    // 37 Tester
+      /* Test accounts choose their course at first sign-in. */
+      '317bb01e75d2d4e366ab0cc4c3f7b5512d2651ab40d2f5b15b4284e53f6c9b01',
+      'd4754e0510678a84bdacfef7cc6495eae882db66dc8977fcab4ad46621f5983a'
     ],
 
     /* A course ID preselects the initial syllabus. An explicit null shows
-       the course picker, including both options for the tester. Everyone
+       the course picker, including both options for testers. Everyone
        can switch later in הגדרות without changing saved flight history. */
     courses: {
       '2614af7ee7e8c53ef4a0e77dff0b2741a7203d30f5cf562694a14b13ef43c7f0': 'rishoni',   //  1 Amircyment
@@ -145,7 +146,8 @@
       '234e576c46716962ef1366e3826be897784506c9d03b1949aa1a2a5f0642efe5': 'mitkadem',
       '7ce7b9679773c3d1c6eef55d4453e73f09bf72dcd6e985d193d11a2548a50488': 'mitkadem',
       'dcfd6bc3315f239c212e50e6eb716e4d21616a036ebf55778e4e67036297bd02': 'mitkadem',
-      '317bb01e75d2d4e366ab0cc4c3f7b5512d2651ab40d2f5b15b4284e53f6c9b01': null         // 37 Tester chooses either course on first sign-in
+      '317bb01e75d2d4e366ab0cc4c3f7b5512d2651ab40d2f5b15b4284e53f6c9b01': null,
+      'd4754e0510678a84bdacfef7cc6495eae882db66dc8977fcab4ad46621f5983a': null
     },
 
     /* How long a sign-in lasts before Google is asked again. Long on purpose:

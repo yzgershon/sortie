@@ -48,7 +48,7 @@
     "./js/account-sync.js": "2ea3c8433356e23ba298ce9f6f8906efe8d012b88b9249264d2db9f00ab1419b",
     "./js/app.js": "76fccddaa65f2d85eddb8ad6ac047c4ea2ea212f5c547abe40448d8c915cfd3f",
     "./js/arena.js": "402092e1b282426789bf2aa0fcad26a15fcf80bab48843228211ee897f4b115c",
-    "./js/auth-config.js": "98f6f824b6cf7697a90d9f3a6e402f56b6b02eeace3468b3ad1498518adc5965",
+    "./js/auth-config.js": "c93d3f21b3f3e6297613902e5182e6cf99486c42e9071c81450281db21cef1e1",
     "./js/auth.js": "02a59e0521d16bc98d6db582a793f1d79f0047305e209c949d88b126058dac63",
     "./js/cloud-config.js": "f32c89fdef437adbe6dee77b496c1faf77f0a75516a3da5c5e8361cdce585818",
     "./js/cloud-core.js": "09774df3b9b93147599a802f1bc4a312df482bb7f53b33ccbdb55f68dbfd792e",
