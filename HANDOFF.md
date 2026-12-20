@@ -2,6 +2,10 @@
 
 Updated 2026-12-20 UTC. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## Tester enrollment · December 20 UTC
+
+The latest Hosting release on **https://tachkir.com/** is `77c3c04`, still v2.1.45. It adds a second unassigned tester with both courses and no instructor access. The 51 allowed accounts include 48 assigned cadets, two testers and one instructor. Only the hashed sign-in config and its manifest digest changed. An existing installation received the updated list on a normal online reload. Keep GitHub Pages and main at v41. The previous Hosting receipt predates this enrollment. Use `dev/tester-51/receipt.json` and `dev/tester-51/tree.json` for the latest Hosting version and hashes. See CLOUD-SETUP.md for the operator workflow.
+
 ## v2.1.45 · Offline downloads and release numbers · December 20 UTC
 
 Published to **https://tachkir.com/** from local `tachkir` commit `2509d45`. Keep GitHub Pages on v41. Hosting only. The installer reduces concurrency and extends the timeout after stalled downloads. It checks hashes before reusing cold browser downloads. Authorization stays fresh and incomplete releases leave the working cache intact. No Cloudflare or Firestore deployment.
