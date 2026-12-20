@@ -1,6 +1,14 @@
 # Sortie handoff
 
-Updated 2026-12-19. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
+Updated 2026-12-20 UTC. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
+
+## v2.1.45 · Offline downloads and release numbers · December 20 UTC
+
+Published to **https://tachkir.com/** from local `tachkir` commit `2509d45`. Keep GitHub Pages on v41. Hosting only. The installer reduces concurrency and extends the timeout after stalled downloads. It checks hashes before reusing cold browser downloads. Authorization stays fresh and incomplete releases leave the working cache intact. No Cloudflare or Firestore deployment.
+
+For the next release, use `node tools/build-release.cjs --next` once to advance to v2.1.46. Use `node tools/build-release.cjs` to regenerate the current manifest and `node tools/build-release.cjs --check` to verify it. The public build number and internal notice ID are separate. This release retains the v45 dismissal. Increment the internal integer ID only for a new notice. Future publication needs its own scope.
+
+All 81 app files verified. A public v45 profile upgraded to v2.1.45 and a clean install reopened offline. Both used signed-out disposable Chrome. The local slow-download comparison, 56 suites and v45 and v44.1 draft-preservation checks passed. See `dev/v2.1.45/HANDOFF.md` and `dev/v2.1.45-receipt.json`. No physical phone was tested.
 
 ## v45 · Shahak campaign, cockpits and capture the flag · December 19
 
