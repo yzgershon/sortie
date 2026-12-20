@@ -1,7 +1,8 @@
-// Actual v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v38, v39, v40, v41, v42, v43, v44 or v44.1 service-worker update, disposable IndexedDB and synthetic records.
+// Actual v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v38, v39, v40, v41, v42, v43, v44, v44.1 or v45 service-worker update, disposable IndexedDB and synthetic records.
 // No production origin, real account, image upload or API charge.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const {browser,root}=require('./support.cjs');
+const from45=process.argv.includes('--v45');
 const from441=process.argv.includes('--v44.1');
 const from44=from441||process.argv.includes('--v44');
 const from43=process.argv.includes('--v43');
@@ -10,13 +11,13 @@ const from41=process.argv.includes('--v41');
 const from40=process.argv.includes('--v40');
 const from39=process.argv.includes('--v39');
 const maintenance=from44||from43||from42||from41||from40||from39||process.argv.includes('--v38');
-const baseline=from441?'5635a73':from44?'eb06376':from43?'7645138':from42?'ffb43cd':from41?'e3815b8':from40?'0f30a8f':from39?'74664b3':maintenance?'7c40577':process.argv.includes('--v36')?'484946e':process.argv.includes('--v35')?'8fb7487':process.argv.includes('--v34')?'ed48568':process.argv.includes('--v33')?'35fa2b6':process.argv.includes('--v32')?'4beda87':process.argv.includes('--v31')?'8819aa8':process.argv.includes('--v30')?'c5f95bb':process.argv.includes('--v29')?'1364871':process.argv.includes('--v28')?'c3c8c82':'5f86b85', current=JSON.parse(fs.readFileSync(path.join(root,'release-manifest.json'),'utf8')).version;
+const baseline=from45?'ee2b93c':from441?'5635a73':from44?'eb06376':from43?'7645138':from42?'ffb43cd':from41?'e3815b8':from40?'0f30a8f':from39?'74664b3':maintenance?'7c40577':process.argv.includes('--v36')?'484946e':process.argv.includes('--v35')?'8fb7487':process.argv.includes('--v34')?'ed48568':process.argv.includes('--v33')?'35fa2b6':process.argv.includes('--v32')?'4beda87':process.argv.includes('--v31')?'8819aa8':process.argv.includes('--v30')?'c5f95bb':process.argv.includes('--v29')?'1364871':process.argv.includes('--v28')?'c3c8c82':'5f86b85', current=JSON.parse(fs.readFileSync(path.join(root,'release-manifest.json'),'utf8')).version;
 const old={};
 for(const name of cp.execFileSync('git',['ls-tree','-r','--name-only',baseline],{cwd:root,encoding:'utf8'}).trim().split('\n')){
  if(/^(js\/|css\/|arcade\/|icons\/.*\.png$|index\.html$|sw\.js$|manifest\.webmanifest$|release-manifest\.json$)/.test(name))old[name]=cp.execFileSync('git',['show',baseline+':'+name],{cwd:root,maxBuffer:10*1024*1024});
 }
 const oldVersion=JSON.parse(old['release-manifest.json']).version;
-const priorNotice=from44?'v44':from43?'v43':maintenance?'v38':oldVersion==='sortie-v36'?'v31':oldVersion==='sortie-v30'?'v29':'v23';
+const priorNotice=from45?'v45':from44?'v44':from43?'v43':maintenance?'v38':oldVersion==='sortie-v36'?'v31':oldVersion==='sortie-v30'?'v29':'v23';
 let b,mode='old',broken=false,checks=0;
 const check=(name,value)=>{assert.ok(value,name);console.log('PASS '+name);checks++;};
 const snapshot="JSON.stringify({flights:Store.all(),questions:Store.questions(true).filter(q=>!['q_departure','q_self_grade'].includes(q.id)),shelf:Store.nextGoals(),workspace:Workspace.all(),profile:Store.settings().pilotProfile,course:Store.courseId()})";
@@ -84,12 +85,23 @@ async function update(){return b.ev(`(async()=>{const r=await navigator.serviceW
  check('resuming an upgraded draft from Next flight preserves the edits',await b.ev("document.querySelector('[data-q=q_subject]').value==='טיוטה בזמן עדכון'&&Store.readDraft().answers.q_safety_b==='תוספת לבדיקה'"));
  check('an update does not interrupt editing or Next flight',await b.ev("!document.querySelector('#sheet').open")&&await b.ev('Store.settings().releaseSeen')===priorNotice);
  await b.route('home');
- await b.until("!!document.querySelector('#sheet[open] [data-release-close]')");
- await b.click('[data-release-close]');
- check('offline v45 notice dismisses on Home without a tour or data change',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v45'&&!Tour.active()&&document.body.dataset.route==='home'")&&await b.ev(snapshot)===before);
+ if(!from45){
+  await b.until("!!document.querySelector('#sheet[open] [data-release-close]')");
+  await b.click('[data-release-close]');
+ }
+ check(from45?'renumbering v45 keeps the notice dismissed and preserves all data':'offline v45 notice dismisses on Home without a tour or data change',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v45'&&!Tour.active()&&document.body.dataset.route==='home'")&&await b.ev(snapshot)===before);
  await b.ev('window.wasHome=true');await b.send('Page.reload');
  await b.until("typeof wasHome==='undefined'&&document.body.dataset.route==='home'");
  check('offline reopening respects the dismissal',await b.ev("!document.querySelector('#sheet').open&&Store.settings().releaseSeen==='v45'"));
+ if(from45){
+  const visibleVersion=current.slice('sortie-'.length);
+  assert.match(visibleVersion,/^v\d+\.\d+\.\d+$/);
+  await b.route('settings','.app-footer');
+  check('Settings shows the dotted release while offline', (await b.ev("document.querySelector('.app-footer').textContent")).includes(visibleVersion));
+  await b.route('whatsnew','.release__version');
+  check('manual release notes show the current version',await b.ev("document.querySelector('.release__version').textContent")===visibleVersion);
+  await b.click('[data-understood]');await b.until("document.body.dataset.route==='home'&&!document.querySelector('#sheet').open");
+ }
  await b.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
  await b.click('[data-topact=shahak]');
  await b.until("!!document.querySelector('.ak[data-phase=hangar]')");

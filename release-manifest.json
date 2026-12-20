@@ -1,5 +1,5 @@
 {
-  "version": "sortie-v45",
+  "version": "sortie-v2.1.45",
   "files": {
     "./arcade/OFL.txt": "46a250495a963b0b84f2736c0185d0e3af8df9d23427bd425b92a8ece020283c",
     "./arcade/actions.webp": "b3e80ab540cba067cefc56270fe3cf0ffc042264d0792a295712fdff473442d9",
@@ -46,7 +46,7 @@
     "./icons/notification-badge.png": "04aa1047fdf9187b8bbeb870877eba9bac8c2beb05b6aa46727c70d3a0ab4dc4",
     "./index.html": "d7f55d3fc843e47bec788f7d743d3a0c15632dd62bb423b3f4dc7ae4f7576591",
     "./js/account-sync.js": "2ea3c8433356e23ba298ce9f6f8906efe8d012b88b9249264d2db9f00ab1419b",
-    "./js/app.js": "7723aa51dc6989004aec2d16b841f39271703a9ac31a71e786abddab11638104",
+    "./js/app.js": "76fccddaa65f2d85eddb8ad6ac047c4ea2ea212f5c547abe40448d8c915cfd3f",
     "./js/arena.js": "402092e1b282426789bf2aa0fcad26a15fcf80bab48843228211ee897f4b115c",
     "./js/auth-config.js": "98f6f824b6cf7697a90d9f3a6e402f56b6b02eeace3468b3ad1498518adc5965",
     "./js/auth.js": "02a59e0521d16bc98d6db582a793f1d79f0047305e209c949d88b126058dac63",

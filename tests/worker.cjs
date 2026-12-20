@@ -10,8 +10,14 @@ function harness() {
   return {put:async(k,v)=>data.set(k,v.clone()),match:async k=>data.get(k)?.clone()};
  }};
  const context={URL,Response,AbortController,crypto:crypto.webcrypto,Uint8Array,setTimeout:(fn,ms)=>setTimeout(fn,ms===750?1:ms),clearTimeout,caches,
- fetch:async request=>{state.requests++;const key=typeof request==='string'?request:'./'+new URL(request.url).pathname.replace('/sortie/','');
+ fetch:async (request,options)=>{state.requests++;const key=typeof request==='string'?request:'./'+new URL(request.url).pathname.replace('/sortie/','');
   state.requested.push(key);
+  if(state.observe)state.observe(key,options.cache);
+  if(state.timed&&state.timed.has(key)&&state.timed.get(key)>0){
+   state.timed.set(key,state.timed.get(key)-1);
+   const e=Error('interrupted');e.name='AbortError';throw e;
+  }
+  if(state.stale&&options.cache==='force-cache')return new Response('prior release contents');
   if(state.delay){
    state.peak=Math.max(state.peak,++state.active);await new Promise(r=>setTimeout(r,state.delay));state.active--;
   }
@@ -66,6 +72,23 @@ function harness() {
  const outage=harness();outage.state.once=new Set(Object.keys(release.files));
  await assert.rejects(outage.lifecycle('install'));assert(!outage.bins.has(release.version+'-shell'));
  assert.ok(outage.bins.has('sortie-v22-shell'));checks++;console.log('PASS the retry budget bounds a broad outage without a partial shell');
+ const slow=harness(),requests=[],first=Object.keys(release.files).slice(0,4);
+ for(const name of ['sortie-v21-shell','sortie-v22-shell'])slow.bins.delete(name);
+ slow.state.timed=new Map(first.map(k=>[k,2]));slow.state.observe=(k,c)=>requests.push([k,c]);
+ await slow.lifecycle('install');
+ assert(slow.bins.get(key).size===Object.keys(release.files).length+1);
+ for(const k of first)assert.deepEqual(requests.filter(x=>x[0]===k).map(x=>x[1]),['force-cache','reload','reload']);
+ assert(requests.filter(x=>x[0]===manifestPath||x[0]===auth).every(x=>x[1]==='no-store'));
+ checks++;console.log('PASS two simultaneous rounds of four stalled files recover, fresh configuration requested');
+ const stale=harness();for(const name of ['sortie-v21-shell','sortie-v22-shell'])stale.bins.delete(name);
+ stale.state.stale=true;await stale.lifecycle('install');
+ assert.equal(stale.bins.get(key).size,Object.keys(release.files).length+1);
+ assert.equal(stale.state.requests,Object.keys(release.files).length*2);
+ for(const [f,h] of Object.entries(release.files))assert.equal(crypto.createHash('sha256').update(Buffer.from(await stale.bins.get(key).get(f).clone().arrayBuffer())).digest('hex'),h);
+ checks++;console.log('PASS all old browser cache bytes are replaced with verified content, even when more than four are stale');
+ const exhausted=harness();exhausted.state.timed=new Map(Object.keys(release.files).map(k=>[k,1]));
+ await assert.rejects(exhausted.lifecycle('install'));assert(!exhausted.bins.has(key));assert(exhausted.bins.has('sortie-v22-shell'));
+ checks++;console.log('PASS persistent timeouts end safely and never replace the existing shell');
  const h=harness();await h.lifecycle('install');assert.equal(h.state.skip,0);await h.lifecycle('activate');assert.equal(h.state.claimed,1);assert.ok(h.bins.has('another-app-cache'));assert.ok(h.bins.has('sortie-v22-shell'));assert.ok(!h.bins.has('sortie-v21-shell'));checks++;console.log('PASS activation preserves unrelated and previous caches');
  const n=h.state.requests;await h.request('./js/app.js');assert.equal(h.state.requests,n);
  await h.request('./js/auth-config.js');assert.equal(h.state.requests,n+1);

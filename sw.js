@@ -1,15 +1,15 @@
 /* Verified offline shell. A partial release never replaces a working cache. */
-var VERSION = 'sortie-v45';
+var VERSION = 'sortie-v2.1.45';
 var SHELL = VERSION + '-shell';
 var FONTS = 'sortie-fonts';
 var manifestPromise;
 
 // A complete background update may queue behind other assets on mobile.
 // Keep ordinary app reads on the short timeout so offline use stays fast.
-function timedFetch(request, timeout, read) {
+function timedFetch(request, timeout, read, mode) {
   var controller = new AbortController();
   var timer = setTimeout(function () { controller.abort(); }, timeout || 5000);
-  return fetch(request, { cache: 'no-store', signal: controller.signal }).then(read).finally(function () { clearTimeout(timer); });
+  return fetch(request, { cache: mode || 'no-store', signal: controller.signal }).then(read).finally(function () { clearTimeout(timer); });
 }
 async function digest(response) {
   var buffer = await response.clone().arrayBuffer();
@@ -24,17 +24,29 @@ async function manifest() {
 }
 self.addEventListener('install', function (event) {
   event.waitUntil((async function () {
-    // A browser can start the update just as connectivity returns. Retry a
-    // transient response once, with a small budget for the whole install.
-    // No candidate cache is created until every response has been checked.
-    var retries = 4;
-    async function part(file, read) {
-      try { return await timedFetch(file, 25000, read); }
-      catch (err) {
-        if (!retries) throw err;
-        retries--;
-        await new Promise(function (resolve) { setTimeout(resolve, 750); });
-        return timedFetch(file, 25000, read);
+    // Keep fast failures separate from stalls. If several downloads time
+    // out together, give slower responses more time and reduce contention.
+    var retries = 4, stalls = 8, slow = false;
+    async function part(file, read, mode) {
+      var attempt = 0;
+      for (;;) {
+        try { return await timedFetch(file, slow ? 60000 : 25000, read, mode); }
+        catch (err) {
+          // A browser cache entry may predate the manifest. Refresh it once
+          // without charging this against the connection failure budget.
+          if (mode === 'force-cache' && err.refresh) { mode = 'reload'; continue; }
+          if (err.name === 'AbortError' || err.name === 'TimeoutError') {
+            if (!stalls || attempt >= 2) throw err;
+            slow = true;
+            stalls--;
+          } else {
+            if (!retries || attempt >= 1) throw err;
+            retries--;
+          }
+          attempt++;
+          if (mode === 'force-cache') mode = 'reload';
+          await new Promise(function (resolve) { setTimeout(resolve, 750); });
+        }
       }
     }
     var release = await part('./release-manifest.json', async function (response) {
@@ -63,19 +75,26 @@ self.addEventListener('install', function (event) {
           }
         } catch (_) {}
       }
+      // On first install we can reuse browser downloads after verifying
+      // each hash. For upgrades refresh anything the old shell could not supply.
       var response = await part(file, async function (asset) {
-        if (!asset.ok || (!access && await digest(asset) !== release.files[file])) throw Error('Incomplete release: ' + file);
+        if (!asset.ok) throw Error('Unavailable release file: ' + file);
+        if (!access && await digest(asset) !== release.files[file]) {
+          var mismatch = Error('Incomplete release: ' + file);
+          mismatch.refresh = true;
+          throw mismatch;
+        }
         return asset;
-      });
+      }, access || source ? 'no-store' : 'force-cache');
       entries.push([file, response]);
     }
     // Start each timeout only when a connection slot is available. On a
     // weak link, a full shell would otherwise exhaust its retries in queue.
-    async function drain() {
-      try { while (next < files.length) await collect(files[next++]); }
+    async function drain(slot) {
+      try { while (next < files.length && (!slow || slot < 2)) await collect(files[next++]); }
       catch (err) { next = files.length; throw err; }
     }
-    await Promise.all([drain(), drain(), drain(), drain()]);
+    await Promise.all([drain(0), drain(1), drain(2), drain(3)]);
     var cache = await caches.open(SHELL);
     await Promise.all(entries.map(function (entry) { return cache.put(entry[0], entry[1]); }));
     await cache.put('./release-manifest.json', new Response(JSON.stringify(release), { headers: { 'Content-Type': 'application/json' } }));

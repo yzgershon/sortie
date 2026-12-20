@@ -6,8 +6,8 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v45';   // keep in step with VERSION in sw.js
-  // Content version: maintenance releases must not repeat a dismissed notice.
+  var BUILD = 'v2.1.45';   // keep in step with VERSION in sw.js
+  // Keep the numeric notice ID independent of the dotted build version.
   var ANNOUNCEMENT = 'v45';
 
   var appEl, viewEl, topbarEl, tabbarEl, toasterEl, sheetEl, lockEl;
