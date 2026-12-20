@@ -2,6 +2,14 @@
 
 Updated 2026-12-19. Read this and the actual git status before editing. Preserve other agents' or Yish's work. User instructions take precedence over old agent briefings.
 
+## v45 · Shahak campaign, cockpits and capture the flag · December 19
+
+Published to **https://tachkir.com/** at `ee2b93c` on the local `tachkir` branch. This is the approved preview tree `422a1d58f41289c5606914a4a7657fc12d61490a`. Keep main and the original GitHub Pages site at v41. The existing game service `sortie-shahak` was updated first. Version `b9b15327-3dbb-4a16-a1f9-f2de549d1828` is enabled with the same daily cap of 90 two-pilot allocations. No notebook, reminder, sign-in or Firestore changes were deployed. The public update notice is v45.
+
+The campaign now has 36 missions. The Hebrew/English switch applies to Shahak only. The hangar gear opens four settings sections. Aircraft-specific panels, perspective transition, updated map and controls, event-driven English radio and timing-based flares are included. Solo play slows down while the online dial stays in real time. Capture the flag supports AI and private 2v2, 3v3 and 4v4 matches. Reopen the app on all devices before using new room features. The previous flare behavior is retained in older mixed-version games.
+
+All 81 published app files matched the release. Verified Google sign-in entry without an identity, live service access checks, the v44.1 upgrade and offline reopening with all 79 assets intact. Some first downloads were slow and needed retries. Game checks covered the downloaded files with local test identities, a full eight-player match, four simultaneous rooms and emulator privacy tests. No physical phone or signed-in public match was used. See `dev/v45/HANDOFF.md` and `dev/v45-receipt.json` for the private records.
+
 ## v44.1 · Faster sign-in screen · December 19
 
 Published to **https://tachkir.com/ only** at `5635a73` using Firebase Hosting. Keep GitHub Pages at v41. The 35 startup scripts use defer and keep the same order. The announcement remains v44. No Worker or rules update for this patch. The live v44 profile upgraded and reopened offline, and two clean installs verified all 66 cached assets. Local records are in `dev/v44.1-receipt.json` and `dev/v44-production-handoff.md`. Use `node tests/notebook-upgrade.cjs --v44` to test a dismissed v44 notice on this release.
