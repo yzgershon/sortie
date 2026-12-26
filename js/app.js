@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var BUILD = 'v2.1.45';   // keep in step with VERSION in sw.js
+  var BUILD = 'v2.1.46';   // keep in step with VERSION in sw.js
   // Keep the numeric notice ID independent of the dotted build version.
   var ANNOUNCEMENT = 'v45';
 
