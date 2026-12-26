@@ -57,15 +57,21 @@
       const chase=u.bank*.185+(u.recoverRoll||0);
       const bank=o.calm?0:chase+S.wrap(roll-chase)*seat;
       axes=basis(yaw,pitch,bank);
+      // Turn the sight line about the camera's own up axis. Adding 90° to
+      // world yaw would look partly ahead in a climb or through a loop.
+      if(o.glance){
+        axes=[mul(axes[2],-o.glance),axes[1],mul(axes[0],o.glance)];
+        // Open up the pilot's peripheral view enough to see the wing.
+        f=mix(f,min(f,max(w*.26,h*.52)*o.zoom),seat);
+      }
       const fit=clamp(14*f/(w*(tall?.47:.28)),31,67);
-      // Travel along a curved path over the dorsal fin. Stop drawing the
-      // outside model as the eye crosses the canopy. The horizon stays
-      // continuous through the transition and the controls never freeze.
+      // Travel along a curved path over the dorsal fin. The nose leaves
+      // the forward view as the eye crosses the canopy.
       const fore=[4.6,3.38,3.25,3.2,3.22,3.8,4.5,3.6][o.id]||3.6;
       const behind=local(u.p,axes,0,fit*(tall&&h<610?.206:.228),-fit);
-      const ahead=local(u.p,actual,0,1.54,fore);
+      const ahead=o.glance?local(u.p,actual,o.glance*.36,2.12,fore-.4):local(u.p,actual,0,1.54,fore);
       eye=add(add(behind,sub(ahead,behind),seat),axes[1],2.34*sin(PI*seat));
-      if(seat<.904&&!u.respawn)items.push({id:o.id,paint:o.paint||0,p:u.p,axes:actual,scale:1,jet:u});
+      if((seat<.904||o.glance)&&!u.respawn)items.push({id:o.id,paint:o.paint||0,p:u.p,axes:actual,scale:1,jet:u});
       for(const jet of s.enemies) if(!jet.respawn){
         const d=S.length(sub(jet.p,eye));
         items.push({id:jet.plane??3,paint:jet.paint||0,small:d>265,p:jet.p,axes:(jet.spin||jet.recoverRoll)?basis(jet.yaw,jet.pitch,S.rollAngle(jet)):S.axesOf(jet),jet,scale:clamp(d/278,1,3.8)});
@@ -1040,9 +1046,11 @@
     function draw(c,item,density) {
       const offset=sub(item.p,c.eye),view=unit(mul(offset,-1));
       const [right,up,front]=c.axes,origin=dot(offset,front);
-      if(origin<=1)return;
+      // From the seat the wing can be visible even when the center of
+      // the airframe is behind the near plane. Clip its vertices below.
+      if(origin<=1&&item.jet!==c.player)return;
       const dx=dot(offset,right),dy=dot(offset,up);
-      const radius=12*item.scale,k=c.f/origin;
+      const radius=12*item.scale,k=c.f/max(1,origin);
       const extent=k*radius*1.9;
       if(origin>radius*2&&(abs(dx*k+c.cx-c.w*.5)>c.w*.5+extent||abs(dy*k+c.h*.5-c.cy)>c.h*.5+extent))return;
       const data=model(item.id,item.small).vertices,count=data.length/10;

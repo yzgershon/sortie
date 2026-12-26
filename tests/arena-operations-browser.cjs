@@ -27,7 +27,7 @@ const pause=t=>new Promise(r=>setTimeout(r,t));
    await click('[data-topact=shahak]');await phase('hangar');
    await ev(`(()=>{
      const camera=WingWorld.camera,advance=WingSim.tick;
-     WingWorld.camera=(s,v,...args)=>{window.frameState=s;window.lastView=v;return camera(s,v,...args);};
+     WingWorld.camera=(s,v,...args)=>{window.frameState=s;window.lastView=v;return window.lens=camera(s,v,...args);};
      WingSim.tick=(s,i)=>{window.st=s;window.pad={...i};advance(s,i);};
    })()`);
    await act('setup');await phase('setup');
@@ -43,23 +43,34 @@ const pause=t=>new Promise(r=>setTimeout(r,t));
    const frozen=await ev('st.tick');await act('wing2');await pause(220);
    check('expanded map pauses solo flight and lets the lead change formation',await ev("st.tick==="+frozen+"&&st.formation===2&&document.querySelector('.ak-map-full canvas').width>=600"));
    await shot('map');await key('KeyG');await until("!document.querySelector('.ak-map-full')&&st.tick>"+frozen);
-   await act('view');
-   // The Chrome protocol expects the changed contact for a partial touchEnd.
-   const stick=await ev("(()=>{const r=document.querySelector('.ak-stick').getBoundingClientRect();return {id:3,x:r.left+r.width/2,y:r.top+r.height/2};})()");
-   const left={...stick,x:Math.max(10,stick.x-43)},empty={id:7,x:534,y:174};
-   await touch('Start',stick);await touch('Move',left);await until('pad.x<-.55');
-   for(let i=0;i<2;i++){await touch('Start',left,empty);await touch('End',empty);}
-   await until('st.u.spin>0',2500);
-   check('second finger double-tap rolls toward held left stick without firing',await ev('st.u.rollRate===-1&&!pad.fire&&st.shots===0'));
+   const stick={id:3,x:168,y:221},left={...stick,x:125,y:208};
+   const tapLeft={id:7,x:240,y:175},tapRight={id:7,x:534,y:174};
+   async function twice(point,held){
+     // Chrome expects only the changed contact on a partial touchEnd.
+     for(let i=0;i<2;i++){
+       if(held){await touch('Start',held,point);await touch('End',point);}
+       else {await touch('Start',point);await touch('End');}
+     }
+   }
+   const forward='WingSim.dot(lens.axes[2],WingSim.axesOf(st.u)[2])';
+   const right='WingSim.dot(lens.axes[2],WingSim.axesOf(st.u)[0])';
+   await touch('Start',stick);await touch('Move',left);await until('pad.x<-.55&&st.u.bank<-.2&&st.u.pitch>.01');
+   await twice(tapRight,left);
+   await until('lastView.glance===1&&'+right+'>.9999');
+   check('two right taps while banking left look along the right wing without a roll',
+     await ev('Math.abs('+forward+')<.0001&&pad.x<-.55&&!st.u.spin&&!st.u.rollWait&&!pad.fire&&st.shots===0'));
    await touch('End');await until("!pad.x&&!pad.y");
-   await until("!st.u.rollWait&&st.tick>180");
-   const right={...stick,x:stick.x+46};
-   await touch('Start',stick);await touch('Move',right);await until('pad.x>.6');
-   for(let i=0;i<2;i++){await touch('Start',right,empty);await touch('End',empty);}
-   await until('st.u.spin>0',2500);
-   check('roll direction changes with the stick',await ev("st.u.rollRate===1"));
-   await touch('End');await until("!pad.x&&!pad.y");
-   await until("!st.u.spin&&!st.u.respawn");await pause(120);
+   await ev("window.release={tick:st.tick,pitch:st.u.pitch,bank:st.u.bank,yaw:st.u.yaw}");
+   await until("st.tick>release.tick+15");
+   check('bank and pitch stay fixed while the flight path curves',await ev('st.u.bank===release.bank&&st.u.pitch===release.pitch&&st.u.yaw!==release.yaw'));
+   await twice(tapLeft);await until('!lastView.glance&&'+forward+'>.9999');
+   check('the next double tap on either side looks forward',await ev('st.u.pitch===release.pitch&&st.u.bank===release.bank'));
+   await act('view');await until('lastView.enter===0');
+   await twice(tapLeft);await until('lastView.glance===-1&&Math.abs('+forward+')<.0001');
+   check('left double tap looks left in chase view without steering',await ev(right+'<0&&!pad.x&&!pad.y&&!st.u.spin'));
+   await twice(tapLeft);await until('!lastView.glance&&'+forward+'>.9999');
+   await key('KeyE');await until('lastView.glance===1');await key('KeyQ');await until('!lastView.glance');
+   check('keyboard side views also toggle back to forward',await ev('!st.u.rollWait&&!st.shots'));
    // On the real physics path, inject only the lethal hit at the current
    // position. Do not simulate a click on a placeholder replay panel.
    await ev(`(()=>{

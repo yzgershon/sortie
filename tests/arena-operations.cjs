@@ -44,7 +44,46 @@ function hit(s,owner,target){
   u.support=1;u.ammo=u.missiles=0;S.tick(s,{reward:2});
   check('resupply respects the current kit',u.ammo===300&&u.missiles===6&&u.fuel===reserve);
 }
+{
+  // Isolate the speed carried out of a pitch maneuver by leveling all
+  // three jets before applying the same steering input.
+  function turnAfter(pitch){
+    const s=flight(),u=s.u;
+    u.p[1]=1200;u.pitch=pitch;u.speed=183*u.fit.pace;
+    const step=input=>{s.tick++;S.player(s,input);};
+    for(let i=0;i<90;i++)step({});
+    u.pitch=u.climb=0;
+    for(let i=0;i<30;i++)step({});
+    const speed=u.speed,yaw=u.yaw;
+    let distance=0;
+    for(let i=0;i<30;i++){step({x:1});distance+=u.speed*S.STEP;}
+    return {speed,radius:distance/Math.abs(wrap(u.yaw-yaw))};
+  }
+  const climb=turnAfter(Math.PI/6),level=turnAfter(0),dive=turnAfter(-Math.PI/6);
+  check('a half second after leveling, speed still reflects the climb or dive',
+    climb.speed<level.speed*.92&&dive.speed>level.speed*1.08);
+  check('the same turn is tighter after a climb and wider after a dive',
+    climb.radius<level.radius*.88&&dive.radius>level.radius*1.12);
+  const s=flight(),u=s.u;
+  u.pitch=-.6;u.speed=225;
+  S.player(s,{brake:true,boost:true});
+  check('airbrake keeps its original deceleration and overrides boost in a dive',
+    !u.boost&&Math.abs(u.speed-(225+(94-225)*2.7*S.STEP))<1e-9);
+}
 for(const y of [-1,1]){
+  const held=flight(),jet=held.u;
+  jet.p=[0,1100,0];
+  for(let i=0;i<18;i++)S.player(held,{x:y*.67,y:y*.7});
+  const {bank,pitch,yaw}=jet;
+  for(let i=0;i<90;i++)S.player(held,{});
+  check('released controls hold bank and pitch exactly '+y,
+    bank*y>.3&&pitch*y>.12&&jet.bank===bank&&jet.pitch===pitch&&!jet.climb);
+  check('a held bank keeps turning in the chosen direction '+y,wrap(jet.yaw-yaw)*y>.4);
+  for(let i=0;i<12;i++)S.player(held,{x:-y});
+  check('countersteering changes bank without changing pitch '+y,jet.bank*y<0&&jet.pitch===pitch);
+  const newBank=jet.bank;
+  for(let i=0;i<12;i++)S.player(held,{y:-y});
+  check('pitch correction leaves the bank alone '+y,jet.bank===newBank&&(jet.pitch-pitch)*y<0);
   const s=flight(),u=s.u;
   u.p[1]=1250;
   let previous=axesOf(u)[2],inverted=false,complete=false;
@@ -58,7 +97,8 @@ for(const y of [-1,1]){
   check('sustained pitch '+y+' completes a continuous loop',inverted&&complete&&!u.respawn);
   const h=flight(),j=h.u;j.pitch=y*2.2;
   const before=axesOf(j)[2];S.player(h,{});
-  check('release while inverted preserves the flight vector '+y,dot(before,axesOf(j)[2])>.998&&Math.abs(j.recoverRoll)>3);
+  check('release while inverted holds the nose and stays inverted '+y,
+    dot(before,axesOf(j)[2])>.99999&&j.pitch===y*2.2&&!j.recoverRoll);
   const a=flight(),c=flight(),right=axesOf(a.u)[0];
   for(let t=0;t<70;t++){S.player(a,{roll:t===0?y:0});S.player(c,{});}
   check('barrel roll displaces across the flight path '+y,dot(sub(a.u.p,c.u.p),right)*y>15&&a.u.spin===0&&a.u.rollWait>0);

@@ -204,7 +204,8 @@ const pause=t=>new Promise(r=>setTimeout(r,t));
        await pause(220);await shot(a,'portrait');
        check('in portrait the standings, goal, brake and boost are distinct',await a.ev(`(()=>{
          const rect=q=>document.querySelector(q).getBoundingClientRect();
-         return rect('.ak-leaders').bottom<=rect('.ak-goal-strip').top&&rect('[data-hold=brake]').bottom<rect('[data-hold=boost]').top;
+         const brake=rect('[data-hold=brake]'),boost=rect('[data-hold=boost]');
+         return rect('.ak-leaders').bottom<=rect('.ak-goal-strip').top&&brake.right<boost.left&&brake.top===boost.top;
        })()`));
        await sizeView(a,844,390);await pause(180);
      }

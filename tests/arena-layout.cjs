@@ -10,9 +10,16 @@ const sizes=[[320,440],[320,480],[320,528],[320,568],[330,650],[360,610],[360,68
    await b.click('[data-topact=shahak]'); await b.until("!!document.querySelector('.ak[data-phase=hangar]')");
    await b.ev("document.querySelector('.ak-phone-hint')?.click()");
    const info=`(()=>{
-    const details=[...document.querySelectorAll('.ak-wordmark strong,.ak-wordmark h1,.ak button,.ak-lede,.ak-baseline>span,.ak-stick,.ak-crest,.ak input')].filter(n=>n.offsetWidth);
+    const details=[...document.querySelectorAll('.ak-wordmark strong,.ak-wordmark h1,.ak button,.ak-lede,.ak-baseline>span,.ak-crest,.ak input')].filter(n=>n.offsetWidth);
     const p=details.map(n=>[n.dataset.ak||n.dataset.hold||n.classList[0]||'best',n.getBoundingClientRect()]);
     const issues=[];
+    const brake=details.find(n=>n.dataset.hold==='brake'), boost=details.find(n=>n.dataset.hold==='boost');
+    if(brake||boost){
+     if(!brake||!boost||brake.offsetTop!==boost.offsetTop||brake.offsetLeft>=boost.offsetLeft)issues.push('throttle pair');
+     for(const n of details.filter(n=>n.dataset.hold)){
+      if(n.offsetParent.offsetLeft+n.offsetLeft<document.querySelector('.ak-screen').clientWidth/2)issues.push(n.dataset.hold+' in steering area');
+     }
+    }
     for(let i=0;i<p.length;i++){
      const [a,r]=p[i];
      if(r.left<-1||r.right>innerWidth+1||r.top<-1||r.bottom>innerHeight+1)issues.push(a+'-bounds');

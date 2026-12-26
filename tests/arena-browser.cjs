@@ -124,10 +124,11 @@ const {finishRound}=require('./arcade-fixture.cjs');
   await check('touch phones open wide by default', "document.querySelector('.ak-screen').dataset.turn==='1'");
   await click('landscape'); // Exercise the optional portrait control layout.
   await click('start');await wait('flight');
-  const a={...await at('.ak-stick'),id:1},c={...await at(hold('fire')),id:2};
+  await check('left-side steering has no visible joystick', "!document.querySelector('.ak-stick')");
+  const a={x:84,y:294,id:1},c={...await at(hold('fire')),id:2};
   await touch('Start',[a]);
   await touch('Move',[{...a,x:a.x+1}]);
-  await check('resting a thumb on the stick cannot cause drift', 'Math.abs(inputs.input.x)<.001&&Math.abs(inputs.input.y)<.001');
+  await check('a fresh contact starts centered', 'Math.abs(inputs.input.x)<.001&&Math.abs(inputs.input.y)<.001');
   await touch('Start',[a,c]);
   const right={...a,x:a.x+23,y:a.y-12};
   await touch('Move',[right,c]);
@@ -142,6 +143,14 @@ const {finishRound}=require('./arcade-fixture.cjs');
   await touch('End',[]);await quick('!inputs.input.boost&&!currentFlight.u.boost');
   await touch('Start',[boost]);await quick('inputs.input.boost');await touch('Cancel',[]);await quick('!inputs.input.boost');
   await check('right thumb holds boost while steering, release and cancellation both stop the burner',true);
+  const brake={...await at(hold('brake')),id:3};
+  await check('the airbrake is next to the burner on the right',brake.x>195&&brake.x<boost.x&&Math.abs(brake.y-boost.y)<1);
+  const low={x:108,y:733,id:1};
+  await touch('Start',[low]);await quick('!inputs.input.x&&!inputs.input.y');
+  await touch('Start',[low,brake]);await touch('Move',[{...low,x:76},brake]);
+  await quick('inputs.input.brake&&!inputs.input.boost&&inputs.input.x<-.6&&currentFlight.u.speed<150');
+  await touch('Cancel',[]);await quick('!inputs.input.brake&&!inputs.input.x&&!inputs.input.y');
+  await check('a lower left drag steers independently of the held airbrake',true);
   await click('pause');await click('menu');
   // A stable practice target stays in range through cancellation and retry.
   // The initial desktop release above also flies under full Combat rules.

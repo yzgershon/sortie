@@ -670,7 +670,11 @@
     j.shield=max(0,j.shield-t);
     if(i.reward)support(s,i.reward);
     const radius=hypot(j.p[0],j.p[2]),home=wrap(atan2(-j.p[0],-j.p[2])-j.yaw);
-    const returning=s.mode!=='circuit'&&(s.auto ? radius>4360||abs(home)>.45 : outward(j)>.15||radius>4650);
+    // Finish rolling out of an automatic boundary turn before handing back
+    // the stick, or a hands-off plane would circle back out of the arena.
+    const holdAttitude=!!(j.fit||s.level||s.mode==='duel');
+    const settling=holdAttitude&&!s.steering&&(abs(j.bank)>.015||abs(j.pitch)>.025);
+    const returning=s.mode!=='circuit'&&(s.auto ? radius>4360||abs(home)>.45||settling : outward(j)>.15||radius>4650);
     if(returning&&!s.auto)notify(s,'return',null,false);
     s.auto=returning;
     const performance=j.fit||specs[3];
@@ -678,14 +682,25 @@
     if(j.fit&&j.boost){
       j.fuel=max(0,j.fuel-t);j.gas=j.fuel/j.fit.fuel;
     }
-    const gas=i.brake?94:(j.boost?295:183)*performance.pace;
-    // Pitch, induced drag and inertia affect the energy left for a turn.
-    const drag=(s.level||j.fit)&&!i.brake?sin(j.pitch)*48+
-      abs(j.turn)**2*(j.boost?18:32)+abs(j.climb)**2*14+(j.spin?14:0):0;
-    j.speed=mix(j.speed,clamp(gas-drag,94,345),t*(i.brake?2.7:1.5*performance.accel));
+    const cruise=(j.boost?295:183)*performance.pace;
+    if(i.brake){
+      j.speed=mix(j.speed,94,t*2.7);
+    }else if(s.level||j.fit){
+      // Gravity along the flight path changes speed independently of engine
+      // response. Let that energy carry into the turn after leveling out.
+      const drag=j.turn**2*(j.boost?18:32)+j.climb**2*14+(j.spin?14:0);
+      const thrust=(cruise-drag-j.speed)*performance.accel*(j.boost?1.5:.85);
+      const gravity=78*sin(j.pitch); // scaled for short arcade flights
+      j.speed=clamp(j.speed+(thrust-gravity)*t,94,345);
+    }else{
+      // Older fixed-rule challenges have no aircraft loadout.
+      j.speed=mix(j.speed,cruise,t*1.5);
+    }
     j.heat=clamp(j.heat+t*(j.boost?.21:-.15),0,1);
     if(j.heat>=1) j.cooling=true;
     if(j.heat<.18)j.cooling=false;
+    // At a given input, turn radius = speed / angular speed. Faster
+    // aircraft also rotate more slowly, within the control limits.
     const k=clamp(181/j.speed,.69,1.32)*performance.turn;
     const turn=returning?clamp(wrap(atan2(-j.p[0],-j.p[2])-j.yaw)*2,-1,1):clamp(i.x||0,-1,1);
     const lift=returning?clamp((690-j.p[1])/480-j.pitch*2.3,-1,1):clamp(i.y||0,-1,1);
@@ -698,24 +713,35 @@
       const slow=s.sight&&s.sight.facing>.987||i.lock;
       return value*(.26+.74*abs(j[n]))*(slow?.62:1);
     };
-    j.turn=mix(j.turn,soften('keyTurn',turn),t*(turn?8.7:14));
-    j.climb=mix(j.climb,soften('keyLift',lift),t*(lift?8:14));
-    // A continuous pitch angle carries the nose across both poles.
-    // Relaxing the stick while inverted finishes a half-loop with a
-    // smooth half-roll. Re-express the same orientation before leveling.
+    // Freezing each axis independently lets the pilot correct pitch without
+    // rolling out of a turn. Old fixed-rule invitations keep their assists.
+    const manual=holdAttitude&&!returning;
+    const steering=soften('keyTurn',turn),pitchInput=soften('keyLift',lift);
+    const maxBank=1.08;
+    if(manual){
+      if(turn)j.bank=mix(j.bank,steering*maxBank,t*8.7);
+      // Bank drives heading even with the stick released.
+      j.turn=j.bank/maxBank;
+      j.climb=lift?mix(j.climb,pitchInput,t*8):0;
+    }else{
+      j.turn=mix(j.turn,steering,t*(turn?8.7:14));
+      j.climb=mix(j.climb,pitchInput,t*(lift?8:14));
+      j.bank=mix(j.bank,j.turn*maxBank,t*5.4);
+    }
+    // Keep the same orientation through both poles, including when the
+    // pilot lets go inverted. Only assisted flight rolls itself upright.
     j.recoverRoll=(j.recoverRoll||0)*Math.exp(-t*5.2);
-    if(cos(j.pitch)<0&&(abs(lift)<.22||returning)){
+    if(!manual&&cos(j.pitch)<0&&(abs(lift)<.22||returning)){
       j.pitch=wrap(PI-j.pitch);
       j.yaw=wrap(j.yaw+PI);
       j.recoverRoll=wrap(j.recoverRoll+PI*(turn<0?-1:1));
     }
     j.yaw=wrap(j.yaw+j.turn*t*1.27*k);
     const prior=j.pitch;
-    j.pitch=wrap(j.pitch+j.climb*t*(abs(lift)>.86?1.14:.96)*k);
+    if(j.climb)j.pitch=wrap(j.pitch+j.climb*t*(abs(lift)>.86?1.14:.96)*k);
     if(Math.abs(prior-j.pitch)>PI)j.loops=(j.loops||0)+1;
-    if(abs(lift)<.025)j.pitch*=1-t*.53;
+    if(!manual&&abs(lift)<.025)j.pitch*=1-t*.53;
     if(j.p[1]>2000&&abs(lift)<.64)j.pitch=mix(j.pitch,-.34,t*clamp((j.p[1]-2000)*.025,0,6));
-    j.bank=mix(j.bank,j.turn*1.08,t*5.4);
     j.rollWait=max(0,j.rollWait-t);
     if(i.roll&&!j.rollWait) {
       j.rollWait=2.4;j.spin=.9;j.rollRate=i.roll>0?1:-1;event(s,'roll');

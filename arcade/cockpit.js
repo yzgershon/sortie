@@ -53,6 +53,20 @@
       disk(x,y,d,'#070a0e','#515353',.6);disk(x-.15*d,y-.18*d,d*.67,'#686a69');
       line(x-d*.52,y+d*.32,x+d*.48,y-d*.58,'#171c21',.8);
     }
+    // Look over the canopy sill without carrying the forward panel or
+    // gunsight around with the pilot's head. The wing is real scene geometry.
+    if(o.glance){
+      g.save();g.globalAlpha*=scale;
+      if(o.glance<0){g.translate(w,0);g.scale(-1,1);}
+      const rim=h*.865,depth=clamp(h*.064,18,44);
+      g.fillStyle=grad(0,0,0,h,['#558bac38','#d8ffff03','#53879915']);
+      g.fillRect(0,0,w,h);
+      const rail=grad(0,rim,0,rim+depth,['#101318','#62686a','#33383c','#14171c','#080c12']);
+      shape([[-1,rim],[w+1,rim],[w+1,h+1],[-1,h+1]],rail,'#0d121b',3);
+      line(0,rim+depth*.19,w,rim+depth*.19,'#b9c9d05e',1.5);
+      for(let k=0;k<9;k++)screw((k+.5)*w/9,rim+depth*.49,depth*.12);
+      g.restore();return;
+    }
     function framing(side){
       const edge=side===1?right:left;
       const railY=y+height*(bar ? .45 : .55),lip=h*.702;
@@ -116,7 +130,7 @@
         if(t<.95)screw(tx+side*height*.003,y+t*height,clamp(height*.014,1,3.1));
       }
     }
-    // A restrained physical sight glass, no floating speed/altitude tapes.
+    // The HUD tapes are drawn separately over the physical sight glass.
     // The Adir uses a helmet cue instead of a glass combiner.
     function glass(){
       if(id===2)return;

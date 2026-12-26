@@ -67,9 +67,14 @@
       if(queue.length>10)queue.shift();
       active=frame.tick>0&&!frame.ended&&!frame.pause&&v.health>0&&!v.respawn;
       if(!active){ghost=anchor=null;history.length=0;last=idle;return;}
-      anchor=base(v,frame.tick,now-latency);
+      // A pose has travelled one way. Predicting a full round trip puts a
+      // sustained bank ahead of the server even after the stick is released.
+      // Include one step for sampling and replay, which only advance on
+      // complete ticks even when the display updates between ticks.
+      const poseTime=now-latency*.5-ms;
+      anchor=base(v,frame.tick,poseTime);
       if(!ghost){
-        ghost=base(v,frame.tick,now-latency);
+        ghost=base(v,frame.tick,poseTime);
         step(ghost,now);head=now;
       }
       while(history.length>1&&history[1].at<now-480)history.shift();

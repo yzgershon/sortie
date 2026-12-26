@@ -246,32 +246,44 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
 .ak-scores>b { display:block; margin-bottom:6px; color:var(--ak-blue); }
 .ak-scores p { display:flex; direction:ltr; justify-content:space-between; padding:5px; font-family:var(--ak-display); }
 .ak-mobile,.ak-touch .ak-shortcuts { display:none; }
-.ak-touch .ak-mobile { display:block; }
-.ak-stick, .ak [data-hold] { position:absolute; box-shadow:inset 0 0 0 1px #fff7,0 2px 5px #0e20362e;
-  border-radius:50%; background:#05203f66; touch-action:none; direction:ltr; }
-.ak-stick { left:calc(22px + var(--ak-safe-l)); bottom:calc(33px + var(--ak-safe-b)); width:clamp(97px,27cqw,140px); aspect-ratio:1; display:grid;
-  place-items:center; background:radial-gradient(circle,#07294511 30%,#09243c77); }
-.ak-stick::before,.ak-stick::after { position:absolute; content:""; background:#fff5; pointer-events:none; }
-.ak-stick::before { width:86%; height:1px; }.ak-stick::after { height:86%; width:1px; }
-.ak-stick span { width:41%; aspect-ratio:1; position:relative; z-index:1; border-radius:50%;
-  background:linear-gradient(165deg,#dadfe8db,#77aec6ce); border:1px solid #fff; box-shadow:0 2px 9px #09172963; }
-.ak [data-hold] { min-width:47px; height:47px; display:flex; flex-direction:column; background:#06244299; gap:0;
-  will-change:background; }
+/* The left half is free for steering. Keep both speed controls together
+   on the right, including when the phone rotates inside the game. */
+.ak-touch .ak-mobile {
+  position:absolute; right:calc(24px + var(--ak-safe-r)); bottom:calc(32px + var(--ak-safe-b));
+  display:grid; grid-template-areas:". brake boost" "flare lock fire";
+  gap:14px; place-items:center; pointer-events:none;
+}
+.ak [data-hold] {
+  position:relative; width:48px; height:48px; display:flex; flex-direction:column; gap:0;
+  pointer-events:auto; touch-action:none; border-radius:50%; background:#06244299;
+  box-shadow:inset 0 0 0 1px #fff7,0 2px 5px #0e20362e;
+}
 .ak .ak-mobile button b:empty { display:none; }
 .ak [data-hold] b { position:absolute; top:-4px; right:-3px; padding:1px 5px; line-height:1.2; min-width:18px;
   font:bold 12px var(--ak-display); background:#06182bde; border-radius:8px; }
-.ak [data-hold=brake] { left:calc(77px + var(--ak-safe-l)); bottom:calc(clamp(97px,27cqw,140px) + 48px + var(--ak-safe-b)); }
-.ak [data-hold=fire] { right:calc(28px + var(--ak-safe-r)); bottom:calc(39px + var(--ak-safe-b)); height:75px; width:75px;
+.ak [data-hold=brake] { grid-area:brake; background:#352c2cda; border:1px solid #ffcb80; }
+.ak [data-hold=boost] { grid-area:boost; background:#0a456dd9; border:1px solid #99ecff; color:#cff9ff; }
+.ak [data-hold=fire] { grid-area:fire; height:75px; width:75px;
   background:linear-gradient(145deg,#e56543ef,#bb3b2dd9); box-shadow:inset 0 0 0 1px #fff9,0 0 0 4px #fb5a3861; }
 .ak [data-hold=fire] svg { width:33px; height:33px; }
-.ak [data-hold=lock] { right:calc(18px + var(--ak-safe-r)); bottom:calc(134px + var(--ak-safe-b)); width:58px; height:58px; }
-.ak [data-hold=flare] { right:calc(92px + var(--ak-safe-r)); bottom:calc(132px + var(--ak-safe-b)); }
+.ak [data-hold=lock] { grid-area:lock; width:58px; height:58px; }
+.ak [data-hold=flare] { grid-area:flare; }
 .ak .ak-mobile .active { background:#0c6cbfeb; }
+.ak .ak-mobile [data-hold=brake].active { background:#99470e; box-shadow:0 0 0 3px #ffb45280; }
 .ak .ak-mobile [data-hold=fire].active { background:#d54223; box-shadow:0 0 0 5px #ffae66ac; }
 .ak .ak-mobile [data-hold=fire].spent { background:#224762; }
 .ak .ak-mobile .spent { opacity:.52; }
 .ak .ak-mobile .ready { background:#047561; box-shadow:inset 0 0 0 2px #71ffcd,0 0 16px #57ffd664; }
 .ak.ak-circuit [data-hold=lock],.ak.ak-circuit [data-hold=fire],.ak.ak-circuit [data-hold=flare] { display:none; }
+@container shahak (max-width:479px) {
+  .ak-touch .ak-mobile {
+    grid-template-areas:"flare ." "brake boost" "lock fire"; gap:12px;
+    right:calc(14px + var(--ak-safe-r)); bottom:calc(22px + var(--ak-safe-b));
+  }
+  .ak [data-hold=fire] { width:65px; height:65px; }
+}
+.ak-touch.ak-circuit .ak-mobile { grid-template-areas:"brake boost"; }
+.ak-touch.ak-circuit [data-hold] { width:58px; height:58px; }
 
 .ak-touch:not(.ak-wide) .ak-guide { bottom:calc(233px + var(--ak-safe-b)); }
 .ak .ak-card p,.ak .ak-lede { letter-spacing:normal; }
@@ -281,16 +293,8 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
   .ak-shortcuts { display:none; }
 }
 @container shahak (max-width:374px) {
-  .ak .ak-stick { width:82px; left:12px; }
-  .ak [data-hold=brake] { left:67px; bottom:139px; }
-  .ak [data-hold=fire] { width:65px; height:65px; right:22px; }
   .ak-touch:not(.ak-wide) .ak-guide { bottom:auto; top:calc(24% + var(--ak-safe-t)); font-size:12px; }
 }
-.ak-short.ak-wide .ak-stick { width:105px; bottom:calc(17px + var(--ak-safe-b)); }
-.ak-short.ak-wide [data-hold=brake] { right:auto; left:calc(144px + var(--ak-safe-l));bottom:calc(22px + var(--ak-safe-b)); }
-.ak-short.ak-wide [data-hold=fire] { bottom:calc(27px + var(--ak-safe-b)); }
-.ak-short.ak-wide [data-hold=lock] { bottom:calc(86px + var(--ak-safe-b)); right:calc(114px + var(--ak-safe-r)); }
-.ak-short.ak-wide [data-hold=flare] { bottom:calc(24px + var(--ak-safe-b));right:calc(134px + var(--ak-safe-r)); }
 .ak-short .ak-guide { bottom:calc(70px + var(--ak-safe-b));font-size:12px; }
 .ak-short.ak-touch .ak-guide { bottom:calc(55px + var(--ak-safe-b)); }
 .ak-touch.ak-short:not(.ak-wide) .ak-guide { top:calc(66px + var(--ak-safe-t)); bottom:auto; }
@@ -299,11 +303,6 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
 }
 @container shahak (max-height:480px) and (orientation:portrait) {
   .ak-touch.ak-short:not(.ak-wide) .ak-guide { top:calc(77px + var(--ak-safe-t)); bottom:auto; transform:translateX(-50%); }
-  .ak-touch.ak-short:not(.ak-wide) .ak-stick { bottom:calc(15px + var(--ak-safe-b)); width:80px; left:14px; }
-  .ak-touch.ak-short:not(.ak-wide) [data-hold=fire] { bottom:calc(22px + var(--ak-safe-b)); right:18px; height:63px; width:63px; }
-  .ak-touch.ak-short:not(.ak-wide) [data-hold=brake] { right:auto; bottom:calc(107px + var(--ak-safe-b)); left:66px; }
-  .ak-touch.ak-short:not(.ak-wide) [data-hold=lock] { bottom:calc(105px + var(--ak-safe-b)); right:11px; }
-  .ak-touch.ak-short:not(.ak-wide) [data-hold=flare] { bottom:calc(110px + var(--ak-safe-b)); right:77px; }
 }
 /* A two-kill streak reveals this control. It occupies no space otherwise. */
 .ak .ak-reward { position:absolute; left:calc(10px + var(--ak-safe-l)); top:calc(62px + var(--ak-safe-t));
@@ -647,11 +646,8 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
 .ak.ak-tight.ak-wide .ak-callsign { min-width:0; max-width:115px; }
 .ak.ak-tight.ak-wide .ak-callsign strong { font-size:18px; }
 .ak.ak-tight.ak-wide .ak-callsign span { font-size:12px; }
-.ak.ak-wide.ak-short.ak-tight .ak-stick { width:87px; left:calc(12px + var(--ak-safe-l)); bottom:calc(13px + var(--ak-safe-b)); }
-.ak.ak-wide.ak-short.ak-tight [data-hold=brake] { left:calc(111px + var(--ak-safe-l)); }
-.ak.ak-wide.ak-short.ak-tight [data-hold=lock] { right:calc(96px + var(--ak-safe-r)); }
-.ak.ak-wide.ak-short.ak-tight [data-hold=flare] { right:calc(105px + var(--ak-safe-r)); }
-.ak.ak-wide.ak-short.ak-tight [data-hold=fire] { width:66px; height:66px; right:calc(20px + var(--ak-safe-r)); }
+.ak.ak-wide.ak-short.ak-tight .ak-mobile { gap:10px; right:calc(14px + var(--ak-safe-r)); bottom:calc(24px + var(--ak-safe-b)); }
+.ak.ak-wide.ak-short.ak-tight [data-hold=fire] { width:66px; height:66px; }
 .ak.ak-wide.ak-short.ak-crowded .ak-guide { bottom:auto; top:calc(14px + var(--ak-safe-t)); transform:translate(-50%,175%); font-size:11px; }
 @container shahak (max-height:350px) and (orientation:landscape) {
   .ak .ak-duels .duel-invite { gap:5px; padding:8px; }
@@ -685,13 +681,6 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
   .ak.ak-wide .ak-head .ak-menu-button { width:44px; padding:0; }
 }
 
-/* The left thumb steers independently of the right-hand throttle. */
-.ak [data-hold=boost] { left:auto;right:calc(117px + var(--ak-safe-r));bottom:calc(53px + var(--ak-safe-b));border-color:#99ecff;background:#0a456dd9;color:#cff9ff; }
-.ak.ak-wide.ak-short [data-hold=boost] { right:calc(36px + var(--ak-safe-r));bottom:calc(117px + var(--ak-safe-b)); }
-.ak.ak-wide.ak-short.ak-tight [data-hold=boost] { right:calc(26px + var(--ak-safe-r)); }
-@container (max-width:380px) {
-  .ak-touch:not(.ak-wide) [data-hold=boost] { right:calc(95px + var(--ak-safe-r));bottom:calc(38px + var(--ak-safe-b)); }
-}
 .ak .ak-tally {position:absolute;top:calc(10px + var(--ak-safe-t));left:calc(10px + var(--ak-safe-l));width:115px;pointer-events:none}
 .ak .ak-tally:not(.ak-ranked) {top:calc(66px + var(--ak-safe-t))}
 .ak .ak-leaders bdi {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
@@ -1408,21 +1397,17 @@ html:has(.shahak-shell[open]) { overflow:hidden; overscroll-behavior:none; }
 .ak .ak-room header .ak-room-time {flex:none;direction:rtl}
 .ak:not(.ak-wide) .ak-room header .ak-room-time {font-size:16px}
 
-/* Gates use the right thumb for throttle while steering remains under the left. */
-.ak.ak-circuit:not(.ak-short.ak-wide) [data-hold=boost] {right:calc(23px + var(--ak-safe-r));bottom:calc(55px + var(--ak-safe-b));width:60px;height:60px}
-.ak.ak-circuit:not(.ak-short.ak-wide) [data-hold=brake] {left:auto;right:calc(29px + var(--ak-safe-r));bottom:calc(134px + var(--ak-safe-b))}
-
 /* GPT Image artwork, packed by purpose. The SVG viewport keeps the
    original intrinsic aspect ratio and all existing button hit areas. */
 .ak .ak-glyph {background-size:400% 400%;background-repeat:no-repeat;aspect-ratio:1;flex:none;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 1px #0005)}
-.ak :is(.ak-g-flare,.ak-g-lock,.ak-g-fire,.ak-g-boost,.ak-g-brake,.ak-g-view,.ak-g-map,.ak-g-flag,.ak-g-award,.ak-g-group,.ak-g-combat,.ak-g-hangar,.ak-g-campaign,.ak-g-circuit,.ak-g-radio,.ak-g-tune) {background-image:url("actions.webp")}
+.ak :is(.ak-g-flare,.ak-g-lock,.ak-g-fire,.ak-g-boost,.ak-g-view,.ak-g-map,.ak-g-flag,.ak-g-award,.ak-g-group,.ak-g-combat,.ak-g-hangar,.ak-g-campaign,.ak-g-circuit,.ak-g-radio,.ak-g-tune) {background-image:url("actions.webp")}
 .ak :is(.ak-g-play,.ak-g-pause,.ak-g-exit,.ak-g-back,.ak-g-sound,.ak-g-mute,.ak-g-sun,.ak-g-dusk,.ak-g-again,.ak-g-replay,.ak-g-copy,.ak-g-send,.ak-g-padlock,.ak-g-check,.ak-g-book,.ak-g-help) {background-image:url("navigation.webp")}
 .ak :is(.ak-g-expand,.ak-g-collapse,.ak-g-rotate,.ak-g-portrait,.ak-g-jet,.ak-g-pilots,.ak-g-split,.ak-g-more,.ak-g-shield,.ak-g-crate,.ak-g-repair,.ak-g-support,.ak-g-roll,.ak-g-fuel,.ak-g-stick,.ak-g-language) {background-image:url("systems.webp")}
 .ak :is(.ak-g-flare,.ak-g-play,.ak-g-expand) {background-position:0.0000% 0.0000%}
 .ak :is(.ak-g-lock,.ak-g-pause,.ak-g-collapse) {background-position:33.3333% 0.0000%}
 .ak :is(.ak-g-fire,.ak-g-exit,.ak-g-rotate) {background-position:66.6667% 0.0000%}
 .ak :is(.ak-g-boost,.ak-g-back,.ak-g-portrait) {background-position:100.0000% 0.0000%}
-.ak :is(.ak-g-brake,.ak-g-sound,.ak-g-jet) {background-position:0.0000% 33.3333%}
+.ak :is(.ak-g-sound,.ak-g-jet) {background-position:0.0000% 33.3333%}
 .ak :is(.ak-g-view,.ak-g-mute,.ak-g-pilots) {background-position:33.3333% 33.3333%}
 .ak :is(.ak-g-map,.ak-g-sun,.ak-g-split) {background-position:66.6667% 33.3333%}
 .ak :is(.ak-g-flag,.ak-g-dusk,.ak-g-more) {background-position:100.0000% 33.3333%}

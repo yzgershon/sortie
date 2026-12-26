@@ -12,7 +12,7 @@
   const rect=(x,y,w,h)=>[x-w/2,y-h/2,w,h];
   function create(canvas) {
     const ctx=canvas.getContext('2d');
-    let c,s,o,w,h,u,compact,tiny,coarse,scale,top,bottom,gateLabel;
+    let c,s,o,w,h,u,compact,tiny,coarse,scale,top,bottom,gateLabel,tapes;
     function path(pts,color,width=1,fill=false) {
       ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
       for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
@@ -301,7 +301,12 @@
       });
       if(attacking||locked||!baseInSight&&(first||!compact&&distance<1500)){
         const range=rangeLabel(distance),title=target.name+'  '+range,ty=y-r-17;
-        const width=title.length*6.7+12,tx=clamp(x,width/2+2,w-width/2-2);
+        const width=title.length*6.7+12;
+        let tx=clamp(x,width/2+2,w-width/2-2);
+        const dx=abs(tx-w/2)-tapes.span;
+        if(abs(ty-tapes.y)<tapes.extent+24&&dx>-width/2-5&&dx<tapes.width+width/2+9){
+          tx=w/2+Math.sign(tx-w/2)*max(0,tapes.span-width/2-6);
+        }
         panel(tx,ty,width,18,attacking?'#520f08ec':'rgba(35,24,32,.72)',4);
         label(s.mode==='duel'?target.name+'  \u2066'+range+'\u2069':title,tx,ty,color,s.mode==='duel'?12:11,700,s.mode!=='duel');
         line(x-18,y+r+8,x+18,y+r+8,'#253348b3',3);
@@ -315,10 +320,10 @@
       if(Z>0&&x>20&&x<w-20&&y>top+66&&y<h-bottom-64)return;
       // A target at our six should tell us which way to turn. The
       // vertical screen projection alone would point through the ceiling.
-      const azimuth=wrap(atan2(d[0],d[2])-u.yaw-(o.orbit||0));
-      const climb=atan2(d[1],hypot(d[0],d[2]))-u.pitch-(o.lookY||0);
+      const azimuth=o.glance?atan2(X,Z):wrap(atan2(d[0],d[2])-u.yaw-(o.orbit||0));
+      const climb=o.glance?atan2(-Y,hypot(X,Z)):atan2(d[1],hypot(d[0],d[2]))-u.pitch-(o.lookY||0);
       const angle=Z<0?atan2(-climb,azimuth||PI):atan2(Y,X||.001);
-      const rx=min(w*.5-(compact?82:105),310),ry=min(h*(tiny?.17:.225),180);
+      const rx=max(36,tapes.span-26),ry=min(h*(tiny?.17:.225),180);
       const q=1/sqrt((cos(angle)/rx)**2+(sin(angle)/ry)**2);
       const px=c.cx+cos(angle)*q,py=c.cy+sin(angle)*q;
       ctx.save();ctx.translate(px,py);ctx.rotate(angle);
@@ -397,20 +402,60 @@
       circle(c.cx,c.cy,10,'#0c1a25a1',3.5);circle(c.cx,c.cy,10,white,1);
       circle(c.cx,c.cy,1.5,white,1,true);
     }
-    function gauge(x,y,val,unitLabel,index,step) {
-      const a=index?1:-1,wide=!compact&&!tiny;
-      const width=wide?66:49;
-      if(wide){
-        for(let n=-6;n<=6;n++){
-          const pos=(n+val%step/step)*10;
-          if(abs(pos)<13)continue;
-          const x0=x+a*(width/2-3);
-          line(x0,y+pos,x0-a*(n%3===0?16:9),y+pos,'#fff9',1);
-        }
+    function tapeLayout(){
+      const width=compact||tiny?52:66,sidePad=max(o.safeLeft||0,o.safeRight||0);
+      // In landscape leave the corners free for the standings, map and
+      // throttle. In portrait use the margins to preserve the sight line.
+      const wide=w>1.16*h,room=w/2-sidePad-width;
+      const span=wide?min(284,h*.51,w*.25,max(64,room-(tiny?107:132))):min(w*.30,room-12);
+      let y=round(h*(wide&&tiny?.402:.42));
+      let extent=round(clamp(min(h*.166,(h-top-bottom)*.19),40,118));
+      if(!wide){
+        // In portrait the tally starts below Pause, with 16px per pilot.
+        const ranked=s.points||s.format==='quick';
+        const clear=top+20+max(128,ranked?60+16*s.actors.length+(s.flags?44:24):0);
+        y=max(y,clear+36);
+        extent=min(extent,y-clear);
       }
-      panel(x,y,width,wide?24:21,'#061d2ebd',3,'#ccf3ff88');
-      label(Math.round(val),x,y,white,wide?15:13);
-      label(unitLabel,x,y+19,white,10,700,true,'center',true);
+      return {span,width,y,extent};
+    }
+    function flightTapes(){
+      const {span,width,y,extent}=tapes;
+      const ink='#92ffaf',dark='#021f18',small=compact||tiny,box=small?12:15;
+      const spacing=extent/8;
+      ctx.save();
+      ctx.lineCap='butt';
+      // The fixed pointer reads the actual value. The numbered scale
+      // scrolls continuously beneath it, with five divisions per interval.
+      function tape(side,value,step,title,units){
+        const x=round(w/2+side*span)+.5,mid=x+side*(width/2+4);
+        const boxEdge=x+side*(width+4),neck=x+side*9;
+        ctx.beginPath();
+        ctx.moveTo(x,y-extent);ctx.lineTo(x,y+extent);
+        const first=Math.ceil(value/step-8),last=Math.floor(value/step+8);
+        for(let tick=max(0,first);tick<=last;tick++){
+          const dy=(value/step-tick)*spacing,major=tick%5===0;
+          if(abs(dy)<box+3)continue;
+          const end=x+side*(major?13:6);
+          ctx.moveTo(x,y+dy);ctx.lineTo(end,y+dy);
+          if(major&&abs(dy)>box+9&&abs(dy)<extent-4)
+            label(tick*step,end+side*4,y+dy,ink,small?10:12,600,true,side<0?'right':'left',true);
+        }
+        ctx.lineWidth=3;ctx.strokeStyle='#02271dad';ctx.stroke();
+        ctx.lineWidth=1.4;ctx.strokeStyle=ink;ctx.stroke();
+        const frame=[[x,y],[neck,y-box],[boxEdge,y-box],[boxEdge,y+box],[neck,y+box],[x,y]];
+        path(frame,'#021e19c7',0,true);
+        path(frame,dark,3.5);path(frame,ink,1.5);
+        label(round(value),mid+side*3,y+1,ink,small?16:20);
+        // Keep captions toward the center on short landscape phones so
+        // the map and throttle buttons don't cover the altitude units.
+        const caption=tiny&&w>h?x+side*9:mid;
+        label(title,caption,y-extent-10,ink,small?11:13,700,true,'center',true);
+        label(units,caption,y+extent+11,ink,small?10:12,600,true,'center',true);
+      }
+      tape(-1,u.speed*3.6,10,'SPD','KM/H');
+      tape(1,u.p[1],20,'ALT','M');
+      ctx.restore();
     }
     function flagColor(team){return ((s.teamIndex||0)^team)?'#ff615b':'#5cb7ff';}
     // The capture boundary follows the same finite cylinder as scoring.
@@ -572,7 +617,10 @@
       label(s.points?s.points[0]:duel?L('אני')+' '+ct:s.score,center+pad,statusY,s.flags?flagColor(0):s.points?mint:duel?sky:orange,statusSize,700,!duel);
       const divide=pad*(versus&&!s.limit?.42:.5);
       for(const a of [-1,1])line(center+a*divide,statusY-6,center+a*divide,statusY+6,'#fff4');
-      if(c.seat<.65&&!s.warning&&!s.enemies.some(e=>e.firingAtYou>s.time))compass();
+      if(o.glance){
+        const y=top+(tiny?54:65);
+        label(o.glance<0?'◀  L 90°':'90° R  ▶',center,y,'#92ffaf',14,700,true,'center',true);
+      }else if(c.seat<.65&&!s.warning&&!s.enemies.some(e=>e.firingAtYou>s.time))compass();
       if(!u.respawn){
         if(circuit){
           if(s.gates[s.gate]) {gateTarget(s.gates[s.gate]);pointer(s.gates[s.gate].p,true);}
@@ -599,33 +647,16 @@
             pointer(dest.p,false,flagColor(dest.team));
           }else if(contacts.length)pointer(contacts[0].p,false);
         }
-        aim();
-        if(c.seat>.65)return;
-        const margin=compact?35:53;
-        const height=tiny&&coarse?min(c.cy,h-bottom-202):c.cy;
-        const y=coarse&&tiny?max(top+95,height):c.cy;
-        // Short screens can have eight names and a two-line flag objective
-        // down the left edge. Give airspeed its own space below Pause.
-        const crowded=(s.format==='quick'||s.points)&&y<(s.flags?246:205);
-        if(!crowded)gauge(margin+(o.safeLeft||0),y,u.speed*3.6,'KM/H',0,25);
-        else if(w>=488){
-          const x=(h<=450?138:166)+(o.safeLeft||0);
-          panel(x,top+63,73,20,'rgba(6,23,44,.75)',5);
-          label(round(u.speed*3.6)+' KM/H',x,top+63,white,11);
-        }
-        if(coarse&&w>h&&h-top-bottom<297&&!circuit){
-          // A short browser viewport leaves no room for a two-line
-          // altimeter above Roll. Align a single readout with the leader.
-          const x=w-53-(o.safeRight||0);
-          panel(x,top+65,78,22,'rgba(6,23,44,.7)',6);
-          label(round(u.p[1])+' M',x,top+65,white,12);
-        }else gauge(w-margin-(o.safeRight||0),y,u.p[1],'M',1,50);
+        if(!o.glance)aim();
+        flightTapes();
       }
       if(c.seat>.65)return;
       const y=h-bottom-(coarse?(tiny?26:40):35);
-      // Leave space for both thumbs and the screen cutout on short phones.
+      // On narrow touch screens the centered gauges would sit underneath
+      // the right-hand controls. Use the open space on the steering side.
       const width=w-(o.safeLeft||0)-(o.safeRight||0);
-      const x=w*.5,bar=coarse?min(clamp(w*.262,74,160),tiny&&w>h?max(62,width-432):160):clamp(w*.28,100,197);
+      const x=coarse&&width<680?(o.safeLeft||0)+width*.31:w*.5;
+      const bar=coarse?clamp(width*.262,74,160):clamp(w*.28,100,197);
       const base=y+(coarse?0:7);
       const hp=u.health,ab=round((1-u.heat)*100);
       if(u.shield>0){
@@ -732,6 +763,7 @@
       ctx.lineCap='round';ctx.lineJoin='round';ctx.direction='ltr';
       vapour();
       if(c.menu)return;
+      tapes=tapeLayout();
       effects();
       if(s.format==='replay'){root.WingCockpit.draw(ctx,c,s,o);replayHUD();return;}
       flagScene();instruments();feedback();confirmation();threatCompass();

@@ -10,6 +10,12 @@
   // Glyphs are decorative. Each icon-only action has its own spoken name.
   const glyphs={loadout:'crate',prev:'back',next:'back'};
   function icon(name) {
+    // A raised, vented speed brake above the wing, with airflow from the left.
+    if(name==='brake')return '<svg class="ak-glyph ak-g-brake" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
+      '<path d="M2 9h8M5 13h7M2 17h12" stroke="#d9f5ff" stroke-width="2"/>'+
+      '<path d="M7 24l21-3 2 3-24 3z" fill="#f1f7ff" stroke="#d6e9ff"/>'+
+      '<path d="M20 22l-9-15 6-2 9 15z" fill="#ffb452" stroke="#ffdf9c" stroke-width="1.6"/>'+
+      '<path d="M15 9l2-.6m0 4 2-.6m0 4 2-.6" stroke="#58350f" stroke-width="1.7"/></svg>';
     const key=glyphs[name]||name;
     return '<svg class="ak-glyph ak-g-'+key+'" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"></svg>';
   }
@@ -59,7 +65,8 @@
       kits:frames.map((_,i)=>S.kit(prefs.kits?.[i]))
     };
     let mission=-1,flagMenu=false,flagSize=3,flagHost=false,desk=null,tape=Ops.recorder(),playback=null,mapOpen=false,combatArea=-1;
-    let lastTap=null,taps=new Map(),lastDirection=1;
+    let lastTap=null;
+    const taps=new Map(),tapSlop=5;
     function saveOps(){
       if(career.saveOperations)return career.saveOperations(setup);
       storage.operations=setup;remember();return true;
@@ -78,7 +85,7 @@
       (touchUI()||navigator.maxTouchPoints>0);
     const o={t:0,id:unlocked(equipment.plane,rank)?equipment.plane:0,paint:paints[equipment.paint]?.unlock<=rank?equipment.paint:0,menu:true,orbit:0,
       calm:reduced||!!storage.calm||document.documentElement.dataset.theme==='calm',input:blank(),
-      cockpit:false,enter:0,zoom:1,touch:phone||touchUI(),target:args.target,sunset:online?!!(args.seed%2):storage.sunset!==false};
+      cockpit:false,enter:0,glance:0,zoom:1,touch:phone||touchUI(),target:args.target,sunset:online?!!(args.seed%2):storage.sunset!==false};
     let format=storage.format==='dogfight'?'dogfight':'quick';
     let netKey='',mode=live?'duel':(online?args.mode:storage.mode)==='circuit'?'circuit':'combat';
     let w=0,h=0,phase='boot',state=S.start(args.seed||1,mode,level,'timed',{area:solo?setup.area:0}),cam;
@@ -215,15 +222,14 @@
       o.flareKey=live?.paired?(live.seat?',':'R'):'F';
       const frame=playback?tape.view(playback.time/playback.duration):null;
       const view=frame?{...o,menu:false,id:frame.u.plane??3,paint:frame.u.paint||0,replay:true,
-        cockpit:true,orbit:0,lookY:0,zoom:1,t:frame.time,input:blank()}:o;
+        cockpit:true,glance:0,orbit:0,lookY:0,zoom:1,t:frame.time,input:blank()}:o;
       cam=W.camera(frame||state,view,w,h);renderer.draw(cam);
       hud.draw(cam,frame||state,view);
     }
     function resetKeys() {
       held.clear();manual.clear();taps.clear();lastTap=null;
       zooming=false;filming=false;stick=null;rotating=null;
-      o.input=blank();o.cursor=null;o.lookY=0;o.orbit=0;o.zoom=1;
-      if(controls.knob)controls.knob.style.transform='';
+      o.input=blank();o.cursor=null;o.lookY=0;o.orbit=0;o.glance=0;o.zoom=1;
     }
     function stage(next,html,preserve=false) {
       if(!preserve)panels.length=0;
@@ -366,7 +372,7 @@
       }else{
         content=segments(L('רגישות ההיגוי'), [L('עדינה'),L('רגילה'),L('מהירה')].map((name,i)=>['sens'+i,name,sensitivity===i]))+
           choice('invert',L('היפוך ציר הגובה'),L('משיכה למטה מעלה את אף המטוס'),!!storage.invert,'stick')+
-          '<p>'+(o.touch?L('החזיקו את המבער להאצה. הטו את המוט והקישו פעמיים בשטח ריק לגלגול.'):
+          '<p>'+(o.touch?L('גררו מכל נקודה בחצי השמאלי כדי לכוון. מימין, החזיקו את המבער להאצה או את בלם האוויר להאטה.'):
             L('השתמשו בחצים או בעכבר להיגוי. החזיקו W להאצה ולחצו על F כשהמחוג באזור הירוק.'))+'</p>'+
           '<div class="ak-config-actions">'+btn('help',L('מדריך הטיסה'),'book')+'</div>';
       }
@@ -990,7 +996,6 @@
         '<button type="button" class="ak-reward" data-ak="reward" aria-label="'+L('בחירת סיוע')+'" hidden>'+icon('support')+'<b></b></button>'+
         '<button type="button" class="ak-dial-hit" data-dial="flare" aria-label="'+L('שחרור נורים באזור הירוק')+'" hidden></button>'+
         '<div class="ak-mobile" dir="ltr">'+
-          '<div class="ak-stick"><span></span></div>'+
           touchControls.map(k=>'<button type="button" aria-label="'+bindings()[k]+'" data-hold="'+k+'">'+icon(k)+'<b></b></button>').join('')+
         '</div><div class="ak-shortcuts" dir="ltr"><kbd>W</kbd> BOOST &nbsp; <kbd>S</kbd> BRAKE &nbsp; <kbd>H</kbd> HELP</div>'+
         '<div class="ak-guide" hidden></div><div class="ak-count" role="status" hidden></div><div class="ak-scores" hidden></div>');
@@ -998,7 +1003,7 @@
         layer.insertAdjacentHTML('beforeend',clash());
         host.classList.add('ak-opening');
       }else host.classList.remove('ak-opening');
-      controls={dial:$('.ak-dial-hit'),mini:$('.ak-mini canvas'),goal:$('.ak-goal-strip'),leaders:$('.ak-leaders'),knob:$('.ak-stick span'),base:$('.ak-stick'),guide:$('.ak-guide'),count:$('.ak-count'),scores:$('.ak-scores'),reward:$('.ak-reward')};
+      controls={dial:$('.ak-dial-hit'),mini:$('.ak-mini canvas'),goal:$('.ak-goal-strip'),leaders:$('.ak-leaders'),guide:$('.ak-guide'),count:$('.ak-count'),scores:$('.ak-scores'),reward:$('.ak-reward')};
       disp={};
       for(const k of touchControls)controls[k]=$('.ak-mobile [data-hold="'+k+'"]');
       sound.level(true);
@@ -1083,19 +1088,20 @@
       if(phase==='flight'||phase==='count')pause();
       if(!['hangar','paused','settings'].includes(phase))return;
       const touch=[
-        [L('היגוי'),L('גררו בצד שמאל לפנייה. החזיקו למעלה או למטה ללולאה מלאה. שחררו באמצע כדי להתיישר בכיוון ההפוך.')],
-        [L('מבער ובלם'),L('החזיקו את כפתור המבער להאצה או את המצנח להאטה. שחררו כדי לחזור למהירות רגילה.')],
+        [L('היגוי'),L('גררו בחצי השמאלי כדי לכוון. בהרמת האצבע המטוס שומר על ההטיה ועל זווית האף. גררו בכיוון ההפוך כדי להתיישר.')],
+        [L('מבער ובלם'),L('החזיקו את המבער להאצה או את בלם האוויר שלידו להאטה. בטיפוס המהירות יורדת והפנייה מתהדקת. בצלילה המהירות עולה והפנייה מתרחבת.')],
         [L('תותח'),level?L('כוונו לעיגול התכלת ולחצו על כפתור הירי למטחים קצרים.'):L('כוונו בעזרת העיגול במרכז והחזיקו את כפתור הירי.')],
         [L('טיל'),L('החזיקו את כפתור הטיל כשהיריב בכוונת. שחררו כשהטבעת ירוקה.')],
         [L('נורים'),L('הקישו על המחוג או על סמל הנורים רק כשהמחוג באזור הירוק. החמצה גורמת לפגיעת טיל.')],
-        [L('גלגול'),L('הטו את המוט לצד הרצוי והקישו פעמיים על שטח ריק.')],[L('מפה'),L('לחצו על המפה הקטנה כדי להרחיב אותה. בקרב קבוצות אפשר לשנות בה את המבנה.')],[L('תא הטייס'),L('לחצו על הקסדה כדי לעבור בין מבט חיצוני לתא הטייס.')],
+        [L('מבט לצדדים'),L('הקישו פעמיים בשטח ריק משמאל או מימין למבט של 90° לצד שבחרתם. הקישו שוב פעמיים כדי להביט קדימה.')],[L('מפה'),L('לחצו על המפה הקטנה כדי להרחיב אותה. בקרב קבוצות אפשר לשנות בה את המבנה.')],[L('תא הטייס'),L('לחצו על הקסדה כדי לעבור בין מבט חיצוני לתא הטייס.')],
         [L('משחק לרוחב'),L('סובבו את הטלפון. אם המסך נשאר לאורך, לחצו על ״לרוחב״ בתפריט. בהגדרות אפשר להפוך את כיוון הסיבוב.')]
       ];
       const keys=[
         ['Mouse / ↑ ↓ ← →',L('כיוון המטוס. החזיקו למעלה או למטה ללולאה מלאה.')],['W / S',L('מבער ובלם אוויר')],['A / D',L('גלגול שמאלה או ימינה')],
         ['Click / Enter',level?L('תותח. לחצו למטחים קצרים'):L('תותח. החזיקו לירי רצוף')],['Space',L('החזיקו לנעילה ושחררו כשהטבעת ירוקה')],
         ['F',L('שחרור נורים כשהמחוג באזור הירוק. החמצה גורמת לפגיעת טיל.')],['Right click',L('לחיצה ממושכת להגדלה')],['V / C',L('החלפת מבט או החזקה למבט חופשי')],
-        ['Tab / Esc',L('טבלת הפלות או השהיה')],['M',L('הגדרות או השהיה')],['G',L('פתיחת מפה ושינוי מבנה')]
+        ['Tab / Esc',L('טבלת הפלות או השהיה')],['M',L('הגדרות או השהיה')],['G',L('פתיחת מפה ושינוי מבנה')],
+        ['Q / E',L('מבט של 90° שמאלה או ימינה. לחיצה נוספת מחזירה את המבט קדימה.')]
       ];
       const keyboard=live?.paired?live.keys:keys;
       const rows=(o.touch?touch:keyboard).filter((_,i)=>{
@@ -1175,6 +1181,7 @@
     }
     function display(){
       const j=state.u;
+      if(j.respawn||state.interval)o.glance=0;
       drawChart();
       if(controls.goal){
         const task=state.mission;
@@ -1205,12 +1212,12 @@
       }else{
         let msg='';
         if(!live&&!state.flags&&storage.tips!==false&&!j.respawn&&!state.warning&&!state.enemies.some(e=>e.firingAtYou>state.time)&&state.time<16&&!j.lock){
-          if(o.touch&&mode==='combat'&&state.time<4)msg=L('הטו את המוט והקישו פעמיים בשטח ריק לגלגול');
+          if(o.touch&&mode==='combat'&&state.time<4)msg=L('גררו בצד שמאל כדי לכוון');
           else if(mode==='combat'&&level&&state.time<5&&!state.shots)msg=L('כוונו לעיגול התכלת וירו במטחים קצרים');
           else if(mode==='combat'&&state.time<5&&!state.shots)msg=o.touch?L('החזיקו את כפתור התותח'):L('לחיצה רצופה או Enter לירי');
           else if(mode==='circuit'&&level===2&&state.time<5&&!j.heat)msg=o.touch?L('החזיקו את המבער מימין להאצה'):L('החזיקו W להפעלת המבער');
           else if(mode==='circuit'&&level&&state.time<5&&!state.missed)msg=L('טוסו דרך המרכז לבונוס דיוק');
-          else if(state.time<7&&Math.abs(j.yaw)<.12)msg=o.touch?L('גררו משמאל כדי לכוון'):L('כוונו בעכבר או בחצים');
+          else if(state.time<7&&Math.abs(j.yaw)<.12)msg=o.touch?L('הקישו פעמיים למבט הצדה ושוב לחזרה'):L('כוונו בעכבר או בחצים');
           else if(mode==='combat'&&state.time>7&&!state.mission?.guns&&!state.missilesFired)msg=o.touch?L('החזיקו טיל לנעילה ושחררו לשיגור'):L('החזיקו רווח לנעילה ושחררו לשיגור');
           else if(mode==='circuit'&&state.time>6&&state.time<10&&!j.heat)msg=o.touch?L('החזיקו את המבער מימין להאצה'):L('החזיקו W להפעלת מבער');
         }
@@ -1431,7 +1438,7 @@
       e.preventDefault();
       const button=e.target.closest('[data-hold],[data-dial]');
       if(e.pointerType!=='mouse'&&!o.touch){o.touch=true;host.classList.add('ak-touch');}
-      if(e.pointerType!=='mouse'&&!button&&!e.target.closest('.ak-stick,.ak-leaders,.ak-goal-strip')&&phase==='flight'){
+      if(e.pointerType!=='mouse'&&!button&&!e.target.closest('.ak-leaders,.ak-goal-strip')&&phase==='flight'){
         taps.set(e.pointerId,{x,y,when:e.timeStamp});
       }
       if(button){
@@ -1440,13 +1447,13 @@
         else manual.set(e.pointerId,k);
       }else if(e.pointerType==='mouse'){
         if(e.button===2)zooming=true;
-        else if(e.button===0){filming=true;if(!e.target.closest('.ak-stick'))pointerMove(e);}
-      }else if(x<w*.61&&!stick){
-        const r=controls.base.getBoundingClientRect();
-        let [dx,dy]=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
-        if(Math.hypot(x-dx,y-dy)>r.width*.65){dx=x;dy=y;}
-        stick={id:e.pointerId,x:dx,y:dy,r:Math.max(31,r.width*.36)};
-        pointerMove(e);
+        else if(e.button===0){filming=true;pointerMove(e);}
+      }else if(x<w/2&&!stick){
+        // Each left-side contact starts at neutral. Capture keeps that
+        // finger in control even if it crosses the middle of the screen.
+        stick={id:e.pointerId,x,y,r:clamp(Math.min(w,h)*.1,31,50)};
+        o.cursor=null;
+        o.input.x=o.input.y=0;
       }
       host.setPointerCapture(e.pointerId);
       flushControls();
@@ -1455,12 +1462,13 @@
       if(playback||mapOpen)return;
       const [x,y]=position(e);
       const tap=taps.get(e.pointerId);
-      if(tap&&Math.hypot(x-tap.x,y-tap.y)>15)taps.delete(e.pointerId);
+      if(tap&&Math.hypot(x-tap.x,y-tap.y)>tapSlop){taps.delete(e.pointerId);lastTap=null;}
       if(rotating&&rotating.id===e.pointerId){
         o.orbit=rotating.a-(x-rotating.x)/w*TAU;render();return;
       }
       if(!['flight','count'].includes(phase))return;
       if(stick&&stick.id===e.pointerId){
+        if(taps.has(e.pointerId))return; // A tap with a little jitter isn't steering.
         const dx=x-stick.x,dy=y-stick.y,r=Math.max(stick.r,Math.hypot(dx,dy));
         // Leave room for small corrections on a phone. At the edge
         // of the stick a full turn still has the same authority.
@@ -1470,11 +1478,9 @@
         // deflection so every pilot retains the same turning authority.
         const factor=1+(sensitivity-1)*.48*(1-travel);
         o.input.x=dx/r*response*factor;o.input.y=(storage.invert?dy:-dy)/r*response*factor;
-        if(Math.abs(o.input.x)>.2)lastDirection=Math.sign(o.input.x);
-        controls.knob.style.transform='translate('+o.input.x*stick.r+'px,'+(storage.invert?o.input.y:-o.input.y)*stick.r+'px)';
         return;
       }
-      if(e.pointerType!=='mouse'||e.target.closest('button')||manual.has(e.pointerId))return;
+      if(stick||e.pointerType!=='mouse'||e.target.closest('button')||manual.has(e.pointerId))return;
       if(held.has('KeyC')){
         o.orbit=(x/w-.5)*TAU;o.lookY=clamp((.5-y/h)*2.15,-1.12,1.12);o.cursor=null;
       } else {
@@ -1487,19 +1493,22 @@
         o.input.y=Math.abs(dy)<7?0:factor*(storage.invert?dy:-dy)/r;
       }
     }
+    function glance(direction){
+      if(phase!=='flight'||state.u.respawn||state.interval||held.has('KeyC'))return;
+      o.glance=o.glance?0:direction;
+      sound.play('click');
+    }
     function pointerUp(e){
       const tap=taps.get(e.pointerId);taps.delete(e.pointerId);
       if(e.type==='pointercancel')lastTap=null;
       if(tap&&e.type==='pointerup'&&phase==='flight'&&!playback&&!mapOpen&&e.timeStamp-tap.when<235){
         const [x,y]=position(e);
-        if(Math.hypot(x-tap.x,y-tap.y)<16){
-          if(lastTap&&e.timeStamp-lastTap.when<335&&Math.hypot(x-lastTap.x,y-lastTap.y)<52){
-            if(!state.u.rollWait&&!state.u.respawn){
-              o.input.roll=Math.abs(o.input.x)>.13?Math.sign(o.input.x):lastDirection;
-              sound.play('click');
-            }
+        if(Math.hypot(x-tap.x,y-tap.y)<=tapSlop){
+          const direction=tap.x<w/2?-1:1;
+          if(lastTap&&lastTap.direction===direction&&tap.when>=lastTap.when&&e.timeStamp-lastTap.when<335&&Math.hypot(x-lastTap.x,y-lastTap.y)<52){
+            glance(direction);
             lastTap=null;
-          }else lastTap={x,y,when:e.timeStamp};
+          }else lastTap={x,y,direction,when:e.timeStamp};
         }
       }
       if(rotating&&rotating.id===e.pointerId)rotating=null;
@@ -1507,7 +1516,7 @@
         (e.type==='lostpointercapture'&&manual.get(e.pointerId)==='lock');
       manual.delete(e.pointerId);
       if(stick&&stick.id===e.pointerId){
-        stick=null;controls.knob.style.transform='';o.input.x=o.input.y=0;
+        stick=null;o.input.x=o.input.y=0;
       }
       if(e.pointerType==='mouse'){
         filming=Boolean(e.buttons&1);zooming=Boolean(e.buttons&2);
@@ -1546,6 +1555,9 @@
         e.preventDefault();if(!e.repeat)action('start');return;
       }
       if(!['flight','count'].includes(phase))return;
+      if(!live?.paired&&(k==='KeyQ'||k==='KeyE')){
+        e.preventDefault();if(!e.repeat)glance(k==='KeyQ'?-1:1);return;
+      }
       if((k==='Enter'||k==='Space')&&e.target.closest?.('button')){
         if(e.target.closest('[data-dial],[data-hold="flare"]')){
           e.preventDefault();
@@ -1557,7 +1569,7 @@
       e.preventDefault();if(e.repeat)return;
       if(k==='KeyP'){pause();return;}
       if(k.startsWith('Arrow')||k==='KeyC'){o.cursor=null;o.input.x=o.input.y=0;}
-      if(k==='KeyC')live?.neutral();
+      if(k==='KeyC'){o.glance=0;live?.neutral();}
       if(k==='KeyV'&&!e.repeat)changeView();
       if(k==='KeyA'||k==='KeyD')o.input.roll=k==='KeyD'?1:-1;
       if(k==='KeyF'&&!e.repeat)launchFlare();
@@ -1857,7 +1869,7 @@
     bind(host,'pointerdown',pointerDown);
     bind(host,'pointermove',pointerMove);
     for(const event of ['pointerup','pointercancel','lostpointercapture'])bind(host,event,pointerUp);
-    bind(host,'pointerleave',e=>{if(e.pointerType==='mouse'&&!filming){o.cursor=null; o.input.x=o.input.y=0;}});
+    bind(host,'pointerleave',e=>{if(e.pointerType==='mouse'&&!stick&&!filming){o.cursor=null; o.input.x=o.input.y=0;}});
     bind(inputWindow,'keydown',keyDown);bind(inputWindow,'keyup',keyUp);
     function blur(){
       if(live){resetKeys();live.neutral();return;}

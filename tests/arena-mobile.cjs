@@ -74,13 +74,21 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
     await ak('start');await phase('flight');
     await check('flight begins in cockpit with instructional tips hidden',"opts.cockpit&&document.querySelector('.ak-guide').hidden");
     async function steer(sign){
-      const a=await center('.ak-stick'),fire={...await center('[data-hold=fire]'),id:2};
+      // The logical left half is at the top or bottom in locked portrait.
+      const a={id:1,x:195,y:sign>0?210:634},fire={...await center('[data-hold=fire]'),id:2};
       await touch('Start',[a]);await touch('Start',[a,fire]);
       // A logical right and up turn with the device held on either side.
       await touch('Move',[{...a,x:a.x+sign*12,y:a.y+sign*27},fire]);
       await b.until('opts.input.x>.44&&opts.input.y>.2&&opts.input.fire');
       await touch('End');await b.until('!opts.input.x&&!opts.input.y&&!opts.input.fire');
       await check('two fingers steer and fire in '+(sign<0?'left':'right')+' landscape',true);
+      // The same physical tap is on opposite sides after a half turn.
+      const point={id:4,x:212,y:255};
+      for(const direction of [-sign,0]){
+        for(let i=0;i<2;i++){await touch('Start',[point]);await touch('End');}
+        await check('rotated double tap sets the correct camera direction '+direction,
+          'opts.glance==='+direction+'&&!sim.u.spin&&!opts.input.x&&!opts.input.y');
+      }
     }
     await steer(-1);
     await ak('pause');await phase('paused');
@@ -105,6 +113,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
       "!Arena.canStartMatch()&&sim!==activeFlight&&sim.level===0&&document.querySelectorAll('.ak-world').length===1&&!document.querySelector('[data-ak=challenge]')");
     await ak('circuit');const score=await finishRound(b,false);
     await check('a finished challenge is private until submission',!await ev('offers.length'));
+    // The result card slides into place. Use its final touch coordinates.
+    await ev("Promise.all(document.querySelector('[data-ak=submit]').closest('.ak-card').getAnimations().map(a=>a.finished)).then(()=>true)");
     await ak('submit');await phase('friends');await present(friend('cancelGame'));
     assert.deepEqual(await ev('offers'),[{id:'p',token:'test',seed:score.seed,score:score.score,mode:'circuit'}]);
     await check('exactly one score reaches the chosen friend and the card is restored',true);
